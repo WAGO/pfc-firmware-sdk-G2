@@ -118,7 +118,8 @@ void monitoring_list_collection::cleanup_monitoring_lists()
     }
 }
 
-monitoring_list_info monitoring_list_collection::get_monitoring_list_info(monitoring_list_id_t id, status_codes& status) {
+monitoring_list_info monitoring_list_collection::get_monitoring_list_info(monitoring_list_id_t id, status_codes& status)
+{
     auto ml = get_monitoring_list(id, status);
     if(ml)
     {
@@ -130,7 +131,7 @@ monitoring_list_info monitoring_list_collection::get_monitoring_list_info(monito
     }
 }
 
-std::vector<monitoring_list_info> monitoring_list_collection::get_monitoring_list_infos()
+std::vector<monitoring_list_info> monitoring_list_collection::get_monitoring_list_infos(status_codes& status)
 {
     cleanup_monitoring_lists();
 
@@ -144,6 +145,7 @@ std::vector<monitoring_list_info> monitoring_list_collection::get_monitoring_lis
             result.push_back(monitoring_list_collection::to_info(*ml));
         }
     }
+    status = status_codes::success;
 
     return result;
 }

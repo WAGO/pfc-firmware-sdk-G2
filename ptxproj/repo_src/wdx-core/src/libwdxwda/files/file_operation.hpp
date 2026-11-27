@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -52,7 +52,7 @@ static constexpr uint64_t const max_upload_request_length = 1024 * 1024 * 16; //
 using http::request_i;
 using http::request_handler_i;
 
-class file_operation
+class file_operation final
 {
 private:
     std::shared_ptr<wdx::parameter_service_file_api_i> const core_file_api_m;

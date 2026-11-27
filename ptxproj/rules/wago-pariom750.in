@@ -1,0 +1,41 @@
+## SECTION=wago_specific_config_parameterservice
+
+menuconfig WAGO_PARIOM750
+	bool
+	default n
+	prompt "WAGO Parameter Handler IOM750"
+	select HOST_CMAKE
+	select WDX_CORE
+	help
+	  WAGO Parameter Handler IO-Module 750 library.
+
+config WAGO_PARIOM750_URL_TEMPLATE
+	string
+	depends on WAGO_PARIOM750
+	#depends on !WAGO_PARIOM750_DEV
+	prompt "URL template"
+	default "%ARTIFACTORY_BASE_URL%/artifactory/wdx-generic-prod/wago/pariom750/wago-pariom750-%VERSION%.tgz"
+	help
+	  Encodes the desired artifact version. Can be configured to a specific version or to a latest compatible version of an artifact.
+	  See Confluence for further details.
+
+#config WAGO_PARIOM750_DEV
+#	bool
+#	default n
+#	prompt "Use development version"
+#	depends on WAGO_PARIOM750
+#	help
+#	  Instead of released version use source code directly checked-out from repository.
+#	  Use only for development!
+#
+#if WAGO_PARIOM750_DEV
+#
+#config WAGO_PARIOM750_DEV_BRANCH
+#	string
+#	default "master"
+#	prompt "Branch to be checked-out for development version"
+#	depends on WAGO_PARIOM750
+#	help
+#	  Name of branch which should be checked out or empty for default.
+#
+#endif

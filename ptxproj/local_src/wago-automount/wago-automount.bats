@@ -198,6 +198,53 @@ function blkid_mock_with_real_output(){
 }
 
 
+@test "sanitize_path_component rejects values containing path separators" {
+    run sanitize_path_component "../etc/cron.d"
+    echo "output=${output}"
+    [[ "$output" == "" ]]
+}
+
+@test "sanitize_path_component rejects pure dot sequences" {
+    run sanitize_path_component ".."
+    [[ "$output" == "" ]]
+
+    run sanitize_path_component "."
+    [[ "$output" == "" ]]
+
+    run sanitize_path_component "...."
+    [[ "$output" == "" ]]
+}
+
+@test "sanitize_path_component keeps harmless labels untouched" {
+    run sanitize_path_component "boot-1_2.3"
+    [[ "$output" == "boot-1_2.3" ]]
+}
+
+@test "generate_mountpoint falls back to devname when label is a traversal sequence" {
+    run generate_mountpoint "" ".." "" "/dev/mmcblk0p1" ""
+    echo "output=${output}"
+    [[ "$output" == "/media/mmcblk0p1" ]]
+}
+
+@test "generate_mountpoint falls back to devname when label and uuid are traversal sequences" {
+    run generate_mountpoint "" "../.." "../../.." "/dev/sda1" ""
+    echo "output=${output}"
+    [[ "$output" == "/media/sda1" ]]
+}
+
+@test "generate_mountpoint falls back to devname when label contains slashes" {
+    run generate_mountpoint "" "../etc/cron.d" "" "/dev/sdb1" ""
+    echo "output=${output}"
+    # the whole label is rejected, never partially used to escape MNT_ROOT
+    [[ "$output" == "/media/sdb1" ]]
+}
+
+@test "generate_mountpoint falls back to devname when uuid contains slashes" {
+    run generate_mountpoint "" "" "../../etc/passwd" "/dev/sdb1" ""
+    echo "output=${output}"
+    [[ "$output" == "/media/sdb1" ]]
+}
+
 #@test "get_partitions_from_same_device: disk" {
 #    # get the real get_partitions_from_same_device
 #    source ./wago-automount

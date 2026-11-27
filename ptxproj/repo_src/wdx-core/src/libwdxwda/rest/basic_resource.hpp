@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -68,21 +68,21 @@ private:
     map<string, basic_relationship> relationships_m;
     map<string, string>             links_m;
 public:
-    basic_resource(string                          const &type,
-                   string                          const &id,
-                   wrapped_type                    const &data,
-                   map<string, basic_relationship> const &relationships = {},
-                   map<string, string>             const &data_links = {});
+    basic_resource(string                          type,
+                   string                          id,
+                   wrapped_type                    data,
+                   map<string, basic_relationship> relationships = {},
+                   map<string, string>             data_links = {});
 
     template<class IdType>
-    basic_resource(IdType                          const &id_type,
-                   wrapped_type                    const &data,
-                   map<string, basic_relationship> const &relationships = {},
-                   map<string, string>             const &data_links = {});
+    basic_resource(IdType                          id_type,
+                   wrapped_type                    data,
+                   map<string, basic_relationship> relationships = {},
+                   map<string, string>             data_links = {});
 
-    explicit basic_resource(wrapped_type                    const &data,
-                            map<string, basic_relationship> const &relationships = {},
-                            map<string, string>             const &data_links = {});
+    explicit basic_resource(wrapped_type                    data,
+                            map<string, basic_relationship> relationships = {},
+                            map<string, string>             data_links = {});
 
     string const & get_type() const;
     string const & get_id()   const;
@@ -120,12 +120,31 @@ using class_instance_resource        = basic_resource<class_instance_data>;
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
 
+// Declare explicit specializations before extern template instantiations
+template <> vector<shared_ptr<core_error>> basic_resource<wdx::parameter_response>::get_errors() const;
+template <> bool basic_resource<wdx::parameter_response>::has_errors() const;
+template <> map<string, shared_ptr<core_error>> basic_resource<wdx::parameter_response>::get_error_like_meta() const;
+template <> map<string, shared_ptr<core_error>> basic_resource<wdx::set_parameter_response>::get_error_like_meta() const;
 
 } // Namespace rest
 } // Namespace wda
 } // Namespace wdx
 } // Namespace wago
 
+extern template class wago::wdx::wda::rest::basic_resource<std::nullptr_t>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::service_identity_i const *>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::device_response>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::parameter_response>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::set_parameter_response>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::method_response>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::method_run_data>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::monitoring_list_data>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::enum_definition_response>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::feature_response>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::method_definition_data>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::method_arg_definition_data>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::parameter_definition_data>;
+extern template class wago::wdx::wda::rest::basic_resource<wago::wdx::wda::rest::class_instance_data>;
 
 #endif // SRC_LIBWDXWDA_REST_BASIC_RESOURCE_HPP_
 //---- End of source file ------------------------------------------------------

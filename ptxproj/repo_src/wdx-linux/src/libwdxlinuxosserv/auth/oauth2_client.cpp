@@ -20,10 +20,10 @@
 //------------------------------------------------------------------------------
 #include "oauth2_client.hpp"
 #include "system_abstraction_serv.hpp"
-#include "utils/url_encode.hpp"
 
 #include <wc/log.h>
 #include <wc/compiler.h>
+#include <wc/url_encode.h>
 
 #include <nlohmann/json.hpp>
 #include <algorithm>
@@ -88,9 +88,9 @@ oauth2_client::token_result oauth2_client::resource_owner_password_credentials_g
     {
         // OAuth 2 client credentials may part of the body as 'client_id' and 'client_secret'.
         // An empty string as secret may be omitted (https://datatracker.ietf.org/doc/html/rfc6749#section-2.3.1).
-        auto scopes_escaped   = encode_url(scopes);
-        auto user_escaped     = encode_url(user);
-        auto password_escaped = encode_url(password);
+        auto scopes_escaped   = wc_url_encode(scopes);
+        auto user_escaped     = wc_url_encode(user);
+        auto password_escaped = wc_url_encode(password);
 
         // add client secret if present
         std::string client_secret_arg = "";
@@ -127,6 +127,14 @@ oauth2_client::token_result oauth2_client::resource_owner_password_credentials_g
     }
     catch(std::exception const &e)
     {
+        // In case of a flow error we might get a hint for an expired password.
+        // If the firmware internal OAuth service is active, it will return this information in the error description.
+        std::string const exception_description = to_lower(e.what());
+        if(exception_description.find("password expired") != std::string::npos)
+        {
+            result.success = false;
+            result.expired = true;
+        }
         std::string const message = fail_prefix + ": " + e.what();
         wc_log(log_level_t::error, message.c_str());
     }
@@ -144,7 +152,7 @@ oauth2_client::token_result oauth2_client::refresh_token_grant(std::string const
         std::string const post_data = "grant_type=refresh_token"
                                       "&refresh_token=" + refresh_token;
         std::string const url = server_origin_m + token_path_m;
-        wc_log(log_level_t::info, ("Send POST with password credentials to OAuth 2 server (" + url + ")").c_str());
+        wc_log(log_level_t::info, ("Send POST with refresh token to OAuth 2 server (" + url + ")").c_str());
         auto post_result = sal::curl::get_instance().post_data(url, "",
                                                                form_data_content_type,
                                                                post_data);
@@ -194,6 +202,7 @@ oauth2_client::token_result evaluate_token_result(sal::curl::request_result cons
 {
     bool is_json = false;
     nlohmann::json result_document;
+    wc_log(log_level_t::debug, "OAuth token result: HTTP " + std::to_string(request_result.http_code) + ", content-type: " + request_result.content_type);
     WC_DEBUG_LOG(("Result data: " + request_result.data).c_str());
     if(is_expected_content_type(request_result.content_type))
     {

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -15,22 +15,19 @@
 
 #include "wago/wdx/wdmm/parameter_definition_owner.hpp"
 
+#include <wc/structuring.h>
+
 namespace wago {
 namespace wdx {
 inline namespace wdmm {
 
 struct feature_definition : public parameter_definition_owner
 {
-    // TODO: deviceHubs - are they actually needed?
+    WC_DEFAULT_FIVE(feature_definition, override)
 
     std::vector<name_t> classes;
 
     using parameter_definition_owner::parameter_definition_owner;
-    feature_definition(           feature_definition const  &other) = default;
-    feature_definition& operator=(feature_definition const  &other) = default;
-    feature_definition(           feature_definition       &&other) = default;
-    feature_definition& operator=(feature_definition       &&other) = default;
-    ~feature_definition() noexcept override                         = default;
 
     bool is_part_of(feature_definition const &upper);
 };

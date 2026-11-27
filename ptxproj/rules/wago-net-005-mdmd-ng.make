@@ -11,13 +11,13 @@
 #
 # We provide this package
 #
-PACKAGES-$(PTXCONF_MDMD_NG) += mdmd-ng 
+PACKAGES-$(PTXCONF_MDMD_NG) += mdmd-ng
 
 #
 # Paths and names
 #
-MDMD_NG_VERSION        := 0.15.9
-MDMD_NG_MD5            := 
+MDMD_NG_VERSION        := 0.15.14
+MDMD_NG_MD5            :=
 MDMD_NG                := mdmd-ng
 MDMD_NG_URL            := file://$(PTXDIST_WORKSPACE)/wago_intern/mdmd-ng
 MDMD_NG_BUILDCONFIG    := Release
@@ -30,10 +30,10 @@ MDMD_NG_LICENSE        := unknown
 
 MDMD_NG_CONF_TOOL      := NO
 MDMD_NG_MAKE_ENV       := $(CROSS_ENV) \
- BUILDCONFIG=$(MDMD_NG_BUILDCONFIG) \
- BIN_DIR=$(MDMD_NG_BIN_DIR) \
- SCRIPT_DIR=$(PTXDIST_SYSROOT_HOST)/usr/lib/ct-build
- 
+	BUILDCONFIG=$(MDMD_NG_BUILDCONFIG) \
+	BIN_DIR=$(MDMD_NG_BIN_DIR) \
+	SCRIPT_DIR=$(PTXDIST_SYSROOT_HOST)/usr/lib/ct-build
+
 MDMD_NG_PACKAGE_NAME   := $(MDMD_NG)_$(MDMD_NG_VERSION)_$(PTXDIST_IPKG_ARCH_STRING)
 MDMD_NG_PLATFORMCONFIGPACKAGEDIR   := $(PTXDIST_PLATFORMCONFIGDIR)/packages
 
@@ -56,7 +56,7 @@ ifndef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES
 	@if [ ! -L $(MDMD_NG_DIR) ]; then \
 	  ln -s $(MDMD_NG_SRC_DIR) $(MDMD_NG_DIR);\
 	fi
-endif  
+endif
 	@$(call touch)
 
 # ----------------------------------------------------------------------------
@@ -93,7 +93,7 @@ ifndef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES
 	@$(call world/compile, MDMD_NG)
 endif
 	@$(call touch)
-	
+
 
 # ----------------------------------------------------------------------------
 # Install
@@ -104,11 +104,11 @@ $(STATEDIR)/mdmd-ng.install:
 ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES
 #   BSP mode: install by extracting tgz file
 	@mkdir -p $(MDMD_NG_PKGDIR) && \
-  	tar xvzf $(MDMD_NG_PLATFORMCONFIGPACKAGEDIR)/$(MDMD_NG_PACKAGE_NAME).tgz -C $(MDMD_NG_PKGDIR)
+		tar xvzf $(MDMD_NG_PLATFORMCONFIGPACKAGEDIR)/$(MDMD_NG_PACKAGE_NAME).tgz -C $(MDMD_NG_PKGDIR)
 else
-#   "normal" mode: call "make install"    
+#   "normal" mode: call "make install"
 	@$(call world/install, MDMD_NG)
-	
+
 ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_RELEASE
 #   # save install directory contents for BSP
 	@mkdir -p $(MDMD_NG_PLATFORMCONFIGPACKAGEDIR)
@@ -151,7 +151,9 @@ $(STATEDIR)/mdmd-ng.targetinstall:
 	@$(call install_copy, mdmd-ng, 0, 0, 0750, -, /etc/config-tools/backup-restore/mdmd-ng_backup_restore)
 	@$(call install_copy, mdmd-ng, 0, 0, 0640, -, /etc/mdmd-ng/settings.json)
 	@$(call install_copy, mdmd-ng, 0, 0, 0640, -, /etc/mdmd-ng/libmodem.rc)
-	
+
+	@$(call install_alternative, mdmd-ng, 0, 0, 0750, /etc/config-tools/check-modem-firmware)
+
 # Install files for quectel modem EC25
 ifdef PTXCONF_MDMD_NG_EC25
 	@$(call install_copy, mdmd-ng, 0, 0, 0640, -, /etc/mdmd-ng/drvconf/ec25.at_conf)
@@ -182,7 +184,7 @@ endif
 
 	@$(call install_copy, mdmd-ng, 0, 0, 0640, -, /etc/specific/features/wireless-mobile-EC25)
 	@$(call install_copy, mdmd-ng, 0, 0, 0640, -, /usr/lib/udev/rules.d/77-gobinet-usb.rules)
-	
+
 	@$(call install_link, mdmd-ng, /etc/init.d/mdmd-ng, /etc/rc.d/S71_mdmd-ng)
 
 # Install sudoers.d file
@@ -218,7 +220,7 @@ ifdef PTXCONF_MDMD_NG_RM500Q_GOBINET_QCON
 	@$(call install_link, mdmd-ng, /etc/mdmd-ng/drvconf/rm500q.gobinet_func, /etc/mdmd-ng/drvconf/rm500q.func)
 endif
 
-# Install libmodem cli 
+# Install libmodem cli
 ifdef PTXCONF_MDMD_NG_LIBMODEM_CLI
 	@$(call install_copy, mdmd-ng, 0, 0, 0750, -, /etc/mdmd-ng/libmodem_cli)
 endif

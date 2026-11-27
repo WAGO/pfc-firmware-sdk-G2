@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -20,6 +20,7 @@
 //------------------------------------------------------------------------------
 // include files
 //------------------------------------------------------------------------------
+#include "wago/wdx/linuxos/settings_store_i.hpp"
 #include "wago/wdx/linuxos/serv/api.h"
 #include "wago/wdx/linuxos/serv/server_i.hpp"
 
@@ -44,22 +45,17 @@ inline namespace file_transfer {
 class parameter_service_file_api_i;
 }
 
-namespace wda {
-class settings_store_i;
-}
 namespace linuxos {
 namespace serv {
 namespace auth {
     class oauth2_backend;
 }
 
-using wdx::wda::settings_store_i;
-
 
 /// \brief Main class for WAGO Parameter Service on linux based systems.
 ///
 /// An instance of this class is a complete parameter service for a linux head station.
-class parameter_service
+class parameter_service final
 {
 private:
     std::string const                                           headstation_ordernumber_m;
@@ -74,30 +70,33 @@ private:
     std::unique_ptr<server_i>   file_api_server_m;
 
 private:
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(parameter_service)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(parameter_service)
 
 public:
     //------------------------------------------------------------------------------
     /// Construct WAGO Parameter Service.
-    /// \param rest_api_base_path
+    /// \param rest_api_base_url
     ///   The base URL to be used by the REST frontend.
     /// \param rest_api_socket_path
     ///   The FCGI socket for REST frontend (of a running web server) to connect to.
-    /// \param file_api_base_path
+    /// \param file_api_base_url
     ///   The base URL to be used by the file frontend.
     /// \param file_api_socket_path
     ///   The FCGI socket for file frontend (of a running web server) to connect to.
-    /// \param doc_base_path
+    /// \param doc_base_url
     ///   The base URL where the official (redocly) online documentation is
     ///   available at.
     //------------------------------------------------------------------------------
     parameter_service(std::string headstation_ordernumber,
                       std::string headstation_firmware_version,
-                      std::string rest_api_base_path,
+                      std::string daemon_user,
+                      std::string rest_api_base_url,
                       std::string rest_api_socket_path,
-                      std::string file_api_base_path,
+                      std::string file_api_base_url,
                       std::string file_api_socket_path,
-                      std::string doc_base_path);
+                      std::string doc_base_url,
+                      std::string asset_bundle_directory,
+                      std::string asset_bundle_base_url);
 
     ~parameter_service() noexcept;
 
@@ -117,7 +116,7 @@ public:
     //------------------------------------------------------------------------------
     /// Create a WDA file-API server instance connecting to a FCGI socket.
     ///
-    /// \param service_base_path
+    /// \param service_base_url
     ///   The base URL to be used by the file frontend.
     /// \param fcgi_socket_path
     ///   The FCGI socket for file frontend (of a running web server) to connect to.

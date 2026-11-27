@@ -182,6 +182,19 @@ if(CMAKE_C_COMPILER_ID MATCHES "(GNU|Clang)")
     endif()
 endif()
 
+if(CMAKE_CXX_COMPILER_ID MATCHES "(GNU|Clang)")
+    include(CheckCXXCompilerFlag)
+    check_cxx_compiler_flag(-fprofile-update=atomic HAVE_cxx_fprofile_update_atomic)
+    if(HAVE_cxx_fprofile_update_atomic)
+        set(COVERAGE_COMPILER_FLAGS "${COVERAGE_COMPILER_FLAGS} -fprofile-update=atomic")
+    else()
+      check_cxx_compiler_flag(-fprofile-update=prefer-atomic HAVE_cxx_fprofile_update_atomic)
+      if(HAVE_cxx_fprofile_update_atomic)
+          set(COVERAGE_COMPILER_FLAGS "${COVERAGE_COMPILER_FLAGS} -fprofile-update=prefer-atomic")
+      endif()
+    endif()
+endif()
+
 set(CMAKE_Fortran_FLAGS_COVERAGE
     ${COVERAGE_COMPILER_FLAGS}
     CACHE STRING "Flags used by the Fortran compiler during coverage builds."

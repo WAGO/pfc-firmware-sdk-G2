@@ -5,6 +5,7 @@ config WDX_APITEST
 	select HOST_CMAKE
 	select GOOGLETEST
 	select LIBCOMMONHEADER
+	select LIBWSTD
 	select WAGO_DAEMON_UTILS
 	select WDX_CORE
 	select WDX_LINUX

@@ -118,7 +118,9 @@ vector<T> apply_paging(vector<T> const responses,
                        unsigned  const page_limit,
                        unsigned  const page_offset)
 {
-    wc_log_format(debug, "apply_paging to %u elements: limit=%u, offset=%u", responses.size(), page_limit, page_offset);
+    WC_DEBUG_LOG("apply_paging to " + std::to_string(responses.size()) + " "
+                  "elements: limit=" + std::to_string(page_limit) + ", "
+                  "offset="          + std::to_string(page_offset));
     vector<T> data_subset;
     if(!responses.empty())
     {

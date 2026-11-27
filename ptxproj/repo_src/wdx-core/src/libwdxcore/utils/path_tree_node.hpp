@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -17,13 +17,16 @@
 #include <set>
 #include <string>
 #include <algorithm>
+#include <utility>
 #include "path.hpp"
+
+#include <wc/structuring.h>
 
 namespace wago {
 namespace wdx {
 
 template <typename T>
-class path_tree_node
+class path_tree_node final
 {
     std::string m_name;
     T m_value = nullptr; // this means T has to be of pointer type, which is okay since we use it for parameter_instance* only
@@ -31,11 +34,10 @@ class path_tree_node
 public:
     path_tree_node() = default;
 
-    path_tree_node(path_tree_node const &) = default;
-    path_tree_node& operator=(path_tree_node const &) = default;
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(path_tree_node)
 
     path_tree_node(std::string name)
-        : m_name(name)
+        : m_name(std::move(name))
     { }
 
     ~path_tree_node() noexcept
@@ -45,8 +47,6 @@ public:
             delete item;
         }
     }
-
-    // TODO: https://en.cppreference.com/w/cpp/language/rule_of_three
 
     void add_value(path path, T value)
     {
@@ -96,7 +96,7 @@ public:
             {
                 auto last_node = node->get_node(instanceId);
                 if(!last_node)
-                    last_node = node->get_node(std::to_string(DYNAMIC_PLACEHOLDER_INSTANCE_ID));
+                    last_node = node->get_node(std::to_string(dynamic_placeholder_instance_id));
                 if(!last_node && backOnDeadEnd)
                     return node;
                 return last_node;

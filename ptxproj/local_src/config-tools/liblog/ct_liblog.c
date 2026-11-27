@@ -37,7 +37,7 @@ int ct_liblog_setLastError(const char *errorStr)
 
     if(SUCCESS == status)
     {
-        (void) fprintf(lastErrorFileHandle, "%s", errorStr);
+        (void) fprintf(lastErrorFileHandle, "%s\n", errorStr);
         
         if(-1 == fdatasync(fileno(lastErrorFileHandle)))
         {

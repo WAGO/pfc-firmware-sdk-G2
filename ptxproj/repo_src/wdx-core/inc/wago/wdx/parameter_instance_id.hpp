@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,9 +14,10 @@
 #ifndef INC_WAGO_WDX_PARAMETER_INSTANCE_ID_HPP_
 #define INC_WAGO_WDX_PARAMETER_INSTANCE_ID_HPP_
 
-#include <cstdint>
 #include "wago/wdx/wdmm/base_types.hpp"
 #include "wago/wdx/device_id.hpp"
+
+#include <cstdint>
 
 namespace wago {
 namespace wdx {
@@ -50,8 +51,9 @@ public:
      * \param instance_id \copydetails parameter_instance_id::instance_id
      * \param device_id \copydetails parameter_instance_id::device
      */
-    explicit parameter_instance_id(wdmm::parameter_id_t id, wdmm::instance_id_t instance_id = 0,
-                                      device_id device_id = device_id::headstation);
+    explicit parameter_instance_id(wdmm::parameter_id_t id,
+                                   wdmm::instance_id_t  instance_id = 0,
+                                   device_id            device_id = device_id::headstation);
     
     /** Creates an empty parameter_instance_id, with all members zeroed.
      */

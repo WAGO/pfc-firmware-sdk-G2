@@ -53,6 +53,9 @@ enum class StatusCode : ::std::uint32_t {
   INTERFACE_VALIDATION,
   REDUNDANCY,
   LINK_MODE_NOT_CONFIGURABLE,
+  // Append new status codes at the end only, the numeric values are part of the
+  // D-Bus protocol between netconfd and its clients.
+  BACKUP_FILE_INVALID,
 };
 
 class Status {

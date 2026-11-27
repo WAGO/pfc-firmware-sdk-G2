@@ -16,51 +16,53 @@
 namespace wago {
 namespace wdx {
 inline namespace wdmm { 
- 
-constexpr char const * const any_name                   = "Any";
-constexpr char const * const classes_name               = "Classes";
-constexpr char const * const code_name                  = "Code";
-constexpr char const * const collection_name            = "Collection";
-constexpr char const * const content_name               = "Content";
-constexpr char const * const data_name                  = "Data";
-constexpr char const * const device_name                = "Device";
-constexpr char const * const device_id_name             = "DeviceId";
-constexpr char const * const devices_name               = "Devices";
-constexpr char const * const features_name              = "Features";
-constexpr char const * const file_id_name               = "FileId";
-constexpr char const * const firmware_version_name      = "FirmwareVersion";
-constexpr char const * const id_name                    = "Id";
-constexpr char const * const instance_name              = "Instance";
-constexpr char const * const message_name               = "Message";
-constexpr char const * const parameter_name_name        = "Name";
-constexpr char const * const only_beta_name             = "OnlyBeta";
-constexpr char const * const only_deprecated_name       = "OnlyDeprecated";
-constexpr char const * const only_features_name         = "OnlyFeatures";
-constexpr char const * const only_subpath_name          = "OnlySubPath";
-constexpr char const * const only_file_ids_name         = "OnlyFileIDs";
-constexpr char const * const only_methods_name          = "OnlyMethods";        
-constexpr char const * const only_user_settings_name    = "OnlyUserSettings";
-constexpr char const * const only_writeable_name        = "OnlyWriteable";
-constexpr char const * const order_number_name          = "OrderNumber";
-constexpr char const * const out_name                   = "Out";
-constexpr char const * const parameter_id_name          = "ParameterId";
-constexpr char const * const parameters_name            = "Parameters";
-constexpr char const * const path_name                  = "Path";
-constexpr char const * const rank_name                  = "Rank";
-constexpr char const * const selector_name              = "Selector";
-constexpr char const * const selectors_name             = "Selectors";
-constexpr char const * const size_name                  = "Size";
-constexpr char const * const slot_name                  = "Slot";
-constexpr char const * const status_name                = "Status";
-constexpr char const * const type_name                  = "Type";
-constexpr char const * const value_name                 = "Value";
-constexpr char const * const whole_collection_name      = "WholeCollection";
-constexpr char const * const without_beta_name          = "WithoutBeta";
-constexpr char const * const without_deprecated_name    = "WithoutDeprecated";
-constexpr char const * const without_file_ids_name      = "WithoutFileIDs";
-constexpr char const * const without_methods_name       = "WithoutMethods";    
-constexpr char const * const without_user_settings_name = "WithoutUserSettings";
-constexpr char const * const without_writeable_name     = "WithoutWriteable";
+
+constexpr char const * const asset_bundle_url_name          = "AssetBundleUrl";
+constexpr char const * const classes_name                   = "Classes";
+constexpr char const * const code_name                      = "Code";
+constexpr char const * const collection_name                = "Collection";
+constexpr char const * const content_name                   = "Content";
+constexpr char const * const data_name                      = "Data";
+constexpr char const * const device_name                    = "Device";
+constexpr char const * const device_id_name                 = "DeviceId";
+constexpr char const * const devices_name                   = "Devices";
+constexpr char const * const features_name                  = "Features";
+constexpr char const * const file_id_name                   = "FileId";
+constexpr char const * const firmware_version_name          = "FirmwareVersion";
+constexpr char const * const id_name                        = "Id";
+constexpr char const * const instance_name                  = "Instance";
+constexpr char const * const message_name                   = "Message";
+constexpr char const * const parameter_name_name            = "Name";
+constexpr char const * const only_beta_name                 = "OnlyBeta";
+constexpr char const * const only_deprecated_name           = "OnlyDeprecated";
+constexpr char const * const only_process_variables_name    = "OnlyProcessVariables";
+constexpr char const * const only_features_name             = "OnlyFeatures";
+constexpr char const * const only_subpath_name              = "OnlySubPath";
+constexpr char const * const only_file_ids_name             = "OnlyFileIDs";
+constexpr char const * const only_methods_name              = "OnlyMethods";        
+constexpr char const * const only_user_settings_name        = "OnlyUserSettings";
+constexpr char const * const only_writeable_name            = "OnlyWriteable";
+constexpr char const * const order_number_name              = "OrderNumber";
+constexpr char const * const out_name                       = "Out";
+constexpr char const * const parameter_id_name              = "ParameterId";
+constexpr char const * const parameters_name                = "Parameters";
+constexpr char const * const path_name                      = "Path";
+constexpr char const * const rank_name                      = "Rank";
+constexpr char const * const selector_name                  = "Selector";
+constexpr char const * const selectors_name                 = "Selectors";
+constexpr char const * const size_name                      = "Size";
+constexpr char const * const slot_name                      = "Slot";
+constexpr char const * const status_name                    = "Status";
+constexpr char const * const type_name                      = "Type";
+constexpr char const * const unspecific_name                = "Unspecific";
+constexpr char const * const value_name                     = "Value";
+constexpr char const * const without_beta_name              = "WithoutBeta";
+constexpr char const * const without_deprecated_name        = "WithoutDeprecated";
+constexpr char const * const without_process_variables_name = "WithoutProcessVariables";
+constexpr char const * const without_file_ids_name          = "WithoutFileIDs";
+constexpr char const * const without_methods_name           = "WithoutMethods";    
+constexpr char const * const without_user_settings_name     = "WithoutUserSettings";
+constexpr char const * const without_writeable_name         = "WithoutWriteable";
 
 void to_json(json &j, status_codes const &p)
 {
@@ -87,18 +89,33 @@ class json_device_selector : public device_selector {
 public:
     json_device_selector(json const &j)
     :device_selector(j.at(device_name).get<device_id>(),
-                     j.at(any_name).get<bool>(),
-                     j.at(whole_collection_name).get<bool>())
+                     j.at(unspecific_name).get<bool>(),
+                     j.at(collection_name).get<bool>())
     { };
 };
 
 void to_json(json &j, device_selector const &p)
 {
-    j = json{
-        {device_name, p.get_selected_device()},
-        {any_name, p.is_any_selector()},
-        {whole_collection_name, p.is_collection_selector()}
-        };
+    if(p.is_specific_selector())
+    {
+        j = json{
+            {device_name, p.get_selected_device()},
+            {unspecific_name, false},
+            {collection_name, false}
+            };
+    }
+    else
+    {
+        bool unspecific    = p.is_any_selector()        || p.is_subdevice_selector();
+        bool collection    = p.is_collection_selector() || p.is_subdevice_selector();
+        auto collection_id = unspecific ? device_collection_id_invalid : static_cast<device_collection_id_t>(p.get_selected_collection());
+
+        j = json{
+            {device_name,     device_id(slot_index_invalid, collection_id)},
+            {unspecific_name, unspecific},
+            {collection_name, collection}
+            };
+    }
 }
 
 void from_json(json const &j, device_selector &p)
@@ -147,6 +164,8 @@ void to_json(json &j, parameter_filter const &p)
         {only_beta_name, p._only_beta},
         {without_deprecated_name, p._without_deprecated},
         {only_deprecated_name, p._only_deprecated},
+        {without_process_variables_name, p._without_process_variables},
+        {only_process_variables_name, p._only_process_variables},
         {only_features_name, p._only_features},
         {only_subpath_name, p._only_subpath},
     };
@@ -167,6 +186,8 @@ void from_json(json const &j, parameter_filter &p)
     j.at(only_beta_name).get_to(p._only_beta);
     j.at(without_deprecated_name).get_to(p._without_deprecated);
     j.at(only_deprecated_name).get_to(p._only_deprecated);
+    j.at(without_process_variables_name).get_to(p._without_process_variables);
+    j.at(only_process_variables_name).get_to(p._only_process_variables);
     j.at(only_features_name).get_to(p._only_features);
     j.at(only_subpath_name).get_to(p._only_subpath);
 }
@@ -211,6 +232,10 @@ void to_json(json &j, register_device_request const &p)
         {order_number_name, p.order_number},
         {firmware_version_name, p.firmware_version}
         };
+    if (!p.asset_bundle_url.empty())
+    {
+        j[asset_bundle_url_name] = p.asset_bundle_url;
+    }
 }
 
 void from_json(json const &j, register_device_request &p)
@@ -218,6 +243,10 @@ void from_json(json const &j, register_device_request &p)
     j.at(device_id_name).get_to(p.device_id);
     j.at(order_number_name).get_to(p.order_number);
     j.at(firmware_version_name).get_to(p.firmware_version);
+    if (j.contains(asset_bundle_url_name))
+    {
+        j.at(asset_bundle_url_name).get_to(p.asset_bundle_url);
+    }
 }
 
 void to_json(json &j, class_instantiation const &p)
@@ -532,6 +561,10 @@ void to_json(json &j, device_response const &p)
     j[id_name] = p.id;
     j[order_number_name] = p.order_number;
     j[firmware_version_name] = p.firmware_version;
+    if (!p.asset_bundle_url.empty())
+    {
+        j[asset_bundle_url_name] = p.asset_bundle_url;
+    }
 }
 
 void from_json(json const &j, device_response &p)
@@ -540,6 +573,10 @@ void from_json(json const &j, device_response &p)
     j.at(id_name).get_to(p.id);
     j.at(order_number_name).get_to(p.order_number);
     j.at(firmware_version_name).get_to(p.firmware_version);
+    if (j.contains(asset_bundle_url_name))
+    {
+        j.at(asset_bundle_url_name).get_to(p.asset_bundle_url);
+    }
 }
 
 void to_json(json &j, device_collection_response const &p)

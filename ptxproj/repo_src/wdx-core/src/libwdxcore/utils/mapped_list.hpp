@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,6 +14,7 @@
 #define SRC_LIBWDXCORE_UTILS_MAPPED_LIST_HPP_
 
 #include <memory>
+#include <utility>
 
 namespace wago {
 namespace wdx {
@@ -38,7 +39,7 @@ public:
     }
 
     list_i(std::shared_ptr<list_i<T>> iter_)
-        : iter(iter_)
+        : iter(std::move(iter_))
     {
     }
 
@@ -66,16 +67,20 @@ public:
 
     virtual T operator*() const
     {
-        return **iter;
+        return iter->operator*();
     }
 
     virtual T operator[](size_t idx) const
     {
-        return (*iter)[idx];
+        return iter->operator[](idx);
     }
 
     virtual size_t size()
     {
+        if(!iter)
+        {
+            return 0;
+        }
         return iter->size();
     }
 

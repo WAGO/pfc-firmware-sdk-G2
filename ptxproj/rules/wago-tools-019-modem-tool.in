@@ -1,0 +1,8 @@
+## SECTION=wago_specific_tools
+menuconfig MODEM_EVAL_TOOL
+	bool
+	prompt "modem-eval-tool"
+	default n
+	select LIBQMI
+	help
+	  This is a small tool for evaluation of 4G-Modem based upon AT-Commands and libqmi

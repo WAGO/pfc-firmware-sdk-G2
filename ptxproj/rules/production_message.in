@@ -1,0 +1,22 @@
+## SECTION=elrest_specific_applications
+
+config PRODUCTION_MESSAGE
+	tristate
+	prompt "production_message"
+	select QT5 if DIALOGBOX_USE_QT5
+	select QT6 if DIALOGBOX_USE_QT6
+	help
+	  qt based production tool
+
+if PRODUCTION_MESSAGE
+choice
+	prompt "QT_VERSION_USED"
+		config PRODUCTION_MESSAGE_USE_QT5
+			bool
+			prompt "QT5"
+
+		config PRODUCTION_MESSAGE_USE_QT6
+			bool
+			prompt "QT6"
+endchoice
+endif

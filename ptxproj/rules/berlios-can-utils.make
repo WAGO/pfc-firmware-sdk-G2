@@ -18,8 +18,8 @@ endif
 #
 # Paths and names
 #
-BERLIOS_CAN_UTILS_VERSION	:= v2021.06.0
-BERLIOS_CAN_UTILS_MD5		:= 6f4eb3739fb9179588fa2824889213bb
+BERLIOS_CAN_UTILS_VERSION	:= v2025.01
+BERLIOS_CAN_UTILS_MD5		:= 52059a7100e30ab3be6412f993607cc7
 BERLIOS_CAN_UTILS		:= canutils-$(BERLIOS_CAN_UTILS_VERSION)
 BERLIOS_CAN_UTILS_SUFFIX	:= tar.gz
 BERLIOS_CAN_UTILS_URL		:= https://github.com/linux-can/can-utils/archive/$(BERLIOS_CAN_UTILS_VERSION).$(BERLIOS_CAN_UTILS_SUFFIX)
@@ -31,7 +31,7 @@ BERLIOS_CAN_UTILS_LICENSE	:= GPL-2.0
 # Prepare
 # ----------------------------------------------------------------------------
 
-BERLIOS_CAN_UTILS_CONF_TOOL	:= autoconf
+BERLIOS_CAN_UTILS_CONF_TOOL	:= cmake
 
 # ----------------------------------------------------------------------------
 # Target-Install

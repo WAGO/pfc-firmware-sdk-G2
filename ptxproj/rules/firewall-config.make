@@ -34,9 +34,31 @@ BUILDCONFIG=$(FIREWALL_CONFIG_BUILDCONFIG) \
 BIN_DIR=$(FIREWALL_CONFIG_BIN_DIR) \
 SCRIPT_DIR=$(PTXDIST_SYSROOT_HOST)/usr/lib/ct-build
 
-FIREWALL_CONFIG_IPTABLES        := $(call ptx/get-alternative, projectroot, etc/firewall/iptables)
-FIREWALL_CONFIG_SERVICES        := $(call ptx/get-alternative, projectroot, etc/firewall/services)
-FIREWALL_CONFIG_TEMPLATES       := $(call ptx/get-alternative, projectroot, etc/firewall/templates)
+FIREWALL_CONFIG_KNOWN_SERVICES := \
+	bacnetip \
+	bacnetsc \
+	bootp \
+	codesysr \
+	codesysw_https \
+	codesysw \
+	dhcpd \
+	dnp3 \
+	dns \
+	ftps \
+	ftp \
+	https \
+	http \
+	iec60870_5_104 \
+	iec61850_mms \
+	iocheck \
+	opcua \
+	snmps \
+	snmp \
+	ssh
+
+ifdef PTXCONF_WAGO_CUSTOM_INSTALL_PROTOCOL_TFTP_ON
+FIREWALL_CONFIG_KNOWN_SERVICES += tftp
+endif
 
 # ----------------------------------------------------------------------------
 # Extract
@@ -128,12 +150,10 @@ $(STATEDIR)/firewall-config.targetinstall:
 	@$(call install_alternative, firewall-config, 0, 0, 0640, /etc/firewall/iptables/ipnat.xsl)
 
 	@$(call install_copy, firewall-config, 0, 0, 0700, /etc/firewall/services)
-	@cd $(FIREWALL_CONFIG_SERVICES) && \
-	for object in $$( find ./* -maxdepth 0 -iname '*.xml' -type f -print ); do \
-		if test -f $$object; then \
-			$(call install_copy, firewall-config, 0, 0, 0600, $(FIREWALL_CONFIG_SERVICES)/$$object, /etc/firewall/services/$$object); \
-		fi; \
-	done;
+	@$(foreach service, $(FIREWALL_CONFIG_KNOWN_SERVICES), \
+		$(call install_alternative, firewall-config, 0, 0, 0600, /etc/firewall/services/$(service).xml) \
+		$(call install_replace, firewall-config, /etc/firewall/services/$(service).xml, @LOCAL_IF_SERVICE_STATE@, \
+			$(call ptx/ifdef, PTXCONF_FIREWALL_CONFIG_DISABLE_SERVICES_ON_LOCAL_IF, 'off', 'on')))
 
 	@$(call install_alternative, firewall-config, 0, 0, 0640, /etc/firewall/services/servicebkp.xsl)
 	@$(call install_alternative, firewall-config, 0, 0, 0640, /etc/firewall/services/service_down.xsl)
@@ -151,9 +171,6 @@ $(STATEDIR)/firewall-config.targetinstall:
 	@$(call install_alternative, firewall-config, 0, 0, 0700, /etc/config-tools/events/snmp/firewall)
 	@$(call install_alternative, firewall-config, 0, 0, 0700, /etc/config-tools/events/ssh/firewall)
 	@$(call install_alternative, firewall-config, 0, 0, 0700, /etc/config-tools/events/ssl/firewall)
-ifdef PTXCONF_WAGO_CUSTOM_INSTALL_PROTOCOL_TELNET_ON
-	@$(call install_alternative, firewall-config, 0, 0, 0700, /etc/config-tools/events/telnet/firewall)
-endif
 ifdef PTXCONF_WAGO_CUSTOM_INSTALL_PROTOCOL_TFTP_ON
 	@$(call install_alternative, firewall-config, 0, 0, 0700, /etc/config-tools/events/tftp/firewall)
 endif

@@ -54,6 +54,11 @@ using testing::ByMove;
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
+class test_file_provider : public wago::wdx::file_transfer::base_file_provider
+{
+public:
+    test_file_provider() = default;
+};
 
 //------------------------------------------------------------------------------
 // test implementation
@@ -387,7 +392,7 @@ TEST_F(backend_fixture, SourceCompatibilityOnRegisterFileProviders)
         .WillOnce(Return(ByMove(wago::resolved_future(std::move(result_dummy)))));
 
     // Test interface
-    wago::wdx::file_transfer::base_file_provider test_provider;
+    test_file_provider test_provider;
     wago::wdx::parameter_id_t context = 0;
     auto future_result = test_backend->register_file_providers({register_file_provider_request(&test_provider, context)});
     ASSERT_FUTURE_VALUE(future_result);
@@ -407,7 +412,7 @@ TEST_F(backend_fixture, SourceCompatibilityOnRegisterFileProvidersWithCallMode)
         .WillOnce(Return(ByMove(wago::resolved_future(std::move(result_dummy)))));
 
     // Test interface
-    wago::wdx::file_transfer::base_file_provider test_provider;
+    test_file_provider test_provider;
     wago::wdx::parameter_id_t context = 0;
     auto future_result = test_backend->register_file_providers({register_file_provider_request(&test_provider, context)}, call_mode);
     ASSERT_FUTURE_VALUE(future_result);
@@ -424,7 +429,7 @@ TEST_F(backend_fixture, SourceCompatibilityOnUnregisterFileProviders)
         .Times(Exactly(1));
 
     // Test interface
-    wago::wdx::file_transfer::base_file_provider test_provider;
+    test_file_provider test_provider;
     test_backend->unregister_file_providers({&test_provider});
 }
 

@@ -40,6 +40,7 @@ static const ::std::map<StatusCode, ::std::string> status_text = {
     { StatusCode::BACKUP_CONTENT_MISSING,        "Backup file is missing content for %s"},
     { StatusCode::BACKUP_CONTENT_INVALID,        "Backup file having invalid content for %s"},
     { StatusCode::BACKUP_VERSION,                "Unknown backup data version, need %s have %s"},
+    { StatusCode::BACKUP_FILE_INVALID,           "Invalid backup file"},
     { StatusCode::RESTORE_CONTENT,               "Failed to restore content from %s"},
     { StatusCode::DBUS,                          "DBUS error occurred: %s: %s"},
     { StatusCode::GENERIC_ERROR,                 "Error: %s" },
@@ -53,7 +54,13 @@ static const ::std::map<StatusCode, ::std::string> status_text = {
 };
   // clang-format on
   // @formatter:on
-  return status_text.at(c);
+
+  // A client may receive a code that was only added to a newer netconfd, it must not throw on it.
+  auto entry = status_text.find(c);
+  if (entry == status_text.end()) {
+    return "Unknown error code " + ::std::to_string(static_cast<::std::uint32_t>(c));
+  }
+  return entry->second;
 }
 
 }  // namespace

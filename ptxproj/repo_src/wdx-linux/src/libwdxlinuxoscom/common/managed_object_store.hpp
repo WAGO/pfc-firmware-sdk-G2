@@ -70,6 +70,7 @@ public:
     void remove_object(managed_object_id id) override;
     void remove_objects(std::function<bool(managed_object const &obj)> predicate) override;
     std::string const & get_connection_name() const override;
+    void notify_connection_lost() override;
 
 private:
     bool has_object_unsafe(managed_object_id id) const;

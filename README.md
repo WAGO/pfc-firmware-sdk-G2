@@ -13,7 +13,7 @@ Find the [table](#supported-devices) of supported devices at the end of the docu
 
 This HowTo describes how to use the Software-Development-Kit (SDK) for PFC's based on docker.
 
-All steps up to 3.1) need a connection to the internet. The build can be done without a network connection.
+All steps up to 3.1) need a connection to the internet. Building the runc package additionally downloads a Go toolchain from proxy.golang.org.
 
 The pfc-builder image comes with a ready to use toolchain and the build tool ptxdist. In order to simplify the interaction with docker and ptxdist we provide a make [wrapper](##make-wrapper) including all steps to create PFC firmware images and beyond.
 
@@ -82,12 +82,12 @@ Alternatively you can also run pfc-builder in bash mode (```make bash```) and en
 
     ptxdist select configs/wago-pfcXXX/ptxconfig_pfc_g2 && \ 
     ptxdist platform configs/wago-pfcXXX/platformconfig && \      
-    ptxdist toolchain /opt/gcc-Toolchain-2022.08-wago.1/LINARO.Toolchain-2022.08-wago.1/arm-linux-gnueabihf/bin/ && \
+    ptxdist toolchain /opt/ybp-glibc-x86_64-wago-toolchain-03.00.05/cortexa8hf-neon-wago-arm-toolchain/sysroots/x86_64-pokysdk-linux/usr/bin/arm-poky-linux-gnueabi && \
     ptxdist clean -q
     
 #### 3.1) Get and download all packages
 
-This step is optional, step 4.) includes this one. But using this step, everything that follows can be done without a connection to the internet.
+This step is optional, step 4.) includes this one. Using this step, all package sources are downloaded beforehand.
 
     make get
     
@@ -349,7 +349,7 @@ and consistency and do some unit testing in an automated way.**
 | get           | download all OSS packages |
 | offline-get   | verify that all OSS packages are downloaded |
 | build         | build all packages |
-| offline-build | build all packages without network access |
+| offline-build | build all packages without network access (currently fails, as building runc downloads a Go toolchain) |
 | images        | create SD card image |
 | wup           | create WUP file |
 | bash           | runs *pfc-builder* in bash mode |

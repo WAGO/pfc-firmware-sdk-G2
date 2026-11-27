@@ -16,10 +16,8 @@ fi
 
 . "/etc/config-tools/config_routing_lib"
 
-ROUTING_CONFIG_TMP_FILE="/etc/specific/routing.conf.tmp"
 ROUTING_CONFIG_PREFIX="routing"
 ROUTING_CONFIG_PREFIX_V2="routing-v2"
-MOVE="/bin/mv"
 
 function PrintUsage
 {
@@ -48,7 +46,8 @@ function ReadConfigFile
     local status=$SUCCESS
     
     if [[ -e $ROUTING_CONFIG_FILE ]]; then
-        . $ROUTING_CONFIG_FILE
+        read_config_file "$ROUTING_CONFIG_FILE"
+        status=$?
     else
         status=$CONFIG_FILE_MISSING
         Log "Could not read \"$ROUTING_CONFIG_FILE\""
@@ -69,79 +68,7 @@ function ReadConfigFile
 #
 function WriteConfigFile
 {
-    # Write temporary file first. After write operation is completed move temporary file to routing config file.
-    local status=$SUCCESS
-    
-    # Write general routing parameters
-    if [[ "${state-}" ]]; then
-        echo "state=$state" > $ROUTING_CONFIG_TMP_FILE
-
-        # Write static route parameters
-        if [[ $(IsValidStaticRouteEntries v2) == "true" ]]; then
-            local index=0
-            local count="${#static_dest[@]}"
-            [[ $count -gt 0 ]] && echo >> $ROUTING_CONFIG_TMP_FILE
-            while [[ $index -lt $count ]]; do
-                local dest="${static_dest[$index]}"
-                local itf=""
-                [[ $dest == "default" ]] && dest="0.0.0.0"
-                [[ "${static_interface[*]}" ]] && itf=${static_interface[$index]}
-
-                echo "static_dest[$index]=$dest" >> $ROUTING_CONFIG_TMP_FILE
-                echo "static_dest_mask[$index]=${static_dest_mask[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "static_gw[$index]=${static_gw[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "static_interface[$index]=$itf" >> $ROUTING_CONFIG_TMP_FILE
-                echo "static_metric[$index]=${static_metric[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "static_routing_type[$index]=${static_routing_type[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "static_state[$index]=${static_state[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                ((index++))
-            done
-        else
-            Log "Invalid static route entries found."
-        fi
-
-        # Write masquerading parameters
-        if [[ $(IsValidMasquerading) == "true" ]]; then
-            index=0
-            count=0
-            [[ -n "${masquerading_interface[*]-}" ]] && count="${#masquerading_interface[@]}"
-            [[ $count -gt 0 ]] && echo >> $ROUTING_CONFIG_TMP_FILE
-            while [[ $index -lt $count ]]; do
-                echo "masquerading_interface[$index]=${masquerading_interface[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "masquerading_state[$index]=${masquerading_state[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "masquerading_routing_type[$index]=${masquerading_routing_type[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                ((index++))
-            done
-        else
-            Log "Invalid masquerading entries found."
-        fi
-
-        # Write port-forwarding parameters
-        if [[ $(IsValidPortForwarding) == "true" ]]; then
-            index=0
-            count=0
-            [[ -n "${port_forwarding_interface[*]-}" ]] && count="${#port_forwarding_interface[@]}"
-            [[ $count -gt 0 ]] && echo >> $ROUTING_CONFIG_TMP_FILE
-            while [[ $index -lt $count ]]; do
-                echo "port_forwarding_interface[$index]=${port_forwarding_interface[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "port_forwarding_state[$index]=${port_forwarding_state[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "port_forwarding_port[$index]=${port_forwarding_port[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "port_forwarding_protocol[$index]=${port_forwarding_protocol[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "port_forwarding_forward_ip[$index]=${port_forwarding_forward_ip[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                echo "port_forwarding_forward_port[$index]=${port_forwarding_forward_port[$index]}" >> $ROUTING_CONFIG_TMP_FILE
-                ((index++))
-            done
-        else
-            Log "Invalid port forwarding entries found."
-        fi
-    else
-        Log "$0: Inconsistent routing configuration backup file. General routing state parameter missing."
-        status=$CONFIG_FILE_INCONSISTENT
-    fi
-    sync
-    $MOVE $ROUTING_CONFIG_TMP_FILE $ROUTING_CONFIG_FILE
-    
-    return $status
+    write_routing_config_file "$ROUTING_CONFIG_FILE"
 }
 
 
@@ -175,7 +102,7 @@ function IsValidStaticRouteEntries
 function PrintStaticRouteEntryV1
 {
     local count=$1
-    local file=$2
+    local file="$2"
 
     local index=0
     local v1Index=0 # In case of version 1 we do not save array entries containing interface data.
@@ -189,12 +116,12 @@ function PrintStaticRouteEntryV1
             local gw="${static_gw[$index]}"
             [[ -z "$gw" ]] && gw="0.0.0.0"
 
-            echo "${ROUTING_CONFIG_PREFIX}-static-dest=$v1Index|${static_dest[$index]}" >> $file
-            echo "${ROUTING_CONFIG_PREFIX}-static-dest-mask=$v1Index|${static_dest_mask[$index]}" >> $file
-            echo "${ROUTING_CONFIG_PREFIX}-static-gw=$v1Index|$gw" >> $file
-            echo "${ROUTING_CONFIG_PREFIX}-static-metric=$v1Index|${static_metric[$index]}" >> $file
-            echo "${ROUTING_CONFIG_PREFIX}-static-routing-type=$v1Index|$type" >> $file
-            echo "${ROUTING_CONFIG_PREFIX}-static-state=$v1Index|${static_state[$index]}" >> $file
+            echo "${ROUTING_CONFIG_PREFIX}-static-dest=$v1Index|${static_dest[$index]}" >> "$file"
+            echo "${ROUTING_CONFIG_PREFIX}-static-dest-mask=$v1Index|${static_dest_mask[$index]}" >> "$file"
+            echo "${ROUTING_CONFIG_PREFIX}-static-gw=$v1Index|$gw" >> "$file"
+            echo "${ROUTING_CONFIG_PREFIX}-static-metric=$v1Index|${static_metric[$index]}" >> "$file"
+            echo "${ROUTING_CONFIG_PREFIX}-static-routing-type=$v1Index|$type" >> "$file"
+            echo "${ROUTING_CONFIG_PREFIX}-static-state=$v1Index|${static_state[$index]}" >> "$file"
             ((v1Index++))
         fi
         ((index++))
@@ -204,17 +131,17 @@ function PrintStaticRouteEntryV1
 function PrintStaticRouteEntryV2
 {
     local count=$1
-    local file=$2
+    local file="$2"
 
     local index=0
     while [[ $index -lt $count ]]; do
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-dest=$index|${static_dest[$index]}" >> $file
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-dest-mask=$index|${static_dest_mask[$index]}" >> $file
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-gw=$index|${static_gw[$index]}" >> $file
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-interface=$index|${static_interface[$index]}" >> $file
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-metric=$index|${static_metric[$index]}" >> $file
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-routing-type=$index|${static_routing_type[$index]}" >> $file
-        echo "${ROUTING_CONFIG_PREFIX_V2}-static-state=$index|${static_state[$index]}" >> $file
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-dest=$index|${static_dest[$index]}" >> "$file"
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-dest-mask=$index|${static_dest_mask[$index]}" >> "$file"
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-gw=$index|${static_gw[$index]}" >> "$file"
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-interface=$index|${static_interface[$index]}" >> "$file"
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-metric=$index|${static_metric[$index]}" >> "$file"
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-routing-type=$index|${static_routing_type[$index]}" >> "$file"
+        echo "${ROUTING_CONFIG_PREFIX_V2}-static-state=$index|${static_state[$index]}" >> "$file"
         ((index++))
     done
 }
@@ -228,7 +155,7 @@ function PrintStaticRouteEntryV2
 function PrintStaticRouteEntries
 {
     local version=$1
-    local file=$2
+    local file="$2"
 
     local status=$SUCCESS
     
@@ -236,9 +163,9 @@ function PrintStaticRouteEntries
     [[ $(IsValidStaticRouteEntries $version) == "false" ]] && status=$CONFIG_FILE_INCONSISTENT
 
     if [[ "$version" == "v1" ]]; then
-        PrintStaticRouteEntryV1 $count $file
+        PrintStaticRouteEntryV1 "$count" "$file"
     else
-        PrintStaticRouteEntryV2 $count $file
+        PrintStaticRouteEntryV2 "$count" "$file"
     fi
 
     return $status
@@ -281,7 +208,7 @@ function PrintMasqueradingEntries
     local index=0
     local status=$SUCCESS
     local version=$1
-    local file=$2
+    local file="$2"
 
     local prefix=$ROUTING_CONFIG_PREFIX_V2
     [[ "$version" == v1 ]] && prefix=$ROUTING_CONFIG_PREFIX
@@ -292,9 +219,9 @@ function PrintMasqueradingEntries
 
     if [[ $status -eq $SUCCESS ]]; then
         while [[ $index -lt $count ]]; do
-            echo "${prefix}-masquerading-interface=$index|${masquerading_interface[$index]}" >> $file
-            echo "${prefix}-masquerading-state=$index|${masquerading_state[$index]}" >> $file
-            echo "${prefix}-masquerading-routing-type=$index|${masquerading_routing_type[$index]}" >> $file
+            echo "${prefix}-masquerading-interface=$index|${masquerading_interface[$index]}" >> "$file"
+            echo "${prefix}-masquerading-state=$index|${masquerading_state[$index]}" >> "$file"
+            echo "${prefix}-masquerading-routing-type=$index|${masquerading_routing_type[$index]}" >> "$file"
             ((index++))
         done
     fi
@@ -342,7 +269,7 @@ function PrintPortForwardingEntries
     local index=0
     local status=$SUCCESS
     local version=$1
-    local file=$2
+    local file="$2"
 
     local prefix=$ROUTING_CONFIG_PREFIX_V2
     [[ "$version" == v1 ]] && prefix=$ROUTING_CONFIG_PREFIX
@@ -352,12 +279,12 @@ function PrintPortForwardingEntries
 
     if [[ $status -eq $SUCCESS ]]; then
         while [[ $index -lt $count ]]; do
-            echo "${prefix}-port-forwarding-interface=$index|${port_forwarding_interface[$index]}" >> $file
-            echo "${prefix}-port-forwarding-state=$index|${port_forwarding_state[$index]}" >> $file
-            echo "${prefix}-port-forwarding-port=$index|${port_forwarding_port[$index]}" >> $file
-            echo "${prefix}-port-forwarding-protocol=$index|${port_forwarding_protocol[$index]}" >> $file
-            echo "${prefix}-port-forwarding-forward-ip=$index|${port_forwarding_forward_ip[$index]}" >> $file
-            echo "${prefix}-port-forwarding-forward-port=$index|${port_forwarding_forward_port[$index]}" >> $file
+            echo "${prefix}-port-forwarding-interface=$index|${port_forwarding_interface[$index]}" >> "$file"
+            echo "${prefix}-port-forwarding-state=$index|${port_forwarding_state[$index]}" >> "$file"
+            echo "${prefix}-port-forwarding-port=$index|${port_forwarding_port[$index]}" >> "$file"
+            echo "${prefix}-port-forwarding-protocol=$index|${port_forwarding_protocol[$index]}" >> "$file"
+            echo "${prefix}-port-forwarding-forward-ip=$index|${port_forwarding_forward_ip[$index]}" >> "$file"
+            echo "${prefix}-port-forwarding-forward-port=$index|${port_forwarding_forward_port[$index]}" >> "$file"
             ((index++))
         done
     fi
@@ -397,18 +324,19 @@ function GetParameterCount
 function PrintBackupFileContent
 {
     local version="$1"
+    local file="$2"
     
     local prefix=$ROUTING_CONFIG_PREFIX_V2
     [[ "$version" == v1 ]] && prefix=$ROUTING_CONFIG_PREFIX
 
     # general routing state
-    echo "${prefix}-state=$state" >> $file
+    echo "${prefix}-state=$state" >> "$file"
     # arrays
-    PrintStaticRouteEntries $version $file
+    PrintStaticRouteEntries "$version" "$file"
     [[ $? -ne $SUCCESS ]] && Log "File contains inconsistent static routing entries: $file."
-    PrintMasqueradingEntries $version $file
+    PrintMasqueradingEntries "$version" "$file"
     [[ $? -ne $SUCCESS ]] && Log "File contains inconsistent ip masquerading entries: $file."
-    PrintPortForwardingEntries $version $file
+    PrintPortForwardingEntries "$version" "$file"
     [[ $? -ne $SUCCESS ]] && Log "File contains inconsistent port forwarding entries: $file."
 }
 
@@ -439,17 +367,16 @@ function ExtendToVersion2
 function Save
 {
     local status
-    local file=$1
-    
-    # Read config file: . "$CONFIG_FILE"
+    local file="$1"
+
     ReadConfigFile
     status=$?
     
     # Write arrays to file, adding prefix.
     if [[ $status -eq $SUCCESS ]]; then
         if [[ "${state-}" ]]; then
-            PrintBackupFileContent v1 $file
-            PrintBackupFileContent v2 $file
+            PrintBackupFileContent v1 "$file"
+            PrintBackupFileContent v2 "$file"
         else
             Log "$0: Inconsistent routing configuration file. General routing state parameter missing."
             status=$CONFIG_FILE_INCONSISTENT
@@ -465,58 +392,108 @@ function Save
 # input: backup file path
 # output: returns config tool status, see /etc/config-tools/config_tool_defines.
 #
+function NormalizeRestoreArrayEntry
+{
+    local name="$1"
+    local index="$2"
+    local value="$3"
+    local version="$4"
+    local output_file="$5"
+    local output_name
+
+    case "$name" in
+        static-dest) output_name=static_dest ;;
+        static-dest-mask) output_name=static_dest_mask ;;
+        static-gw) output_name=static_gw ;;
+        static-interface)
+            [[ $version == v2 ]] || return $CONFIG_FILE_INCONSISTENT
+            output_name=static_interface
+            ;;
+        static-metric) output_name=static_metric ;;
+        static-routing-type) output_name=static_routing_type ;;
+        static-state) output_name=static_state ;;
+        masquerading-interface) output_name=masquerading_interface ;;
+        masquerading-state) output_name=masquerading_state ;;
+        masquerading-routing-type) output_name=masquerading_routing_type ;;
+        port-forwarding-state) output_name=port_forwarding_state ;;
+        port-forwarding-interface) output_name=port_forwarding_interface ;;
+        port-forwarding-port) output_name=port_forwarding_port ;;
+        port-forwarding-protocol) output_name=port_forwarding_protocol ;;
+        port-forwarding-forward-ip) output_name=port_forwarding_forward_ip ;;
+        port-forwarding-forward-port) output_name=port_forwarding_forward_port ;;
+        *) return $CONFIG_FILE_INCONSISTENT ;;
+    esac
+
+    printf '%s[%s]=%s\n' "$output_name" "$index" "$value" >> "$output_file"
+    if [[ $version == v1 && $name == static-dest ]]; then
+        printf 'static_interface[%s]=\n' "$index" >> "$output_file"
+    fi
+
+    return $SUCCESS
+}
+
 function Restore
 {
     local status=$SUCCESS
-    local file=$1
-    local prefix=$ROUTING_CONFIG_PREFIX_V2
-    declare -a routing_params
-    
-    # Get routing relevant data from file: grep for prefix
-    # Store each line to array.
-    
-    routing_params=($(grep ^$ROUTING_CONFIG_PREFIX_V2 $file))
-    if [[ -z "${routing_params-}" ]]; then
-        routing_params=($(grep ^$ROUTING_CONFIG_PREFIX $file))
-        [[ "${routing_params-}" ]] && prefix=$ROUTING_CONFIG_PREFIX || status=$CONFIG_FILE_INCONSISTENT
-    fi
-    
-    if [[ $status -eq $SUCCESS ]]; then
-        # TODO: Do we realy need to backup the internal field separator here?
-        IFS_BKP=$IFS
+    local file="$1"
+    local prefix="$ROUTING_CONFIG_PREFIX"
+    local version=v1
+    local line
+    local entry
+    local name
+    local index
+    local value
+    local found=false
+    local parsed_file
 
-        # Parse array entries
-        for entry in "${routing_params[@]}"; do
-            IFS='=|' # reset internal field separator
-            param=($entry)
-            if [[ ${#param[@]} == 3 ]]; then
-                name=${param[0]/${prefix}-/}
-                # Initialize array element
-                read "${name//-/_}[${param[1]}]" <<< "${param[2]}"
-                
-            elif [[ ${#param[@]} == 2 ]]; then
-                name=${param[0]/${prefix}-/}
-                local pat='static-gw|static-interface' # gw or interface might be empty
-                if [[ "$name" =~ $pat  ]]; then
-                    read "${name//-/_}[${param[1]}]" <<< ""
-                else
-                    printf -v "${name//-/_}" "${param[1]}"
-                fi
-            fi
-        done
-        
-        if [[ $status -eq $SUCCESS && "$prefix" == "$ROUTING_CONFIG_PREFIX" ]]; then
-            ExtendToVersion2
+    [[ -f $file ]] || return $CONFIG_FILE_MISSING
+
+    while IFS= read -r line || [[ -n $line ]]; do
+        if [[ $line == "$ROUTING_CONFIG_PREFIX_V2-"* ]]; then
+            prefix=$ROUTING_CONFIG_PREFIX_V2
+            version=v2
+            break
+        fi
+    done < "$file"
+
+    parsed_file=$(mktemp -- /tmp/backup_routing.restore.XXXXXX) || return $INTERNAL_ERROR
+
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line == "$prefix-"* ]] || continue
+        found=true
+        entry=${line#"$prefix-"}
+
+        if [[ $entry == state=* ]]; then
+            value=${entry#state=}
+            printf 'state=%s\n' "$value" >> "$parsed_file"
+        elif [[ $entry =~ ^([a-z-]+)=([0-9]+)\|(.*)$ ]]; then
+            name=${BASH_REMATCH[1]}
+            index=${BASH_REMATCH[2]}
+            value=${BASH_REMATCH[3]}
+            NormalizeRestoreArrayEntry "$name" "$index" "$value" "$version" "$parsed_file"
             status=$?
+            [[ $status -eq $SUCCESS ]] || break
+        else
+            status=$CONFIG_FILE_INCONSISTENT
+            break
         fi
+    done < "$file"
 
-        # Write configuration file.
-        if [[ $status -eq $SUCCESS ]]; then
-            WriteConfigFile
-            "$VALIDATE_GATEWAY_CONFIG" start
-        fi
+    [[ $found == true ]] || status=$CONFIG_FILE_INCONSISTENT
+
+    if [[ $status -eq $SUCCESS ]]; then
+        read_config_file "$parsed_file"
+        status=$?
     fi
-    
+
+    rm -f -- "$parsed_file"
+
+    if [[ $status -eq $SUCCESS ]]; then
+        WriteConfigFile
+        status=$?
+        [[ $status -eq $SUCCESS ]] && "$VALIDATE_GATEWAY_CONFIG" start
+    fi
+
     return $status
 }
 
@@ -557,10 +534,10 @@ if [[ $# -ge 1 ]]; then
     if [[ $# -ge 2 ]]; then
         file=$2
         if [[ "$operation" == "--save" ]]; then
-            Save $file
+            Save "$file"
             status=$?
         elif [[ "$operation" == "--restore" ]]; then
-            Restore $file
+            Restore "$file"
             status=$?
         else
             # Unknown operation

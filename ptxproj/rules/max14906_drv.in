@@ -1,0 +1,8 @@
+## SECTION=elrest_specific_drivers
+
+config MAX14906_DRV
+	tristate
+	select KERNEL
+	prompt "max14906_drv"
+	help
+	  FIXME

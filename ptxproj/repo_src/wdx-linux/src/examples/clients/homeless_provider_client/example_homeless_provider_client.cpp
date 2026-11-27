@@ -115,7 +115,7 @@ private:
     std::unique_ptr<wdx::parameter_provider_i> a_provider = nullptr;
 };
 
-std::unique_ptr<abstract_client> create_client()
+std::unique_ptr<abstract_client> create_client() // parasoft-suppress CERT_CPP-DCL60-a "Intentional: each executable provides its own create_client definition, they are never linked together"
 {
     return std::make_unique<my_client>();
 }

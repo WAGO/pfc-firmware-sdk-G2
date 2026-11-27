@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2021-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -55,6 +55,25 @@ class impl_of_interface : public interface
 {
   WC_INTERFACE_IMPL_CLASS(impl_of_interface);
   impl_of_interface() = default;
+};
+
+class all_of_five
+{
+public:
+  WC_DEFAULT_FIVE(all_of_five)
+  all_of_five() = default;
+};
+
+class all_of_five_virtual
+{
+public:
+  WC_DEFAULT_FIVE_VIRTUAL(all_of_five_virtual)
+  all_of_five_virtual() = default;
+};
+
+class derived_from_virtual : public all_of_five_virtual
+{
+  WC_DEFAULT_FIVE(derived_from_virtual, override)
 };
 
 class without_limitations
@@ -148,6 +167,32 @@ TEST(Structuring, class_impl_of_interface)
 
   EXPECT_FALSE(std::is_move_constructible<impl_of_interface>::value);
   EXPECT_FALSE(std::is_move_assignable<impl_of_interface>::value);
+}
+
+TEST(Structuring, class_all_of_five)
+{
+  EXPECT_FALSE(std::is_polymorphic<all_of_five>::value);
+
+  EXPECT_TRUE(std::is_default_constructible<all_of_five>::value);
+
+  EXPECT_TRUE(std::is_copy_constructible<all_of_five>::value);
+  EXPECT_TRUE(std::is_copy_assignable<all_of_five>::value);
+
+  EXPECT_TRUE(std::is_move_constructible<all_of_five>::value);
+  EXPECT_TRUE(std::is_move_assignable<all_of_five>::value);
+}
+
+TEST(Structuring, class_all_of_five_virtual)
+{
+  EXPECT_TRUE(std::is_polymorphic<all_of_five_virtual>::value);
+
+  EXPECT_TRUE(std::is_default_constructible<all_of_five_virtual>::value);
+
+  EXPECT_TRUE(std::is_copy_constructible<all_of_five_virtual>::value);
+  EXPECT_TRUE(std::is_copy_assignable<all_of_five_virtual>::value);
+
+  EXPECT_TRUE(std::is_move_constructible<all_of_five_virtual>::value);
+  EXPECT_TRUE(std::is_move_assignable<all_of_five_virtual>::value);
 }
 
 TEST(Structuring, class_without_limitations)

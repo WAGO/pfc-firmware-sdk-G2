@@ -58,12 +58,7 @@ function IsValidInterfaceName
 # output:   true  in case interface name is valid,
 #           false otherwise
 {
-    local ifname="$1"
-    local isValid="false"
-    
-    rex_name='^[^[:space:]/]{1,15}$'
-    [[ "$ifname" =~ $rex_name ]] && isValid="true"
-    echo $isValid
+    is_valid_interface "$1"
 }
 
 # Check all arrays have same length.
@@ -385,7 +380,7 @@ function DoUpdate
 
 #-------------- globals -----------------------------#
 
-ROUTING_CONFIG_FILE="/etc/specific/routing.conf"
+routing_config_file="/etc/specific/routing.conf"
 DHCP_DATA_FILE_PREFIX="dhcp-bootp-data-"
 DHCP_DATA_FILE_TEMPLATE="/tmp/$DHCP_DATA_FILE_PREFIX"
 IP_FORWARD="/proc/sys/net/ipv4/ip_forward"
@@ -426,12 +421,12 @@ state="invalid" # Fallback in case general routing state value is missing.
 
 #-------------- main-programm -----------------------#
 
-# load general definitions and functions
-if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
-    print_dbg "config_tool_lib missing"
+# load routing definitions and functions
+if [ ! -f "/etc/config-tools/config_routing_lib" ]; then
+    echo "config_routing_lib missing"
     exit 64
 fi
-. "/etc/config-tools/config_tool_lib"
+. "/etc/config-tools/config_routing_lib"
 
 status=$SUCCESS
 
@@ -448,7 +443,7 @@ if [[ $# -gt 0 ]]; then
                     status=$INVALID_PARAMETER
                     SetLastError "Config file does not exist: $_file"
                 else
-                    ROUTING_CONFIG_FILE="$_file"
+                    routing_config_file="$_file"
                 fi
                 ;;
             *)
@@ -462,11 +457,13 @@ fi
 
 
 # Read configurations from files
-if [ ! -s "$ROUTING_CONFIG_FILE" ]; then
-    SetLastError "$ROUTING_CONFIG_FILE is missing - can't execute."
+if [ ! -s "$routing_config_file" ]; then
+    SetLastError "$routing_config_file is missing - can't execute."
     exit 0
 fi
-. "$ROUTING_CONFIG_FILE"
+read_config_file "$routing_config_file"
+status=$?
+[[ $status -ne $SUCCESS ]] && exit "$status"
 
 # Use advisory lock to avoid race with config_routing and this script on more than one 
 # interface with dhcp

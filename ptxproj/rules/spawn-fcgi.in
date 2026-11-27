@@ -4,5 +4,6 @@ config SPAWN_FCGI
 	tristate
   default n
 	prompt "spawn-fcgi"
+	select HOST_MESON
 	help
 	  Wrapper to run FastCGI applications (part of lighttpd project).

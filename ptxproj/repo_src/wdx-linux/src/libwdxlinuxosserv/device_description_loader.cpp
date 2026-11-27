@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -20,6 +20,7 @@
 //------------------------------------------------------------------------------
 #include "device_description_loader.hpp"
 #include "system_abstraction_serv.hpp"
+#include "wago/wdx/linuxos/com/device_file_utils.hpp"
 
 #include <wago/wdx/status_codes.hpp>
 #include <wc/structuring.h>
@@ -44,17 +45,9 @@ namespace serv {
 //------------------------------------------------------------------------------
 static constexpr char const wdd_extension[] = ".wdd.json";
 
-static constexpr char const replacement     = '_';
-static std::set<char> allowed_chars         = { 'a','b','c','d','e','f','g','h','i','j','k','l','m',  // parasoft-suppress CERT_CPP-ERR58-a-2 CERT_CPP-ERR50-f-3 "Set construction does not throw."
-                                                'n','o','p','q','r','s','t','u','v','w','x','y','z',
-                                                'A','B','C','D','E','F','G','H','I','J','K','L','M',
-                                                'N','O','P','Q','R','S','T','U','V','W','X','Y','Z',
-                                                '1','2','3','4','5','6','7','8','9','0','-','_' };
-
 //------------------------------------------------------------------------------
 // function prototypes
 //------------------------------------------------------------------------------
-static void made_string_file_path_safe(std::string &file_path_part);
 static future<wdd_response> read_description_file(std::string const &file_path);
 
 //------------------------------------------------------------------------------
@@ -76,30 +69,19 @@ device_selector_response device_description_loader::get_provided_devices()
 future<wdd_response> device_description_loader::get_device_information(std::string order_number,
                                                                        std::string firmware_version)
 {
-    made_string_file_path_safe(order_number);
-    made_string_file_path_safe(firmware_version);
-    std::string base_file_path = repository_path_m + "/" + order_number +                          wdd_extension;
-    std::string full_file_path = repository_path_m + "/" + order_number + "_" + firmware_version + wdd_extension;
-    if(linuxos::sal::filesystem::get_instance().is_file_existing(full_file_path))
+    std::string file_path = com::find_best_matching_device_file(repository_path_m, order_number, firmware_version, wdd_extension);
+    
+    if (file_path.empty()) 
     {
-        return read_description_file(full_file_path);
-    }
-    // Fallback order number only
-    else if(linuxos::sal::filesystem::get_instance().is_file_existing(base_file_path))
-    {
-        return read_description_file(base_file_path);
+        wc_log(warning, "Did not find WDD for device"
+                        " with ordernumber " + order_number + 
+                        " and firmware " + firmware_version);
+        return resolved_future(wdd_response(wdx::status_codes::no_error_yet));
     }
     else
     {
-        return resolved_future(wdd_response(wdx::status_codes::no_error_yet));
+        return read_description_file(file_path);
     }
-}
-
-void made_string_file_path_safe(std::string &file_path_part)
-{
-    std::replace_if(file_path_part.begin(), file_path_part.end(), [](char c){
-        return (allowed_chars.find(c) == allowed_chars.end());
-    }, replacement);
 }
 
 future<wdd_response> read_description_file(std::string const &file_path)

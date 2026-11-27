@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config WRITE_CONFIG_EEPROM
+	tristate
+	prompt "write_config_eeprom"
+	help
+	  FIXME

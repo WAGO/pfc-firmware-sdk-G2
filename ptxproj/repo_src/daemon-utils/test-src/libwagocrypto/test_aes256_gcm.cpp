@@ -61,7 +61,8 @@ std::vector<uint8_t> create_random_data(size_t size)
     std::vector<uint8_t> data(size);
 
     // Create predictable pattern: repeating sequence of bytes 0x00-0xFF
-    for (size_t i = 0; i < size; ++i) {
+    for (size_t i = 0; i < size; ++i)
+    {
         data[i] = static_cast<uint8_t>(i % 256);
     }
     return data;
@@ -153,7 +154,8 @@ TEST_F(aes256_gcm_test, encrypt_decrypt_various_sizes)
     // Test various data sizes
     std::vector<size_t> sizes = {1, 15, 16, 17, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 1023, 1024, 1025};
 
-    for (size_t size : sizes) {
+    for (size_t size : sizes)
+    {
         auto plaintext = create_random_data(size);
 
         auto ciphertext = wago::crypto::aes256_gcm::encrypt(plaintext, test_key_);
@@ -293,7 +295,8 @@ TEST_F(aes256_gcm_test, iv_uniqueness)
     std::set<std::vector<uint8_t>> ivs;
     const int num_encryptions = 100;
 
-    for (int i = 0; i < num_encryptions; ++i) {
+    for (int i = 0; i < num_encryptions; ++i)
+    {
         auto ciphertext = wago::crypto::aes256_gcm::encrypt(test_plaintext_, test_key_);
 
         // Extract IV (first 12 bytes)
@@ -381,8 +384,10 @@ TEST_F(aes256_gcm_test, repeating_pattern_data)
     // Check that ciphertext doesn't contain obvious patterns
     // (This is a basic test - a full avalanche effect test would be more complex)
     size_t same_bytes = 0;
-    for (size_t i = 12; i < ciphertext.size() - 16 - 1; ++i) { // Skip IV and tag
-        if (ciphertext[i] == ciphertext[i + 1]) {
+    for (size_t i = 12; i < ciphertext.size() - 16 - 1; ++i) // Skip IV and tag
+    {
+        if (ciphertext[i] == ciphertext[i + 1])
+        {
             same_bytes++;
         }
     }
@@ -403,8 +408,10 @@ TEST_F(aes256_gcm_test, all_zero_plaintext)
 
     // Check that encrypted portion is not all zeros
     bool has_non_zero = false;
-    for (size_t i = 12; i < ciphertext.size() - 16; ++i) { // Skip IV and tag
-        if (ciphertext[i] != 0x00) {
+    for (size_t i = 12; i < ciphertext.size() - 16; ++i) // Skip IV and tag
+    {
+        if (ciphertext[i] != 0x00)
+        {
             has_non_zero = true;
             break;
         }
@@ -425,8 +432,10 @@ TEST_F(aes256_gcm_test, all_max_plaintext)
 
     // Check that encrypted portion is not all 0xFF
     bool has_non_max = false;
-    for (size_t i = 12; i < ciphertext.size() - 16; ++i) { // Skip IV and tag
-        if (ciphertext[i] != 0xFF) {
+    for (size_t i = 12; i < ciphertext.size() - 16; ++i) // Skip IV and tag
+    {
+        if (ciphertext[i] != 0xFF)
+        {
             has_non_max = true;
             break;
         }
@@ -452,7 +461,8 @@ TEST_F(aes256_gcm_test, block_boundary_sizes)
     // AES works with 16-byte blocks, test various sizes around block boundaries
     std::vector<size_t> boundary_sizes = {15, 16, 17, 31, 32, 33, 47, 48, 49};
 
-    for (size_t size : boundary_sizes) {
+    for (size_t size : boundary_sizes)
+    {
         auto plaintext = create_random_data(size);
 
         auto ciphertext = wago::crypto::aes256_gcm::encrypt(plaintext, test_key_);

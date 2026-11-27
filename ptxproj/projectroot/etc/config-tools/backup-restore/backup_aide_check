@@ -77,45 +77,25 @@ function Save
 #
 function Restore
 {
-    local status=$SUCCESS; status=$SUCCESS
-    local file; file="$1"
+    local status=$SUCCESS
+    local file="$1"
+    local line
+    local state=""
+    local found=false
 
-    # Get relevant data from file: grep for prefix
-    # Store each line to array.
-    if [[ $status == $SUCCESS ]]; then
-        aide_check_params=($(grep -e "^$AIDE_CHECK_CONFIG_PREFIX" "$file"))
-        [[ -z "${aide_check_params-}" ]] && status=$CONFIG_FILE_INCONSISTENT
-    fi
+    # parse and restore aide setting from backup file in a way that avoids any attacker-controlled array indexing
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        [[ "$line" == "${AIDE_CHECK_CONFIG_PREFIX}-state="* ]] || continue
+        state="${line#*=}"
+        found=true
+    done <"$file"
 
-    if [[ $status == $SUCCESS ]]; then 
-        # TODO: Do we realy need to backup the internal field separator here?
-        IFS_BKP="$IFS"
-
-        # Parse array entries
-        for entry in "${aide_check_params[@]}"; do
-            IFS='=|' # reset internal field separator
-            param=($entry)
-            if [[ ${#param[@]} == 3 ]]; then
-                name="${param[0]/${AIDE_CHECK_CONFIG_PREFIX}-/}"
-                # Initialize array element
-                read "${name//-/_}[${param[1]}]" <<<"${param[2]}"
-            elif [[ ${#param[@]} == 2 ]]; then
-                name="${param[0]/${AIDE_CHECK_CONFIG_PREFIX}-/}"
-                printf -v "${name//-/_}" "${param[1]}"
-            fi
-
-            case "${name}" in
-                state)
-                    if [[ "${state}" == 'enabled' ]]; then
-                        /etc/config-tools/manage_integrity 'enable'
-                    else
-                        /etc/config-tools/manage_integrity 'disable'
-                    fi
-                    ;;
-            esac
-        done
-
-        IFS="$IFS_BKP"
+    if [[ "$found" != true ]]; then
+        status=$CONFIG_FILE_INCONSISTENT
+    elif [[ "$state" == 'enabled' ]]; then
+        /etc/config-tools/manage_integrity 'enable'
+    else
+        /etc/config-tools/manage_integrity 'disable'
     fi
 
     return $status
@@ -130,12 +110,12 @@ if [[ $# -ge 1 ]]; then
     operation=$1
 
     if [[ $# -ge 2 ]]; then
-        file=$2
+        file="$2"
         if [[ "$operation" == "--save" ]]; then
-            Save $file
+            Save "$file"
             status=$?
         elif [[ "$operation" == "--restore" ]]; then
-            Restore $file
+            Restore "$file"
             status=$?
         else
             # Unknown operation

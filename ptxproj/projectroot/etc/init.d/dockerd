@@ -49,6 +49,17 @@ function do_docker_start()
     firewall_hook_activate
     echo -n "starting docker daemon..."
     start-stop-daemon -S --background --quiet --oknodo --pidfile $DOCKER_PIDFILE --exec /usr/bin/env PATH="/"$DOCKER_IPTABLES_PATH":$PATH"  /usr/bin/dockerd --             #manipulate iptables-binary path!
+
+    ## wait for pidfile creation (wait up to 30s)
+    COUNTER=30
+    while [ ! -f "$DOCKER_PIDFILE" ] && [ $COUNTER -gt 0 ]; do
+        sleep 1
+        ((COUNTER--))
+    done
+
+    if [ ! -f "$DOCKER_PIDFILE" ]; then
+        echo "warning: dockerd did not create pidfile within 30s"
+    fi
 }
 
 function do_docker_stop()
@@ -56,7 +67,20 @@ function do_docker_stop()
     echo "stopping dockerd..."
     start-stop-daemon -K --quiet --oknodo --pidfile $DOCKER_PIDFILE --
     firewall_hook_inactivate
-    
+
+    ## wait for pidfile to remove (wait up to 30s)
+    COUNTER=30
+    while [ -f "$DOCKER_PIDFILE" ] && [ $COUNTER -gt 0 ]; do
+        sleep 1
+        ((COUNTER--))
+    done
+
+    ## dockerd did not clean up its pidfile in time (e.g. still starting up) - force kill
+    if [ -f "$DOCKER_PIDFILE" ]; then
+        echo "dockerd did not stop gracefully, forcing kill..."
+        kill -9 "$(cat "$DOCKER_PIDFILE" 2>/dev/null)" 2>/dev/null
+        rm -f "$DOCKER_PIDFILE"
+    fi
 }
 
 function usage()

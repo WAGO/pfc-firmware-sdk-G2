@@ -29,6 +29,25 @@ source /usr/sbin/settings_backup_lib
 RESULT=0
 OPERATION=${1:-}
 readonly TMP=".tmp"
+
+# Reject a restored daemon.json that defines custom OCI runtimes: dockerd would
+# exec them as root for "runtimes"/"default-runtime", a well-known RCE primitive.
+IsDockerDaemonConfigSafe()
+{
+    local file=$1
+
+    # must be non-empty, syntactically minimal JSON object
+    [[ -s "$file" ]] || return 1
+    grep -qE '^\s*\{.*\}\s*$' <(tr -d '\n\r' < "$file") || return 1
+
+    # reject any attempt to (re-)define an OCI runtime or the default runtime
+    if grep -qE '"(runtimes|default-runtime)"[[:space:]]*:' "$file"; then
+        return 1
+    fi
+
+    return 0
+}
+
 #-------------------------------------------------------------
 # restore of settings
 #-------------------------------------------------------------
@@ -44,8 +63,14 @@ if [[ $OPERATION = restore ]]; then
             base64 -d <<< "$value" >> "$DOCKER_DAEMON_CONFIG$TMP"
         fi
     done
-    
-    mv "$DOCKER_DAEMON_CONFIG$TMP" "$DOCKER_DAEMON_CONFIG"
+
+    if IsDockerDaemonConfigSafe "$DOCKER_DAEMON_CONFIG$TMP"; then
+        mv "$DOCKER_DAEMON_CONFIG$TMP" "$DOCKER_DAEMON_CONFIG"
+    else
+        echo "settings_backup_docker: rejecting settings from $DOCKER_DAEMON_CONFIG$TMP (invalid or disallowed content)" >&2
+        rm -f "$DOCKER_DAEMON_CONFIG$TMP"
+        RESULT=1
+    fi
 #-------------------------------------------------------------
 # backup settings
 #-------------------------------------------------------------

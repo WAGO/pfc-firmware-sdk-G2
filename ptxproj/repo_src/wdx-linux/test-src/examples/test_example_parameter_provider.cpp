@@ -87,7 +87,7 @@ TEST(example_parameter_provider, basic_checks)
         ASSERT_EQ(status_codes::success, selector_response.status);
         EXPECT_EQ(1U, selector_response.selected_parameters.size());
         ASSERT_LT(0U, selector_response.selected_parameters.size());
-        EXPECT_NE(0U, selector_response.selected_parameters.at(0).parameter_id);
+        EXPECT_NE(0U, selector_response.selected_parameters.at(0).get_selected_id());
     }
 }
 
@@ -99,7 +99,7 @@ TEST(example_parameter_provider, invalid_id)
 
         // Prepare invalid ID
         auto const selector_response = provider.get_provided_parameters();
-        auto const provided_id = selector_response.selected_parameters.at(0).parameter_id;
+        auto const provided_id = selector_response.selected_parameters.at(0).get_selected_id();
         parameter_instance_id const invalid_id((short unsigned)(provided_id + 1));
 
         // Send invalid request
@@ -128,7 +128,7 @@ TEST(example_parameter_provider, invalid_value)
 
         // Get ID
         auto const selector_response = provider.get_provided_parameters();
-        auto const provided_id = parameter_instance_id(selector_response.selected_parameters.at(0).parameter_id);
+        auto const provided_id = parameter_instance_id(selector_response.selected_parameters.at(0).get_selected_id());
 
         // Send valid request
         std::vector<parameter_instance_id> requests = { provided_id };
@@ -158,7 +158,7 @@ TEST(example_parameter_provider, provided_value)
 
         // Get ID
         auto const selector_response = provider.get_provided_parameters();
-        auto const provided_id = parameter_instance_id(selector_response.selected_parameters.at(0).parameter_id);
+        auto const provided_id = parameter_instance_id(selector_response.selected_parameters.at(0).get_selected_id());
 
         // Send valid request
         std::vector<parameter_instance_id> requests = { provided_id };

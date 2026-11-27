@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,12 +14,6 @@
 #ifndef INC_WAGO_WDX_RESPONSES_HPP_
 #define INC_WAGO_WDX_RESPONSES_HPP_
 
-#include <memory>
-#include <iostream>
-#include <vector>
-#include <cstdint>
-#include <map>
-#include <string>
 #include "wago/wdx/wdmm/base_types.hpp"
 #include "wago/wdx/wdmm/parameter_definition.hpp"
 #include "wago/wdx/parameter_value.hpp"
@@ -27,6 +21,13 @@
 #include "wago/wdx/parameter_instance_id.hpp"
 #include "wago/wdx/parameter_instance_path.hpp"
 #include "wago/wdx/parameter_selector.hpp"
+
+#include <memory>
+#include <iostream>
+#include <vector>
+#include <cstdint>
+#include <map>
+#include <string>
 
 namespace wago {
 namespace wdx {
@@ -82,19 +83,22 @@ struct response
      */
     void set_error(status_codes error, std::string error_message = "");
 
+    /**
+     * Default constructed response.
+     */
     response() = default;
-    virtual ~response() noexcept = default;
 
     /**
     Creates an empty response with given status, optionally with `message`.
     NOTE: This message might be visible outside the parameter service and outside the device.
      */
     explicit response(status_codes status_code, std::string error_message = "");
+
+    WC_DEFAULT_FIVE_VIRTUAL(response)
 };
 
 struct response_with_domain_specific_status_code : public response
 {
-
     /**
      * Contains a value if the parameter_provider found a domain specific problem.
      * NOTE: Do not set directly, but with `set_domain_specific_error`.
@@ -111,28 +115,27 @@ struct response_with_domain_specific_status_code : public response
 
     using response::response;
     response_with_domain_specific_status_code(response_with_domain_specific_status_code const &) = default;
-    response_with_domain_specific_status_code(response_with_domain_specific_status_code &&) = default;
+    response_with_domain_specific_status_code(response_with_domain_specific_status_code &&) noexcept = default;
     response_with_domain_specific_status_code& operator=(response_with_domain_specific_status_code const &) = default;
-    response_with_domain_specific_status_code& operator=(response_with_domain_specific_status_code &&) = default;
+    response_with_domain_specific_status_code& operator=(response_with_domain_specific_status_code &&) noexcept = default;
 
 protected: // Avoid instantiation of this base response type
-    ~response_with_domain_specific_status_code() override = default;
+    ~response_with_domain_specific_status_code() noexcept override = default;
     void set_domain_specific_data(uint16_t domain_specific_status_code_to_set, std::string error_message);
 };
 
 struct response_with_value : public response_with_domain_specific_status_code
 {
-
     std::shared_ptr<parameter_value> value;
 
     using response_with_domain_specific_status_code::response_with_domain_specific_status_code;
     response_with_value(response_with_value const &) = default;
-    response_with_value(response_with_value &&) = default;
+    response_with_value(response_with_value &&) noexcept = default;
     response_with_value& operator=(response_with_value const &) = default;
-    response_with_value& operator=(response_with_value &&) = default;
+    response_with_value& operator=(response_with_value &&) noexcept = default;
 
 protected: // Avoid instantiation of this base response type
-    ~response_with_value() override = default;
+    ~response_with_value() noexcept override = default;
 };
 
 /**
@@ -170,14 +173,21 @@ struct device_response : public response
      */
     bool has_deprecated_parameters = false;
 
+    /**
+    Optional URL to asset bundle. Empty string if not available.
+     */
+    std::string asset_bundle_url;
+
     device_response() = default;
-    device_response(device_id   const &id,
-                    std::string const &order_number,
-                    std::string const &firmware_version,
-                    bool               has_beta_parameters = false,
-                    bool               has_deprecated_parameters = false);
+    device_response(device_id   id,
+                    std::string order_number,
+                    std::string firmware_version,
+                    bool        has_beta_parameters = false,
+                    bool        has_deprecated_parameters = false,
+                    std::string asset_bundle_url = "");
 
     using response::response;
+    WC_DEFAULT_FIVE(device_response, override)
 };
 
 /**
@@ -193,6 +203,7 @@ struct device_collection_response : public response
     device_collection_response() = default;
 
     using response::response;
+    WC_DEFAULT_FIVE(device_collection_response, override)
 };
 
 /**
@@ -209,11 +220,6 @@ If the parameter is a status value (not a user setting) and its value expectedly
  */
 struct value_response : public response_with_value
 {
-    value_response(value_response const &) = default;
-    value_response(value_response &&) = default;
-    value_response& operator=(value_response const &) = default;
-    value_response& operator=(value_response &&) = default;
-
     /**
     Creates an unsuccessful `value_response` with given error code and, optionally, a message.
     NOTE: This message might be visible outside the parameter service and outside the device.
@@ -257,6 +263,7 @@ struct value_response : public response_with_value
     void set_status_unavailable(std::string error_message = "");
 
     using response_with_value::response_with_value;
+    WC_DEFAULT_FIVE(value_response, override)
 };
 
 /**
@@ -304,6 +311,7 @@ struct parameter_response : public response_with_value
 
     explicit parameter_response(uint16_t domain_specific_status_code_to_set, std::string error_message = "");
     using response_with_value::response_with_value;
+    WC_DEFAULT_FIVE(parameter_response, override)
 };
 
 struct parameter_response_list_response : public response
@@ -316,6 +324,7 @@ struct parameter_response_list_response : public response
     std::size_t total_entries = 0;
 
     using response::response;
+    WC_DEFAULT_FIVE(parameter_response_list_response, override)
 };
 
 /**
@@ -371,6 +380,7 @@ struct set_parameter_response : public response_with_value
 
     explicit set_parameter_response(uint16_t domain_specific_status_code_to_set, std::string error_message = "");
     using response_with_value::response_with_value;
+    WC_DEFAULT_FIVE(set_parameter_response, override)
 };
 
 /**
@@ -413,6 +423,7 @@ struct method_invocation_named_response : public response_with_domain_specific_s
 
     explicit method_invocation_named_response(uint16_t domain_specific_status_code_to_set, std::string error_message = "");
     using response_with_domain_specific_status_code::response_with_domain_specific_status_code;
+    WC_DEFAULT_FIVE(method_invocation_named_response, override)
 };
 
 /**
@@ -454,6 +465,7 @@ struct method_invocation_response : public response_with_domain_specific_status_
 
     explicit method_invocation_response(uint16_t domain_specific_status_code_to_set, std::string error_message = "");
     using response_with_domain_specific_status_code::response_with_domain_specific_status_code;
+    WC_DEFAULT_FIVE(method_invocation_response, override)
 };
 
 /**
@@ -478,6 +490,7 @@ struct feature_list_response : public response
     device_path_t device_path; // TODO: move to device_feature_information
     std::vector<device_feature_information> features;
     using response::response;
+    WC_DEFAULT_FIVE(feature_list_response, override)
 };
 
 /**
@@ -491,6 +504,7 @@ struct feature_response : public response {
     device_path_t device_path;
     device_feature_information feature;
     using response::response;
+    WC_DEFAULT_FIVE(feature_response, override)
 };
 
 /**
@@ -502,6 +516,7 @@ struct instance_list_response : public response
 {
     std::vector<instance_id_t> instances;
     using response::response;
+    WC_DEFAULT_FIVE(instance_list_response, override)
 };
 
 /**
@@ -514,6 +529,7 @@ struct class_list_response : public response
 {
     std::vector<name_t> classes;
     using response::response;
+    WC_DEFAULT_FIVE(class_list_response, override)
 };
 
 /**
@@ -557,6 +573,7 @@ struct monitoring_list_response : public response
      */
     monitoring_list_info monitoring_list;
     using response::response;
+    WC_DEFAULT_FIVE(monitoring_list_response, override)
 };
 
 /**
@@ -569,6 +586,7 @@ struct monitoring_lists_response : public response
     /** The descriptions of the monitor lists. */
     std::vector<monitoring_list_info> monitoring_lists;
     using response::response;
+    WC_DEFAULT_FIVE(monitoring_lists_response, override)
 };
 
 /**
@@ -583,6 +601,8 @@ struct monitoring_list_values_response : public response
     monitoring_list_values_response() = default;
     using response::response;
     monitoring_list_values_response(std::vector<parameter_response> const &parameter_values);
+
+    WC_DEFAULT_FIVE(monitoring_list_values_response, override)
 };
 
 /**
@@ -609,6 +629,8 @@ struct parameter_selector_response : public response
      * Creates a successful `parameter_selector_response` with given `parameter_selector`s.
     */
     parameter_selector_response(std::vector<parameter_selector> const &selected_parameters_);
+
+    WC_DEFAULT_FIVE(parameter_selector_response, override)
 };
 
 /**
@@ -628,6 +650,8 @@ struct device_selector_response : public response
      * Creates a successful `device_selector_response` with given `device_selector`s.
     */
     device_selector_response(std::vector<device_selector> selected_devices_);
+
+    WC_DEFAULT_FIVE(device_selector_response, override)
 };
 
 using wdm_content_t = std::string;
@@ -649,7 +673,10 @@ struct wdm_response : public response
     /**
     Creates a `wdm_response` with the content of a WDM artifact.
      */
-    explicit wdm_response(wdm_content_t const &wdm_content_);
+    explicit wdm_response(wdm_content_t wdm_content_);
+
+    WC_DEFAULT_FIVE(wdm_response, override)
+
 };
 
 using wdd_content_t = std::string;
@@ -672,7 +699,9 @@ struct wdd_response : public response
     /**
      * Use an artifact that contains only WDD information
      */
-    explicit wdd_response(wdd_bundle_content_t const &content_);
+    explicit wdd_response(wdd_bundle_content_t content_);
+
+    WC_DEFAULT_FIVE(wdd_response, override)
 
     /**
      * Uses pure WDD content to wrap it into a wdd_bundle_content_t
@@ -699,6 +728,8 @@ public:
     device_extension_response() = default;
     using response::response;
 
+    WC_DEFAULT_FIVE(device_extension_response, override)
+
     /**
     All devices matching the given selector additionally have the given features, until this `device_extension_provider_i` is unregistered.
      */
@@ -712,6 +743,8 @@ Problems may result in `status_codes:unknown_enum_name`.
 struct enum_definition_response : response {
     std::shared_ptr<enum_definition> definition;
     using response::response;
+
+    WC_DEFAULT_FIVE(enum_definition_response, override)
 };
 
 }

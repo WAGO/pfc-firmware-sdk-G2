@@ -90,7 +90,8 @@ void process_password_change_request(std::shared_ptr<response_helper_i> const  h
 #define NO_SCOPES {}
 void change_user_password(std::shared_ptr<http::request_i>          request,
                           std::shared_ptr<response_helper_i> const  html_templater,
-                          authenticator_i                          &auth_handler) {
+                          authenticator_i                          &auth_handler)
+{
     // authenticate bevore password change because the password change provider doesn't report wrong passwords
     auto auth_result = auth_handler.authenticate(*request, NO_SCOPES);
     if(!auth_result.success)
@@ -119,7 +120,7 @@ void change_user_password(std::shared_ptr<http::request_i>          request,
                 catch (password_change_error const &e)
                 {
                     std::string username = request->get_form_parameter(form_param_username);
-                    html_templater->send_password_change_page(*request, response_helper_i::CLOSE_TAB, http::http_status_code::bad_request, username, response_helper_i::internal_error, e.what());
+                    html_templater->send_password_change_page(*request, response_helper_i::CLOSE_TAB, http::http_status_code::bad_request, username, e.type(), e.what());
                 }
                 catch (...)
                 {
@@ -131,7 +132,7 @@ void change_user_password(std::shared_ptr<http::request_i>          request,
         catch (password_change_error const &e)
         {
             std::string username = request->get_form_parameter(form_param_username);
-            html_templater->send_password_change_page(*request, response_helper_i::CLOSE_TAB, http::http_status_code::bad_request, username, response_helper_i::internal_error, e.what());
+            html_templater->send_password_change_page(*request, response_helper_i::CLOSE_TAB, http::http_status_code::bad_request, username, e.type(), e.what());
         }
     }
 }

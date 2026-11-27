@@ -25,7 +25,7 @@
 //------------------------------------------------------------------------------
 ///  \file
 ///
-///  \brief    Test for trace functions.
+///  \brief    Test for Base64 encoding/decoding functions.
 ///
 ///  \author   PEn: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
@@ -38,7 +38,6 @@
 #include "c-modules/test_Base64Mod.h"
 
 #include <gtest/gtest.h>
-#include <tuple>
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -53,13 +52,14 @@
 //------------------------------------------------------------------------------
 
 struct test_data {
-    std::vector<uint8_t> bytes;
-    std::string          base64;
-    bool                 url_safe;
+    std::vector<uint8_t> const bytes;
+    std::string          const base64;
+    bool                 const url_safe;
 };
 using Base64Test = ::testing::TestWithParam<test_data>;
 
-TEST_P(Base64Test, Encode) {
+TEST_P(Base64Test, Encode)
+{
     auto data = GetParam();
 
     char * result_buffer = new char[data.base64.size()];
@@ -79,7 +79,8 @@ TEST_P(Base64Test, Encode) {
     delete [] result_buffer;
 }
 
-TEST_P(Base64Test, Decode) {
+TEST_P(Base64Test, Decode)
+{
     auto data = GetParam();
 
     uint8_t * result_buffer = new uint8_t[data.bytes.size()];

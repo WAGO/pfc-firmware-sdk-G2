@@ -46,7 +46,8 @@ public:
     virtual std::string generate_access_token( uint32_t    const  duration_s,
                                                std::string const &client_id,
                                                std::string const &scopes,
-                                               std::string const &user_name) = 0;
+                                               std::string const &user_name,
+                                               std::string const &refresh_token = "") = 0;
     virtual std::string generate_refresh_token(uint32_t    const  duration_s,
                                                std::string const &client_id,
                                                std::string const &scopes,
@@ -66,6 +67,7 @@ public:
                                                      std::string const &code_verifier) = 0;
     virtual validation_result validate_access_token( std::string const &token) = 0;
     virtual validation_result validate_refresh_token(std::string const &token) = 0;
+    virtual validation_result basic_check_token(     std::string const &token) = 0;
 
     virtual void revoke_token(std::string const &token) = 0;
     virtual void revoke_all_tokens() = 0;

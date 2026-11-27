@@ -36,7 +36,9 @@
 #include "frontend/frontend_proxy.hpp"
 #include "frontend/frontend_stub.hpp"
 #include "base_proxy_and_stub_with_ownership_fixture.hpp"
+
 #include <wago/wdx/test/mock_frontend.hpp>
+#include <wago/tsr.hpp>
 
 #include <gtest/gtest.h>
 
@@ -312,6 +314,68 @@ TEST_F(frontend_proxy_and_stub_fixture, get_parameters_and_dismiss)
 
     // should still be possible and not cause an error
     // thus having no effect.
+    test_promise.set_value({});
+}
+
+TEST_F(frontend_proxy_and_stub_fixture, get_parameters_and_connection_lost)
+{
+    wago::test::tsr::build_tsr("a1318cc1-d1fe-4c08-aae9-1cc5c189d049")
+        .set_objective("Tests that on connection loss open calls will be rejected.")
+        .set_description(
+            "- Setup a proxy/stub pair\n"
+            "- Call a method on the proxy\n"
+            "- Simulate connection loss and verify open calls are rejected")
+        .link_item("WAT-39430")
+        .apply(DISABLE_TSR_OUTPUT);
+
+    wago::promise<std::vector<parameter_response>> test_promise;
+
+    // original interface must be called
+    EXPECT_CALL(interface_mock, get_parameters(::testing::_))
+        .Times(1)
+        .WillRepeatedly(Return(ByMove(test_promise.get_future())));
+
+    auto roundtrip = helper.expect_send_and_receive(true, 1);
+
+    auto test_future = proxy.get_parameters({});
+    bool value_notfier_called     = false;
+    bool exception_notifier_called = false;
+    test_future.set_notifier([&value_notfier_called](auto) {
+        value_notfier_called = true;
+    });
+    test_future.set_exception_notifier([&exception_notifier_called](std::exception_ptr eptr) {
+        exception_notifier_called = true;
+        ASSERT_NE(nullptr, eptr);
+        try
+        {
+            std::rethrow_exception(eptr);
+        }
+        catch(wago::wdx::linuxos::com::exception const &e)
+        {
+            std::string const message(e.what());
+            EXPECT_NE(std::string::npos, message.find("onnection")); // matches "Connection"/"connection"
+            EXPECT_NE(std::string::npos, message.find("lost"));
+        }
+    });
+    // send request message
+    roundtrip();
+
+    ASSERT_FALSE(value_notfier_called);
+    ASSERT_FALSE(exception_notifier_called);
+
+    // simulate the peer having died without ever answering
+    proxy.on_connection_lost();
+
+    EXPECT_FALSE(value_notfier_called);
+    EXPECT_TRUE(exception_notifier_called);
+
+    // the stub does not know about the lost connection and still tries to send its
+    // (now orphaned) response once the original interface call eventually completes.
+    EXPECT_CALL(sender_mock, send(::testing::Ref(stub), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(::testing::Invoke([](auto const &, auto const &, auto sent_handler) {
+            sent_handler("");
+        }));
     test_promise.set_value({});
 }
 

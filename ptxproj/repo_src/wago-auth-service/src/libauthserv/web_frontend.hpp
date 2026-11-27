@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -55,7 +55,7 @@ private:
     std::shared_ptr<response_helper>            html_templater_m;
 
 private:
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(web_frontend)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(web_frontend)
 
 public:
     web_frontend(std::string                            const &service_file,
@@ -74,6 +74,7 @@ private:
     void handle_authorize(      std::shared_ptr<request_i>  request);
     void handle_token(          request_i                  &request);
     void handle_verify(         request_i                  &request);
+    void handle_revoke(         request_i                  &request);
     void handle_password_change(std::shared_ptr<request_i>  request);
 };
 

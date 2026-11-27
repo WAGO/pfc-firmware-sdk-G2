@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+
+set -o errexit
+set -o errtrace
+set -o nounset
+set -o pipefail
+
+
+readonly SELF="${0##*/}"
+readonly CONFIG_MDMD_NG='/etc/config-tools/config_mdmd-ng'
+
+readonly EXIT_OK=0
+readonly EXIT_ERROR=1
+readonly EXIT_UPDATE_REQUIRED=2
+readonly EXIT_FAMILY_MISMATCH=3
+
+
+usage ()
+{
+  cat <<EOF
+Usage: ${SELF} <minimum_version>
+
+Check whether the modem firmware meets a minimum version requirement.
+Also verifies that the firmware file targets the same modem family (EC or EG)
+as the installed modem.
+
+Arguments:
+  minimum_version   Required minimum version in the format
+                    <firmware_version>_<configuration_version>
+                    where firmware_version starts with EC or EG,
+                    e.g. EC25EFAR06A21M4G_20.300.20.300 or
+                    EG25GGBR07A08M2G_01.002.01.002
+
+Output:
+  Prints 'No update required' if the modem firmware meets the minimum.
+  Prints 'update required'    if the modem firmware is below the minimum.
+
+Exit codes:
+  0   No update required
+  1   Usage error or missing dependency
+  2   Update required
+  3   Modem family mismatch (EC vs EG)
+
+Examples:
+  ${SELF} EC25EFAR06A21M4G_20.300.20.300
+  ${SELF} EG25GGBR07A08M2G_01.002.01.002
+EOF
+}
+
+
+function get_modem_property ()
+{
+  "${CONFIG_MDMD_NG}" --modem get "$1" | cut -d'=' -f2-
+}
+
+function get_modem_qualified_version ()
+{
+  printf '%s_%s' "$(get_modem_property 'version')" "$(get_modem_property 'configuration_version')"
+}
+
+function check_modem_family ()
+{
+  local minimum_family
+  minimum_family="$(printf '%s' "${1}" | cut -c1-2)"
+  local current_family
+  current_family="$(printf '%s' "${2}" | cut -c1-2)"
+
+  if [ "${minimum_family}" != "${current_family}" ]; then
+    printf '%s: firmware family mismatch — expected "%s", modem reports "%s"\n' \
+      "${SELF}" "${minimum_family}" "${current_family}" >&2
+    # shellcheck disable=SC2248
+    return ${EXIT_FAMILY_MISMATCH}
+  fi
+}
+
+
+function version_smaller_than ()
+{
+  [ "${1}" != "${2}" ] && \
+  [ "$(printf '%s\n%s\n' "${1}" "${2}" | sort -V | head -1)" = "${1}" ]
+}
+
+function version_greater_than ()
+{
+  version_smaller_than "${2}" "${1}"
+}
+
+function version_equals ()
+{
+  [ "${1}" = "${2}" ]
+}
+
+
+function is_minimum_version_installed ()
+{
+  local minimum="${1}"
+  local current
+  current="$(get_modem_qualified_version)"
+
+  if ! check_modem_family "${minimum}" "${current}"; then
+    # shellcheck disable=SC2248
+    return ${EXIT_FAMILY_MISMATCH}
+  fi
+
+  # shellcheck disable=SC2248
+  version_smaller_than "${current}" "${minimum}" && return ${EXIT_UPDATE_REQUIRED}
+  # shellcheck disable=SC2248
+  return ${EXIT_OK}
+}
+
+
+main ()
+{
+  case "${1:-}" in
+    -h|--help)
+      usage
+      # shellcheck disable=SC2248
+      return ${EXIT_OK}
+      ;;
+    '')
+      printf '%s: missing argument — minimum_version required\n' "${SELF}" >&2
+      printf 'Try "%s --help" for usage information.\n' "${SELF}" >&2
+      # shellcheck disable=SC2248
+      return ${EXIT_ERROR}
+      ;;
+    *) ;;
+  esac
+
+  # Accept both bare version strings and firmware filenames (with or without path).
+  # e.g. EC25EFAR06A21M4G_20.300.20.300, EC25EFAR06A21M4G_20.300.20.300.mfw,
+  #      /opt/modem-fw/EC25EFAR06A21M4G_20.300.20.300.mfw
+  local minimum_version="${1##*/}"   # strip path
+  minimum_version="${minimum_version%.mfw}"  # strip .mfw extension
+
+  if [ ! -x "${CONFIG_MDMD_NG}" ]; then
+    printf '%s: "%s" not found or not executable\n' "${SELF}" "${CONFIG_MDMD_NG}" >&2
+    # shellcheck disable=SC2248
+    return ${EXIT_ERROR}
+  fi
+
+  local rc=0
+  is_minimum_version_installed "${minimum_version}" || rc=$?
+  case ${rc} in
+    "${EXIT_OK}")
+      printf 'No update required\n'
+      ;;
+    "${EXIT_UPDATE_REQUIRED}")
+      printf 'update required\n'
+      # shellcheck disable=SC2248
+      return ${EXIT_UPDATE_REQUIRED}
+      ;;
+    "${EXIT_FAMILY_MISMATCH}")
+      # shellcheck disable=SC2248
+      return ${EXIT_FAMILY_MISMATCH}
+      ;;
+    *)
+      # shellcheck disable=SC2248
+      return ${EXIT_ERROR}
+      ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+  main "${@}"
+fi

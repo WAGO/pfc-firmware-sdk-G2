@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -86,7 +86,7 @@ int curl_debug_log(CURL          const * const WC_UNUSED_PARAM(handle),
     std::string message;
     switch(type)
     {
-#ifdef NDEBUG
+#if NDEBUG
         // get warned in debug builds if not all types are handled in this switch
         default:
             wc_log(log_level_t::warning, "Unknown curl type.");
@@ -117,7 +117,7 @@ int curl_debug_log(CURL          const * const WC_UNUSED_PARAM(handle),
             message = "CURL <= Receive SSL data";
             break;
     }
-    wc_log(log_level_t::debug, message.c_str());
+    WC_DEBUG_LOG(message);
 
     return 0;
 }

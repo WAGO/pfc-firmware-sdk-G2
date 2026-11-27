@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -33,9 +33,6 @@ static constexpr char const * g_settings_provider_display_name = "WDA Settings P
 
 // Parameter ID for the allowed unauthenticated requests setting
 static constexpr parameter_id_t g_parameter_allowed_unauthenticated_requests = 8000;
-
-// Enum type name for WAGO Device Access Request Types
-static constexpr char const * g_enum_wago_device_access_request_types = "WAGODeviceAccessRequestTypes";
 
 // Enum value for scan_devices request type
 static constexpr uint16_t g_enum_scan_devices = 1;

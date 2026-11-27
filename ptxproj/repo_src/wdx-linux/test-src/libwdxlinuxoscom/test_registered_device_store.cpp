@@ -159,5 +159,44 @@ TEST_F(registered_device_store_fixture, remove_objects)
     EXPECT_FALSE(store.has_device(id));
 }
 
+TEST_F(registered_device_store_fixture, asset_bundle_url_storage)
+{
+    wago::wdx::device_id               const id(123, wago::wdx::device_collections::rlb);
+    wago::wdx::register_device_request const device_request = { id, "0763-1508", "01.00.00", "/device-assets/test-bundle.json" };
+
+    // Add device with asset bundle URL
+    store.add_device(device_request);
+    
+    // Retrieve device metadata and verify asset bundle URL is stored
+    auto meta = store.get_device_meta(id);
+    EXPECT_NE(nullptr, meta);
+    EXPECT_EQ(meta->id, id);
+    EXPECT_EQ(meta->order_number, "0763-1508");
+    EXPECT_EQ(meta->firmware_version, "01.00.00");
+    EXPECT_EQ(meta->asset_bundle_url, "/device-assets/test-bundle.json");
+    
+    // Clean up
+    store.remove_device(id);
+}
+
+
+TEST_F(registered_device_store_fixture, asset_bundle_url_storage_with_empty_value)
+{    
+    // Test with empty asset bundle URL
+    wago::wdx::device_id               const id(124, wago::wdx::device_collections::rlb);
+    wago::wdx::register_device_request const device_request = { id, "0763-1108", "01.00.01", "" };
+    
+    store.add_device(device_request);
+    auto meta = store.get_device_meta(id);
+    EXPECT_NE(nullptr, meta);
+    EXPECT_EQ(meta->order_number, "0763-1108");
+    EXPECT_EQ(meta->firmware_version, "01.00.01");
+    EXPECT_EQ(meta->asset_bundle_url, "");
+    
+    // Clean up
+    store.remove_device(id);
+}
+
+
 
 //---- End of source file ------------------------------------------------------

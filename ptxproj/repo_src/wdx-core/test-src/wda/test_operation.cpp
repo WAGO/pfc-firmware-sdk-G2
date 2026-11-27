@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,6 +28,7 @@
 ///  \brief    Test of operation object.
 ///
 ///  \author   PEn:  WAGO GmbH & Co. KG
+///  \author   MaWi: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------
@@ -62,7 +63,9 @@ using std::unique_ptr;
 using std::shared_ptr;
 using std::make_unique;
 using std::make_shared;
+
 using testing::ByMove;
+using testing::ReturnRef;
 
 //------------------------------------------------------------------------------
 // macro definitions
@@ -91,7 +94,7 @@ protected:
     map<string, string> const path_parameters       = { { "PATH_PARAM1",  "pparam1" }, { "PATH_PARAM2",  "pparam2" } };
     map<string, string>       query_parameters      = { { "QUERY_PARAM1", "qparam1" }, { "QUERY_PARAM2", "qparam2" } };
     string                    request_query         = "?QUERY_PARAM1=qparam1&QUERY_PARAM2=qparam2";
-    string                    request_uri           = request_path + request_query;
+    wago::wdx::wda::http::uri request_uri           = request_path + request_query;
     json_api                  json_api_serializer;
 
     wago::wdx::parameter_instance_path         my_path;
@@ -113,15 +116,15 @@ protected:
 
         EXPECT_CALL(request_mock, get_request_uri())
             .Times(AnyNumber())
-            .WillRepeatedly(Invoke([&request_uri=request_uri]() { return request_uri; }));
+            .WillRepeatedly(ReturnRef(request_uri));
 
         EXPECT_CALL(request_mock, has_query_parameter(::testing::_))
             .Times(AnyNumber())
             .WillRepeatedly(Invoke([&query_params=query_parameters](std::string const & name) { return query_params.count(name) > 0; }));
 
-        EXPECT_CALL(request_mock, get_query_parameter(::testing::_, true))
+        EXPECT_CALL(request_mock, get_query_parameter(::testing::_))
             .Times(AnyNumber())
-            .WillRepeatedly(Invoke([&query_params=query_parameters](std::string const & name, bool) { return query_params.at(name); }));
+            .WillRepeatedly(Invoke([&query_params=query_parameters](std::string const & name) { return query_params.at(name); }));
 
         // optionally, expect check for "Origin" header 
         EXPECT_CALL(request_mock, get_http_header(::testing::StrEq("Origin")))
@@ -297,7 +300,8 @@ void check_post_method_invocation_response(response_i const &response)
 
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-override")
-MATCHER_P(ParameterInstancePathEq, other, "Equality matcher for parameter_instance_path") {
+MATCHER_P(ParameterInstancePathEq, other, "Equality matcher for parameter_instance_path")
+{
     // FIXME: arg == other does not work as expected (not agnostic about '/' and '-')
     string first  = arg.device_path   + arg.parameter_path;
     string second = other.device_path + other.parameter_path;
@@ -309,7 +313,8 @@ GNUC_DIAGNOSTIC_POP
 
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-override")
-MATCHER_P(MethodInArgsEq, other, "Equality matcher for method_invocation_in_args") {
+MATCHER_P(MethodInArgsEq, other, "Equality matcher for method_invocation_in_args")
+{
     for(auto const &elem: arg)
     {
         auto const value = elem.second;
@@ -511,9 +516,13 @@ TEST_F(operation_fixture, operation_execution_get_all_devices)
     operation test_operation(service_identity_mock, std::move(core_frontend_mock_ptr), {}, run_manager_mock_ptr);
     operation_handler_t handler = &operation::get_all_devices;
 
+    std::vector<feature_list_response> feature_responses;
     EXPECT_CALL(request_mock, respond_mock(::testing::_))
         .Times(1)
         .WillRepeatedly(WithArgs<0>(Invoke(&check_get_resource_collection_response)));
+    EXPECT_CALL(core_frontend_mock, get_features(::testing::Eq(std::vector<device_path_t>{})))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(feature_responses)))));
     EXPECT_CALL(core_frontend_mock, get_all_devices())
         .Times(AtLeast(1))
         .WillRepeatedly(Return(ByMove(resolved_future(device_collection_response()))));
@@ -553,6 +562,10 @@ TEST_F(operation_fixture, operation_execution_get_device)
         .WillRepeatedly(WithArgs<0>(Invoke(&check_get_single_device_response)));
 
     device_response the_device { device_id_object, "", "" };
+    std::vector<feature_list_response> feature_responses = {feature_list_response{}};
+    EXPECT_CALL(core_frontend_mock, get_features(::testing::Eq(std::vector<device_path_t>{device_path})))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(feature_responses)))));
     EXPECT_CALL(core_frontend_mock, get_device(::testing::Eq(device_id_object)))
         .Times(AtLeast(1))
         .WillRepeatedly(Return(ByMove(resolved_future(std::move(the_device)))));
@@ -811,7 +824,7 @@ TEST_F(operation_fixture, operation_execution_redirect_headstation)
     string              const request_query_local    = "?QUERY_PARAM1=qparam1&QUERY_PARAM2=qparam2";
     map<string, string> const query_parameters_local = { { "QUERY_PARAM1", "qparam1" }, { "QUERY_PARAM2", "qparam2" } };
     query_parameters = query_parameters_local;
-    string              const request_uri_local      = request_path_local + request_query_local;
+    uri                 const request_uri_local      = request_path_local + request_query_local;
 
     request rest_request(std::move(request_mock_to_move), json_api_serializer, json_api_serializer, path_parameters);
     operation test_operation(service_identity_mock, std::move(core_frontend_mock_ptr), {}, run_manager_mock_ptr);
@@ -819,7 +832,7 @@ TEST_F(operation_fixture, operation_execution_redirect_headstation)
 
     EXPECT_CALL(request_mock, get_request_uri())
         .Times(AnyNumber())
-        .WillRepeatedly(Return(request_uri_local));
+        .WillRepeatedly(ReturnRef(request_uri_local));
     EXPECT_CALL(request_mock, respond_mock(::testing::_))
         .Times(1)
         .WillRepeatedly(WithArgs<0>(Invoke(&check_redirect_headstation_response)));
@@ -833,7 +846,7 @@ TEST_F(operation_fixture, operation_execution_redirect_trailing_slash)
     string              const request_query_local    = "?QUERY_PARAM1=qparam1&QUERY_PARAM2=qparam2";
     map<string, string> const query_parameters_local = { { "QUERY_PARAM1", "qparam1" }, { "QUERY_PARAM2", "qparam2" } };
     query_parameters = query_parameters_local;
-    string              const request_uri_local      = request_path_local + request_query_local;
+    uri                 const request_uri_local      = request_path_local + request_query_local;
     string              const request_uri_redirected = request_path_local.substr(0, request_path_local.size() - 1) + request_query_local;
 
     request rest_request(std::move(request_mock_to_move), json_api_serializer, json_api_serializer, path_parameters);
@@ -842,7 +855,7 @@ TEST_F(operation_fixture, operation_execution_redirect_trailing_slash)
 
     EXPECT_CALL(request_mock, get_request_uri())
         .Times(AnyNumber())
-        .WillRepeatedly(Return(request_uri_local));
+        .WillRepeatedly(ReturnRef(request_uri_local));
     EXPECT_CALL(request_mock, respond_mock(::testing::_))
         .Times(1)
         .WillRepeatedly(WithArgs<0>(Invoke([request_uri_redirected](response_i const &response) {
@@ -1441,7 +1454,7 @@ TEST_F(operation_fixture, operation_execution_set_parameters_value_adjusted_and_
             auto const response_content = res.get_content();
             EXPECT_THAT(response_content, testing::HasSubstr("blub adjusted"));
             EXPECT_THAT(response_content, testing::HasSubstr("0-0-a-path"));
-            EXPECT_THAT(response_content, testing::Not(testing::HasSubstr("0-0-other-path")));
+            EXPECT_THAT(response_content, testing::HasSubstr("0-0-other-path"));
         }));
 
     // test code execution
@@ -2592,6 +2605,176 @@ TEST_F(operation_fixture, operation_execution_get_all_parameter_definitions)
             auto res_body = res.get_content();
             EXPECT_NE(std::string::npos, res_body.find("\"data\":["));
             EXPECT_NE(std::string::npos, res_body.find("\"type\":\"parameter-definitions\""));
+        })));
+
+    // test code execution
+    {
+        test_operation.handle(handler, std::move(rest_request));
+    }
+}
+
+TEST_F(operation_fixture, operation_execution_get_contained_parameters_of_feature)
+{
+    feature_response core_feature_response(wago::wdx::status_codes::success);
+    core_feature_response.device_path = "0-0";
+    core_feature_response.feature.name = "testFeature";
+    uri const test_uri = "https://some-device/wda/features/" +
+                         core_feature_response.device_path + "-" + core_feature_response.feature.name +
+                         "/containedparameters";
+
+    std::map<string, string> const path_parameters = { { "feature_id", (core_feature_response.device_path + "-" + core_feature_response.feature.name) } };
+    request rest_request(std::move(request_mock_to_move), json_api_serializer, json_api_serializer, path_parameters);
+    operation test_operation(service_identity_mock, std::move(core_frontend_mock_ptr), {}, run_manager_mock_ptr);
+    operation_handler_t handler = &operation::get_contained_parameters_of_feature;
+
+    parameter_response_list_response core_response(wago::wdx::status_codes::success);
+    core_response.param_responses = {
+        create_parameter_definition_parameter_response(
+            "0-0-test-param", 
+            wago::wdx::parameter_value_types::boolean, wago::wdx::parameter_value_rank::scalar
+        ),
+        create_parameter_definition_parameter_response(
+            "0-0-other-param", 
+            wago::wdx::parameter_value_types::boolean, wago::wdx::parameter_value_rank::scalar
+        )
+    };
+    core_response.total_entries = 42;
+
+    EXPECT_CALL(core_frontend_mock, get_feature_definition(::testing::_, ::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(core_feature_response)))));
+    EXPECT_CALL(core_frontend_mock, get_all_parameter_definitions(::testing::_, ::testing::_, ::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(core_response)))));
+    EXPECT_CALL(request_mock, get_request_uri())
+        .Times(AnyNumber())
+        .WillRepeatedly(ReturnRef(test_uri));
+    EXPECT_CALL(request_mock, respond_mock(::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(WithArgs<0>(Invoke([](response_i const &res) {
+            EXPECT_EQ(http_status_code::ok, res.get_status_code());
+            auto res_body = res.get_content();
+            EXPECT_NE(std::string::npos, res_body.find("\"data\":["));
+            EXPECT_NE(std::string::npos, res_body.find("\"type\":\"parameter-definitions\""));
+        })));
+
+    // test code execution
+    {
+        test_operation.handle(handler, std::move(rest_request));
+    }
+}
+
+TEST_F(operation_fixture, operation_execution_get_contained_parameters_of_feature_not_available)
+{
+    feature_response core_feature_response(wago::wdx::status_codes::feature_not_available);
+    core_feature_response.device_path = "0-0";
+    core_feature_response.feature.name = "testFeature";
+    uri const test_uri = "https://some-device/wda/features/" +
+                         core_feature_response.device_path + "-" + core_feature_response.feature.name +
+                         "/containedparameters";
+
+    std::map<string, string> const path_parameters = { { "feature_id", (core_feature_response.device_path + "-" + core_feature_response.feature.name) } };
+    request rest_request(std::move(request_mock_to_move), json_api_serializer, json_api_serializer, path_parameters);
+    operation test_operation(service_identity_mock, std::move(core_frontend_mock_ptr), {}, run_manager_mock_ptr);
+    operation_handler_t handler = &operation::get_contained_parameters_of_feature;
+
+    parameter_response_list_response core_response(wago::wdx::status_codes::feature_not_available);
+
+    EXPECT_CALL(core_frontend_mock, get_feature_definition(::testing::_, ::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(core_feature_response)))));
+    EXPECT_CALL(request_mock, get_request_uri())
+        .Times(AnyNumber())
+        .WillRepeatedly(ReturnRef(test_uri));
+    EXPECT_CALL(request_mock, respond_mock(::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(WithArgs<0>(Invoke([](response_i const &res) {
+            EXPECT_EQ(http_status_code::not_found, res.get_status_code());
+        })));
+
+    // test code execution
+    {
+        test_operation.handle(handler, std::move(rest_request));
+    }
+}
+
+TEST_F(operation_fixture, operation_execution_get_contained_methods_of_feature)
+{
+    feature_response core_feature_response(wago::wdx::status_codes::success);
+    core_feature_response.device_path = "0-0";
+    core_feature_response.feature.name = "testFeature";
+    uri const test_uri = "https://some-device/wda/features/" +
+                         core_feature_response.device_path + "-" + core_feature_response.feature.name +
+                         "/containedmethods";
+
+    std::map<string, string> const path_parameters = { { "feature_id", (core_feature_response.device_path + "-" + core_feature_response.feature.name) } };
+    request rest_request(std::move(request_mock_to_move), json_api_serializer, json_api_serializer, path_parameters);
+    operation test_operation(service_identity_mock, std::move(core_frontend_mock_ptr), {}, run_manager_mock_ptr);
+    operation_handler_t handler = &operation::get_contained_methods_of_feature;
+
+    parameter_response_list_response core_response(wago::wdx::status_codes::success);
+    core_response.param_responses = {
+        create_method_definition_parameter_response(
+            "0-0-test-method", 
+            {}, {}
+        ),
+        create_method_definition_parameter_response(
+            "0-0-other-method", 
+            {}, {}
+        )
+    };
+    core_response.total_entries = 42;
+
+    EXPECT_CALL(core_frontend_mock, get_feature_definition(::testing::_, ::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(core_feature_response)))));
+    EXPECT_CALL(core_frontend_mock, get_all_method_definitions(::testing::_, ::testing::_, ::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(core_response)))));
+    EXPECT_CALL(request_mock, get_request_uri())
+        .Times(AnyNumber())
+        .WillRepeatedly(ReturnRef(test_uri));
+    EXPECT_CALL(request_mock, respond_mock(::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(WithArgs<0>(Invoke([](response_i const &res) {
+            EXPECT_EQ(http_status_code::ok, res.get_status_code());
+            auto res_body = res.get_content();
+            EXPECT_NE(std::string::npos, res_body.find("\"data\":["));
+            EXPECT_NE(std::string::npos, res_body.find("\"type\":\"method-definitions\""));
+        })));
+
+    // test code execution
+    {
+        test_operation.handle(handler, std::move(rest_request));
+    }
+}
+
+TEST_F(operation_fixture, operation_execution_get_contained_methods_of_feature_not_available)
+{
+    feature_response core_feature_response(wago::wdx::status_codes::feature_not_available);
+    core_feature_response.device_path = "0-0";
+    core_feature_response.feature.name = "testFeature";
+    uri const test_uri = "https://some-device/wda/features/" +
+                         core_feature_response.device_path + "-" + core_feature_response.feature.name +
+                         "/containedparameters";
+
+    std::map<string, string> const path_parameters = { { "feature_id", (core_feature_response.device_path + "-" + core_feature_response.feature.name) } };
+    request rest_request(std::move(request_mock_to_move), json_api_serializer, json_api_serializer, path_parameters);
+    operation test_operation(service_identity_mock, std::move(core_frontend_mock_ptr), {}, run_manager_mock_ptr);
+    operation_handler_t handler = &operation::get_contained_methods_of_feature;
+
+    parameter_response_list_response core_response(wago::wdx::status_codes::feature_not_available);
+
+    EXPECT_CALL(core_frontend_mock, get_feature_definition(::testing::_, ::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return(ByMove(resolved_future(std::move(core_feature_response)))));
+    EXPECT_CALL(request_mock, get_request_uri())
+        .Times(AnyNumber())
+        .WillRepeatedly(ReturnRef(test_uri));
+    EXPECT_CALL(request_mock, respond_mock(::testing::_))
+        .Times(Exactly(1))
+        .WillRepeatedly(WithArgs<0>(Invoke([](response_i const &res) {
+            EXPECT_EQ(http_status_code::not_found, res.get_status_code());
         })));
 
     // test code execution

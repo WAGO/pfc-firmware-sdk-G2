@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,9 +14,12 @@
 #ifndef INC_WAGO_WDX_FILE_TRANSFER_PARAMETER_SERVICE_FILE_API_I_HPP_
 #define INC_WAGO_WDX_FILE_TRANSFER_PARAMETER_SERVICE_FILE_API_I_HPP_
 
-#include <vector>
-#include <wago/future.hpp>
 #include "wago/wdx/file_transfer/file_transfer_definitions.hpp"
+
+#include <wago/future.hpp>
+#include <wc/structuring.h>
+
+#include <vector>
 
 namespace wago {
 namespace wdx {
@@ -28,6 +31,8 @@ This interface is used by clients that want to transfer files.
 
 class parameter_service_file_api_i
 {
+    WC_INTERFACE_CLASS(parameter_service_file_api_i)
+
 public:
     /**
     Reads `length` bytes of the file associated with `file_id`, starting at `offset`.
@@ -86,8 +91,6 @@ public:
     `upload_id_max_exceeded`, if the limit of 100 uploads is reached
     */
     virtual wago::future<file_id_response> create_parameter_upload_id(wago::wdx::parameter_instance_path context, uint16_t timeout_seconds = 3600) = 0;
-    
-    virtual ~parameter_service_file_api_i() noexcept = default;
 };
 
 }}}

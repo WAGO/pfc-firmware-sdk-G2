@@ -60,6 +60,7 @@ struct token_data
 
 std::string const build_token_data_string(token_data const &token_data);
 token_data const parse_token_data_string(std::string const &token_data);
+inline std::string const get_token_end(std::string const &token);
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -90,10 +91,11 @@ std::string oauth_token_handler::generate_auth_code(uint32_t    const  lifetime_
 std::string oauth_token_handler::generate_access_token(uint32_t    const  lifetime_s,
                                                        std::string const &client_id,
                                                        std::string const &scopes,
-                                                       std::string const &user_name)
+                                                       std::string const &user_name,
+                                                       std::string const &refresh_token)
 {
     wc_log(log_level_t::info, "Generate access token for user \"" + user_name + "\", client ID \"" + client_id + "\", scopes: [" + scopes + "]");
-    return generate_token(lifetime_s, access_token_type, client_id, scopes, user_name);
+    return generate_token(lifetime_s, access_token_type, client_id, scopes, user_name, refresh_token);
 }
 
 std::string oauth_token_handler::generate_refresh_token(uint32_t    const  lifetime_s,
@@ -108,8 +110,6 @@ std::string oauth_token_handler::generate_refresh_token(uint32_t    const  lifet
 oauth_token_handler::validation_result oauth_token_handler::validate_auth_code(std::string const &code,
                                                                                std::string const &code_verifier)
 {
-    validation_result result;
-
     std::vector<uint8_t> code_challenge_data(SHA256_DIGEST_LENGTH);
     SHA256((uint8_t const*)(code_verifier.data()), code_verifier.length(), code_challenge_data.data()); // parasoft-suppress CERT_C-EXP39-b-3 "The sign has no meaning in byte-oriented data processing"
     
@@ -121,42 +121,57 @@ oauth_token_handler::validation_result oauth_token_handler::validate_auth_code(s
     catch(std::exception const &e)
     {
         wc_log_format(log_level_t::error, "Failed to base64-encode code_challenge: %s", e.what());
-        result.valid = false;
-        return result;
+        return validation_result();
     }
 
-    result = validate_token(code, auth_code_token_type, base64_code_challenge);
+    auto result = validate_token(code);
+    if(!result.valid 
+        || (result.type != auth_code_token_type)
+        || (result.additional_data != base64_code_challenge))
+    {
+        return validation_result();
+    }
+    wc_log(log_level_t::info, "Successfully validated auth code [...]" + get_token_end(code) + " for client \"" + result.client_id + "\" (scopes: [" + result.scopes + "])");
 
     revoke_token(code); // all auth codes can only be used once
-    return result;
+    return result; // parasoft-suppress CERT_CPP-OOP51-a "internal information should be cutted off by copy"
 }
 
 oauth_token_handler::validation_result oauth_token_handler::validate_access_token(std::string const &token)
 {
-    return validate_token(token, access_token_type);
+    auto result = validate_token(token);
+    if(!result.valid || (result.type != access_token_type))
+    {
+        return validation_result();
+    }
+    wc_log(log_level_t::info, "Successfully validated access token [...]" + get_token_end(token) + " for client \"" + result.client_id + "\" (scopes: [" + result.scopes + "])");
+    return result; // parasoft-suppress CERT_CPP-OOP51-a "internal information should be cutted off by copy"
 }
 
 oauth_token_handler::validation_result oauth_token_handler::validate_refresh_token(std::string const &token)
 {
-    return validate_token(token, refresh_token_type);
+    auto result = validate_token(token);
+    if(!result.valid || (result.type != refresh_token_type))
+    {
+        return validation_result();
+    }
+    wc_log(log_level_t::info, "Successfully validated refresh token [...]" + get_token_end(token) + " for client \"" + result.client_id + "\" (scopes: [" + result.scopes + "])");
+    return result; // parasoft-suppress CERT_CPP-OOP51-a "internal information should be cutted off by copy"
 }
 
 void oauth_token_handler::revoke_token(std::string const &token)
 {
-    try {
+    try
+    {
         std::string const payload = token_handler_m.get_token_payload(token);
         token_data token_data = parse_token_data_string(payload);
-
         WC_ASSERT(token_data.expiration_s <= std::numeric_limits<time_t>::max());
         std::lock_guard<std::mutex> lock_guard(token_blacklist_mutex_m);
         token_blacklist_m.emplace(token, token_data.expiration_s);
     }
     catch(...)
     {
-        size_t const token_print_length = 8U;
-        char const * const token_end = (token.length() > token_print_length) ?
-            &(token[token.length() - token_print_length]) : token.c_str();
-        wc_log(log_level_t::warning, "Failed to revoke broken token \"[...]" + std::string(token_end) + "\". "
+        wc_log(log_level_t::warning, "Failed to revoke broken token \"[...]" + get_token_end(token) + "\". "
                                      "Returning true as this token can't be used.");
     }
 }
@@ -197,71 +212,85 @@ std::string oauth_token_handler::generate_token(uint32_t    const  lifetime_s,
     return token_handler_m.build_token(token_payload);
 }
 
-oauth_token_handler::validation_result oauth_token_handler::validate_token(std::string const &token,
-                                                                           std::string const &expected_type,
-                                                                           std::string const &expected_additional_data) noexcept
+oauth_token_handler::internal_validation_result oauth_token_handler::validate_token(std::string const &token, 
+                                                                                    bool               is_basic_validation) noexcept
 {
-    validation_result result;
-
     timespec mono_time;
     sal::system_clock::get_instance().gettime(CLOCK_MONOTONIC, &mono_time);
+    std::string const token_end = get_token_end(token);
+    WC_DEBUG_LOG("Validate token [...]" + token_end);
 
     // Check if token is blacklisted
     {
         std::lock_guard<std::mutex> lock_guard(token_blacklist_mutex_m);
         if (token_blacklist_m.count(token) > 0)
         {
-            result.valid = false;
-            return result;
+            wc_log(log_level_t::info, "Token [...]" + token_end + " is blacklisted");
+            return internal_validation_result(); // defaults to valid = false
         }
     }
-
-    size_t const token_print_length = 8U;
-    char const * const token_end = (token.length() > token_print_length) ?
-        &(token[token.length() - token_print_length]) : token.c_str();
-    WC_DEBUG_LOG("Validate token [...]" + std::string(token_end));
 
     try
     {
         std::string const payload = token_handler_m.get_token_payload(token);
-        token_data token_data = parse_token_data_string(payload);
+        token_data data = parse_token_data_string(payload);
 
-        // Check token payload
-        if((token_data.type == expected_type) && (token_data.additional_data == expected_additional_data))
+        // only if token is an access token -> check if the corresponding refresh token is blacklisted
+        if(data.type == access_token_type && !data.additional_data.empty())
         {
-            result.valid = true;
-
-            if(mono_time.tv_sec <= token_data.expiration_s)
+            std::lock_guard<std::mutex> lock_guard(token_blacklist_mutex_m);
+            std::string refresh_token = data.additional_data;
+            if(token_blacklist_m.count(refresh_token) > 0)
             {
-                result.expired          = false;
-                WC_ASSERT(std::numeric_limits<uint32_t>::max() >= static_cast<uint64_t>(token_data.expiration_s - mono_time.tv_sec));
-                result.remaining_time_s = static_cast<uint32_t>(token_data.expiration_s - mono_time.tv_sec);
+                wc_log(log_level_t::info, "Token [...]" + token_end + " is blacklisted");
+                return internal_validation_result(); // defaults to valid = false
             }
-            else
-            {
-                result.expired = true;
-                result.remaining_time_s = 0;
-                wc_log(log_level_t::warning, "Failed to validate expired token [...]" + std::string(token_end));
-            }
-
-            result.user_name = token_data.user_name;
-            result.client_id = token_data.client_id;
-            result.scopes    = token_data.scopes;
-            std::string const message = "Successfully validated token [...]" + std::string(token_end) + " for client \"" + token_data.client_id + "\" (scopes: [" + token_data.scopes + "])";
-            wc_log(log_level_t::info, message);
         }
+
+        internal_validation_result result;
+        result.valid           = true;
+        result.user_name       = data.user_name;
+        result.client_id       = data.client_id;
+        result.scopes          = data.scopes;
+        result.type            = data.type;
+        result.additional_data = data.additional_data;
+
+        if(mono_time.tv_sec <= data.expiration_s)
+        {
+            result.expired = false;
+            WC_ASSERT(std::numeric_limits<uint32_t>::max() >= static_cast<uint64_t>(data.expiration_s - mono_time.tv_sec));
+            result.remaining_time_s = static_cast<uint32_t>(data.expiration_s - mono_time.tv_sec);
+        }
+        else
+        {
+            result.expired = true;
+            result.remaining_time_s = 0;
+            if(!is_basic_validation)
+            {
+                wc_log(log_level_t::warning, "Failed to validate expired token [...]" + token_end);
+            }
+        }
+        return result;
     }
     catch(std::exception const &e)
     {
-        wc_log(log_level_t::error, "Failed to validate broken token [...]" + std::string(token_end) + ": " + e.what());
-        // TODO: Slow down unauthenticated requests with wrong/broken tokens for security reasons if requested?
-//        if(broken_token_slowdown_m > 0)
-//        {
-//            std::this_thread::sleep_for(std::chrono::seconds(broken_token_slowdown_m));
-//        }
+        if(!is_basic_validation)
+        {
+            wc_log(log_level_t::error, "Failed to validate broken token [...]" + token_end + ": " + e.what());
+            // TODO: Slow down unauthenticated requests with wrong/broken tokens for security reasons if requested?
+//          if(broken_token_slowdown_m > 0)
+//          {
+//              std::this_thread::sleep_for(std::chrono::seconds(broken_token_slowdown_m));
+//          }
+        }
     }
+    return internal_validation_result(); // defaults to valid = false
+}
 
-    return result;
+oauth_token_handler::validation_result oauth_token_handler::basic_check_token(std::string const &token)
+{
+    bool is_basic_validation = true;
+    return validate_token(token, is_basic_validation); // parasoft-suppress CERT_CPP-OOP51-a "internal information should be cutted off by copy"
 }
 
 void oauth_token_handler::cleanup_blacklist() noexcept {
@@ -305,7 +334,8 @@ token_data const parse_token_data_string(std::string const &token_string)
     // local utility to check if an index is not npos
     auto find_not_npos = [](std::string const & source, char what, size_t start_index) {
         auto found = source.find(what, start_index);
-        if (found == std::string::npos) {
+        if (found == std::string::npos)
+        {
             // De-facto this should never happen, as the string is always build
             // by the build_token_data_string function in the first place.
             // But just in case, we throw an exception, if somehow a malformed
@@ -350,6 +380,13 @@ token_data const parse_token_data_string(std::string const &token_string)
     result.additional_data           = token_string.substr(start_of_additional, end_of_additional - start_of_additional);
 
     return result;
+}
+
+inline std::string const get_token_end(std::string const &token)
+{
+    static size_t const token_print_length = 8U;
+    return (token.length() > token_print_length) ?
+        std::string(&(token[token.length() - token_print_length])) : token;
 }
 
 } // Anonymous namespace

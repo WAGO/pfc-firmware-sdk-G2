@@ -1,0 +1,5 @@
+///
+/// \mainpage
+/// The project's purpose is to contain all utility/generic functionalities which are not provided by
+/// the C++ standard library, boost, nor any other accepted 3rd party libraries.
+///

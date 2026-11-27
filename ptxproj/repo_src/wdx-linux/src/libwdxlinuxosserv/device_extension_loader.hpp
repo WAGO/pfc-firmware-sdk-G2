@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -23,6 +23,8 @@
 //#include <wago/wdx/wda/device_description_provider_i.hpp>
 #include <wago/future.hpp>
 #include <wago/wdx/responses.hpp>
+
+#include <wc/structuring.h>
 
 #include <string>
 
@@ -43,7 +45,10 @@ private:
     std::string const extension_path_m;
 
 public:
+    WC_DISBALE_CLASS_COPY_AND_ASSIGN(device_extension_loader)
     device_extension_loader(std::string const &extension_path);
+    device_extension_loader(device_extension_loader&&) noexcept = default;
+    device_extension_loader& operator=(device_extension_loader&&) noexcept = default;
     ~device_extension_loader() noexcept ;//override;
 
     future<wdd_response> get_device_information() ;//override;

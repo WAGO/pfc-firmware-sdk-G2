@@ -61,7 +61,8 @@ std::atomic<driver_i *> driver(nullptr);
 //------------------------------------------------------------------------------
 // function implementation
 //------------------------------------------------------------------------------
-void shutdown_handler(int WC_UNUSED_PARAM(arg))
+extern "C" {
+static void shutdown_handler(int WC_UNUSED_PARAM(arg))
 {
     // this will break the main loop
     shutdown_requested = true;
@@ -69,6 +70,7 @@ void shutdown_handler(int WC_UNUSED_PARAM(arg))
     {
         driver.load()->stop();
     }
+}
 }
 
 void read_single_parameter(wago::wdx::linuxos::com::parameter_service_frontend_proxy       &service,
@@ -136,60 +138,76 @@ void request_device_list(wago::wdx::linuxos::com::parameter_service_frontend_pro
 /// \return
 ///   This examples returns 0 in every case.
 //------------------------------------------------------------------------------
-int main(int    argc,
+int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handling in catch for main necessary"
          char** argv)
 {
-    // Setup signals for shutdown request
-    struct sigaction act;
-    sigemptyset(&act.sa_mask);
-    act.sa_flags = 0;
-    act.sa_handler = shutdown_handler;
-    sigaction(SIGINT, &act, NULL);
-    sigaction(SIGTERM, &act, NULL);
-
-    std::string const service_name = "Example frontend client";
-
-    // Evaluate program options
-    (void)argc; (void)argv;
-    unsigned verbose_count = 0;
-    std::string parameter_path;
-//    CLI::App client(service_name);
-//    client.add_flag("-v,--verbose,--no-verbose{false}", verbose_count, "Program verbosity, may be stacked up to 3 times (-vvv)");
-//    client.add_option("-r,--read", parameter_path, "Read single parameter value from given parameter path");
-//    CLI11_PARSE(client, argc, argv);
-    verbose_count = (verbose_count > 3)? 3 : verbose_count;
-
-    // Setup parameter service
-    wago::logging::set_log_function(wago::logging::log_stdout);
-    wago::logging::set_log_level(static_cast<log_level_t>((static_cast<unsigned>(log_level_t::error) + verbose_count)));
-    wago::wdx::linuxos::com::parameter_service_frontend_proxy service(service_name);
-    driver = &service;
-
-    if(!parameter_path.empty())
+    try 
     {
-        read_single_parameter(service, parameter_path);
-    }
-    else
-    {
-        request_device_list(service);
-    }
+        // Setup signals for shutdown request
+        struct sigaction act;
+        sigemptyset(&act.sa_mask);
+        act.sa_flags = 0;
+        act.sa_handler = shutdown_handler;
+        // parasoft-begin-suppress CERT_C-CON37-a "Only used to react on signals from outside this process."
+        sigaction(SIGINT, &act, nullptr);
+        sigaction(SIGTERM, &act, nullptr);
+        // parasoft-end-suppress CERT_C-CON37-a
 
-    // Start service and wait for shutdown request
-    while(!shutdown_requested)
-    {
-        bool const something_done = service.run_once(1000);
-        if(something_done)
+
+        std::string const service_name = "Example frontend client";
+
+        // Evaluate program options
+        (void)argc; (void)argv;
+        unsigned verbose_count = 0;
+        std::string parameter_path;
+    //    CLI::App client(service_name);
+    //    client.add_flag("-v,--verbose,--no-verbose{false}", verbose_count, "Program verbosity, may be stacked up to 3 times (-vvv)");
+    //    client.add_option("-r,--read", parameter_path, "Read single parameter value from given parameter path");
+    //    CLI11_PARSE(client, argc, argv);
+        verbose_count = (verbose_count > 3)? 3 : verbose_count;
+
+        // Setup parameter service
+        wago::logging::set_log_function(wago::logging::log_stdout);
+        wago::logging::set_log_level(static_cast<log_level_t>((static_cast<unsigned>(log_level_t::error) + verbose_count))); // parasoft-suppress CERT_CPP-INT50-a "Intentional: log level is calculated from verbose count, which is guaranteed to be within valid range."
+        wago::wdx::linuxos::com::parameter_service_frontend_proxy service(service_name);
+        driver = &service;
+
+        if(!parameter_path.empty())
         {
-            wc_log(log_level_t::info, "One task done!");
+            read_single_parameter(service, parameter_path);
         }
         else
         {
-            wc_log(log_level_t::info, "Nothing to do within the last second...");
+            request_device_list(service);
         }
-        // Alternatively simply use: service.run();
-    }
 
-    return 0;
+        // Start service and wait for shutdown request
+        while(!shutdown_requested)
+        {
+            bool const something_done = service.run_once(1000);
+            if(something_done)
+            {
+                wc_log(log_level_t::info, "One task done!");
+            }
+            else
+            {
+                wc_log(log_level_t::info, "Nothing to do within the last second...");
+            }
+            // Alternatively simply use: service.run();
+        }
+
+        return 0;
+    }
+    catch(std::exception const &e)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: " + std::string(e.what()));
+        std::terminate();
+    }
+    catch(...)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: unknown exception");
+        std::terminate();
+    }
 }
 
 GNUC_DIAGNOSTIC_PUSH
@@ -206,7 +224,7 @@ GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
 /// \param line
 ///   Line number where the failure occurred.
 //------------------------------------------------------------------------------
-void wc_Fail(char const * const szReason,
+void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a "Intentional: each executable provides its own wc_Fail definition, they are never linked together"
              char const * const szFile,
              char const * const szFunction,
              int const line)

@@ -76,7 +76,14 @@ example_providers::example_providers(parameter_service_backend_i &backend)
 
 example_providers::~example_providers() noexcept
 {
-    m_backend.unregister_parameter_providers(m_parameter_providers);
+    try
+    {
+        m_backend.unregister_parameter_providers(m_parameter_providers);
+    }
+    catch (std::exception const &e)
+    {
+        wc_log(error, std::string("Failed to unregister example parameter providers: ") + e.what());
+    }
 }
 
 

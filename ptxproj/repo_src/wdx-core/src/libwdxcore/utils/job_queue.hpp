@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -39,7 +39,7 @@ public:
 /// A queue for serial execution of asyncronous tasks. Tasks managed by the
 /// queue will be processed sequentially one after another.
 class job_queue final {
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(job_queue)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(job_queue)
 
 private:
     std::mutex                         jobs_mutex_m;

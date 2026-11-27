@@ -872,7 +872,7 @@ function get_masquerading_entries
 
 function add_masquerading_entry
 {
-    if [[ "$_interface" && ${#_interface} -le $INTERFACE_NAME_MAX ]]; then
+    if [[ $(is_valid_interface "$_interface") == "true" ]]; then
         if [[ "$_state" && ( $_state == "enabled" || $_state == "disabled" ) ]]; then
             if [[ $(exists_masquerading_entry "$_interface") == "false" ]]; then
                 local count=${#masquerading_interface[@]}
@@ -989,7 +989,7 @@ function get_port_forwarding_entries
 
 function add_port_forwarding_entry
 {
-    if [[ $_interface && ${#_interface} -le $INTERFACE_NAME_MAX ]]; then
+    if [[ $(is_valid_interface "$_interface") == "true" ]]; then
         status=$SUCCESS
     else
         status=$INVALID_PARAMETER
@@ -1126,64 +1126,16 @@ function get_all
 
 function write_config_file
 {
-    # Write temporary file first. After write operation is completed move temporary file to routing config file.
-
-    # Write general routing parameters
-    echo "state=$state" > "$ROUTING_CONFIG_TMP_FILE"
-
-    # Write static route parameters
-    local index=0
-    local count="${#static_dest[@]}"
-    echo >> "$ROUTING_CONFIG_TMP_FILE"
-    while [[ $index -lt $count ]]; do
-        echo "static_dest[$index]=${static_dest[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "static_dest_mask[$index]=${static_dest_mask[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "static_gw[$index]=${static_gw[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "static_interface[$index]=${static_interface[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "static_metric[$index]=${static_metric[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "static_routing_type[$index]=${static_routing_type[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "static_state[$index]=${static_state[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        ((index++))
-    done
-
-    # Write masquerading parameters
-    index=0
-    count="${#masquerading_interface[@]}"
-    echo >> "$ROUTING_CONFIG_TMP_FILE"
-    while [[ $index -lt $count ]]; do
-        echo "masquerading_interface[$index]=${masquerading_interface[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "masquerading_state[$index]=${masquerading_state[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "masquerading_routing_type[$index]=${masquerading_routing_type[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        ((index++))
-    done
-    # Write port-forwarding parameters
-    index=0
-    count="${#port_forwarding_interface[@]}"
-    echo >> "$ROUTING_CONFIG_TMP_FILE"
-    while [[ $index -lt $count ]]; do
-        echo "port_forwarding_interface[$index]=${port_forwarding_interface[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "port_forwarding_state[$index]=${port_forwarding_state[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "port_forwarding_port[$index]=${port_forwarding_port[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "port_forwarding_protocol[$index]=${port_forwarding_protocol[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "port_forwarding_forward_ip[$index]=${port_forwarding_forward_ip[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        echo "port_forwarding_forward_port[$index]=${port_forwarding_forward_port[$index]}" >> "$ROUTING_CONFIG_TMP_FILE"
-        ((index++))
-    done
-    sync
-    $MOVE "$ROUTING_CONFIG_TMP_FILE" "$main_routing_config_file"
+    write_routing_config_file "$main_routing_config_file"
 }
 
 
 #-------------- globals -----------------------------#
 
 main_routing_config_file="$ROUTING_CONFIG_FILE" # Might be overwritten by "file" cmd line argument.
-readonly ROUTING_CONFIG_TMP_FILE="/etc/specific/routing.conf.tmp"
 readonly DHCP_DATA_FILE_PREFIX="dhcp-bootp-data-"
 readonly DHCP_DATA_FILE_TEMPLATE="/tmp/$DHCP_DATA_FILE_PREFIX"
-readonly IP_DATA_CHECK="/etc/config-tools/ipdatacheck"
 readonly DHCP_DEFAULT_METRIC=10
-readonly INTERFACE_NAME_MAX=15
-readonly MOVE="/bin/mv"
 
 # Static route parameters
 declare -a static_dest=( )
@@ -1266,6 +1218,7 @@ fi
 # Write configuration to file
 if [[ $status == "$SUCCESS" && $_operation != "get" ]]; then
     write_config_file
+    status=$?
 fi
 
 # Trigger update of system in case of write operation

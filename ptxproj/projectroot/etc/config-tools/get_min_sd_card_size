@@ -43,11 +43,16 @@ function get_min_sd_card_size
     local current_additional_size=0
 
     for mountpoint in /home /log; do
-
-        if mount | grep -q "on ${mountpoint} "; then            
-            current_additional_size=$(( current_additional_size + $(df "${mountpoint}" | awk 'FNR == 2 {print $2}') ))          
+        if mountpoint -q "${mountpoint}"; then
+            local device_number="$(mountpoint -d "${mountpoint}")"
+            local device_path="$(readlink "/sys/dev/block/${device_number}")"
+            local device_name="$(basename "${device_path}")"
+            case "${device_name}" in
+                mmcblk*)
+                    current_additional_size=$(( current_additional_size + $(df "${mountpoint}" | awk 'FNR == 2 {print $2}') ))   
+                    ;;
+            esac
         fi
-
     done
 
     local current_rootfs_offset

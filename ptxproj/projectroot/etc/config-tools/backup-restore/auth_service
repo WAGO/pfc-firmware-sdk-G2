@@ -142,11 +142,20 @@ function Restore
 	                result=$INTERNAL_ERROR
 	            fi
             else
-	            sed -i -e "s/^[ \t]*${config_name}[ \t]*=[ \t]*.*/${config_name} =${setting_value}/g" "$SETTINGS_FILE"
+                local tmp_file; tmp_file="$(mktemp "${SETTINGS_FILE}.XXXXXX")"
+                # setting_value comes from the backup file; pass it as an awk variable so it can
+                # never be interpreted as awk/regex program text (unlike sed -e string interpolation)
+                awk -v name="${config_name}" -v val="${setting_value}" '
+                    BEGIN { pattern = "^[ \t]*" name "[ \t]*=" }
+                    $0 ~ pattern { print name " =" val; next }
+                    { print }
+                ' "$SETTINGS_FILE" > "$tmp_file" && cat "$tmp_file" > "$SETTINGS_FILE"
 	            if [[ $? -ne 0 ]]; then
 	                Log "$0: Failed to write settings value for \"${config_name}\""
 	                result=$INTERNAL_ERROR
 	            fi
+                rm -f "$tmp_file"
+                sync
           	fi
         fi
         config_param_index=$((config_param_index + 1))

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -25,9 +25,8 @@
 #include "file_transfer/serial_file_provider.hpp"
 #include "utils/string_util.hpp"
 #include "utils/algo_helpers.hpp"
-#include "instances/check_parameter_value.hpp"
+#include "instances/check_values.hpp"
 #include "wdmm/model_resolver.hpp"
-#include "utils/future-helpers.hpp"
 
 #include <wc/log.h>
 #include <wc/assertion.h>
@@ -38,6 +37,7 @@
 #include <ctime>
 #include <unordered_set>
 #include <functional>
+#include <algorithm>
 
 using namespace std;
 using wago::wdx::method_argument_definition;
@@ -90,7 +90,11 @@ bool check_for_instances_extra_values(device_model                   const &mode
                                                                    std::vector<std::shared_ptr<class_definition>> const &classes);
 
 
-void append_included_features(std::set<std::string> &features, device_model &model);
+void append_included_features(std::set<std::string> &features,
+                              device_model          &model);
+
+bool matches_filter(parameter_instance const *inst,
+                    parameter_filter   const &filter);
 
 }
 
@@ -104,15 +108,17 @@ parameter_service_core::parameter_service_core(std::unique_ptr<permissions_i> pe
     m_model = make_shared<device_model>();
 }
 
-void parameter_service_core::trigger_lapse_checks() {
+void parameter_service_core::trigger_lapse_checks()
+{
     expire_lapsed_upload_ids_except("");
     {
-        lock_guard<std::mutex> guard(m_param_mutex);
+        lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
         m_monitoring_lists.cleanup_monitoring_lists();
     }
 }
 
-wago::future<void> parameter_service_core::cleanup() {
+wago::future<void> parameter_service_core::cleanup()
+{
     // signalling cleanup to parameter provides that might still have file uploads to clean up
     auto p = make_shared<promise<response>>();
     auto jobs = make_shared<vector<shared_ptr<partial_job<response, response>>>>();
@@ -120,14 +126,16 @@ wago::future<void> parameter_service_core::cleanup() {
     {
         lock_guard<std::mutex> guard(m_upload_ids_mutex);
         auto it = m_upload_ids.begin();
-        while(it != m_upload_ids.end()) {
+        while(it != m_upload_ids.end())
+        {
             auto d = it->second;
             it = m_upload_ids.erase(it);
             auto job = make_shared<partial_job<response, response>>(this);
             job->future = d.creator_provider->remove_parameter_upload_id(d.id, d.context);
-            job->integrate = ([this](auto r, auto whole_result) {
+            job->integrate = ([](auto r, auto whole_result) {
                 (void)(whole_result);
-                if(r.is_success()) {
+                if(r.is_success())
+                {
                     wc_log(log_level_t::info, "ParameterProvider responded to remove_parameter_upload_id with success");
                 }
                 else {
@@ -139,7 +147,7 @@ wago::future<void> parameter_service_core::cleanup() {
     }
     integrate_and_subscribe_next<response, response>(jobs, make_shared<response>(), p);
 
-    return void_future<response>(p->get_future());
+    return map_future<response, void>(p->get_future(), [](auto) {});
 }
 
 void parameter_service_core::initialize_device_collections()
@@ -150,8 +158,12 @@ void parameter_service_core::initialize_device_collections()
     }; // reserve place for ROOT, KBUS, RLB...
 }
 
-status_codes parameter_service_core::add_provider(parameter_provider_i* provider, std::shared_ptr<parameter_provider_i> wrapper_pp, parameter_provider_i* wrapped_pp) {
-    if(!m_providers.add(provider, {})) {
+status_codes parameter_service_core::add_provider(parameter_provider_i                  *provider,
+                                                  std::shared_ptr<parameter_provider_i>  wrapper_pp,
+                                                  parameter_provider_i                  *wrapped_pp)
+{
+    if(!m_providers.add(provider, {}))
+    {
         wc_log(log_level_t::error, "ParameterProvider already registered");
         return status_codes::provider_not_operational;
     }
@@ -195,7 +207,7 @@ status_codes parameter_service_core::add_provider(parameter_provider_i* provider
     }
 }
 
-void parameter_service_core::unprovide(const parameter_provider_i* provider)
+void parameter_service_core::unprovide(parameter_provider_i const *provider)
 {
     bool no_match = true;
     for (auto& dc : m_device_collections)
@@ -223,9 +235,11 @@ void parameter_service_core::unprovide(const parameter_provider_i* provider)
     }
 }
 
-const vector<shared_ptr<device>>* parameter_service_core::get_device_collection(const device_collection_id_t device_collection_id, status_codes& status) const
+vector<shared_ptr<device>> const *parameter_service_core::get_device_collection(device_collection_id_t const  device_collection_id,
+                                                                                status_codes                 &status) const
 {
-    if (device_collection_id > device_collections::highest) {
+    if (device_collection_id > device_collections::highest)
+    {
         status = status_codes::invalid_device_collection;
         return nullptr;
     }
@@ -239,12 +253,12 @@ const vector<shared_ptr<device>>* parameter_service_core::get_device_collection(
     return dc;
 }
 
-const vector<shared_ptr<device>>* parameter_service_core::get_device_collection(const device_collection_id_t device_collection_id) const {
+vector<shared_ptr<device>> const *parameter_service_core::get_device_collection(device_collection_id_t const device_collection_id) const {
     status_codes dummy = status_codes::no_error_yet;
     return get_device_collection(device_collection_id, dummy);
 }
 
-shared_ptr<device> parameter_service_core::get_device_internal(const device_id id, status_codes& status) const
+shared_ptr<device> parameter_service_core::get_device_internal(device_id const id, status_codes& status) const
 {
     auto const *devices = get_device_collection(id.device_collection_id, status);
     if (devices == nullptr)
@@ -265,12 +279,13 @@ shared_ptr<device> parameter_service_core::get_device_internal(const device_id i
     return dev;
 }
 
-shared_ptr<device> parameter_service_core::get_device_internal(const device_id id) const {
+shared_ptr<device> parameter_service_core::get_device_internal(device_id const id) const {
     status_codes dummy = status_codes::no_error_yet;
     return get_device_internal(id, dummy);
 }
 
-const vector<shared_ptr<device>>* parameter_service_core::get_device_collection(string device_collection_name, status_codes &status) const
+vector<shared_ptr<device>> const *parameter_service_core::get_device_collection(string        device_collection_name,
+                                                                                status_codes &status) const
 {
     string name = device_collection_name;
     std::transform(device_collection_name.begin(), device_collection_name.end(), device_collection_name.begin(), [](unsigned char c){ return std::tolower(c); });
@@ -293,7 +308,8 @@ const vector<shared_ptr<device>>* parameter_service_core::get_device_collection(
     }
 }
 
-shared_ptr<device> parameter_service_core::get_device_internal(const device_path_t &device_path, status_codes& status) const
+shared_ptr<device> parameter_service_core::get_device_internal(device_path_t const &device_path,
+                                                               status_codes        &status) const
 {
     if (device_path.empty())  // empty means headstation
     {
@@ -373,16 +389,21 @@ void parameter_service_core::load_model(string& wdm_artifact)
     }
 }
 
-parameter_instance* parameter_service_core::get_parameter_instance(const parameter_instance_id id,
-                                                              response* response) const
+parameter_instance* parameter_service_core::get_parameter_instance(parameter_instance_id const  id,
+                                                                   response                    *response) const
 {
-    auto device = get_device_internal(id.device, response->status);
-    if (!device)
+    status_codes device_status = status_codes::no_error_yet;
+    auto device = get_device_internal(id.device, device_status);
+    if (device == nullptr)
     {
+        if (response != nullptr)
+        {
+            response->status = device_status;
+        }
         return nullptr;
     }
     auto *instance = device->parameter_instances.get_instance(id);
-    if (instance == nullptr)
+    if ((instance == nullptr) && (response != nullptr))
     {
         response->status = status_codes::unknown_parameter_id;
         return nullptr;
@@ -391,15 +412,20 @@ parameter_instance* parameter_service_core::get_parameter_instance(const paramet
 }
 
 parameter_instance* parameter_service_core::get_parameter_instance(parameter_instance_path const &path,
-                                                              response                      *response) const
+                                                                   response                      *response) const
 {
-    auto device = get_device_internal(path.device_path, response->status);
+    status_codes device_status = status_codes::no_error_yet;
+    auto device = get_device_internal(path.device_path, device_status);
     if (device == nullptr)
     {
+        if (response != nullptr)
+        {
+            response->status = device_status;
+        }
         return nullptr;
     }
     auto *instance = device->parameter_instances.get_instance(path.parameter_path);
-    if (instance == nullptr)
+    if ((instance == nullptr) && (response != nullptr))
     {
         response->status = status_codes::unknown_parameter_path;
         return nullptr;
@@ -408,8 +434,8 @@ parameter_instance* parameter_service_core::get_parameter_instance(parameter_ins
     return instance;
 }
 
-shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(
-    const vector<parameter_instance_id>& ids, vector<parameter_response>& responses) const
+shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(vector<parameter_instance_id> const &ids,
+                                                                                        vector<parameter_response>          &responses) const
 {
     WC_ASSERT(responses.size() == ids.size());
     auto instances = make_shared<vector<parameter_instance*>>(ids.size());
@@ -431,8 +457,8 @@ shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_in
     return instances;
 }
 
-shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(
-    list_i<parameter_instance_id>& ids, vector<parameter_response>& responses) const
+shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(list_i<parameter_instance_id>       &ids,
+                                                                                        vector<parameter_response>          &responses) const
 {
     WC_ASSERT(responses.size() == ids.size());
     auto instances = make_shared<vector<parameter_instance*>>(ids.size());
@@ -452,8 +478,8 @@ shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_in
     return instances;
 }
 
-shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(
-    const vector<parameter_instance_path>& paths, vector<parameter_response>& responses) const
+shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(vector<parameter_instance_path> const &paths,
+                                                                                        vector<parameter_response>            &responses) const
 {
     WC_ASSERT(responses.size() == paths.size());
     auto instances = make_shared<vector<parameter_instance*>>(paths.size());
@@ -473,8 +499,8 @@ shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_in
     return instances;
 }
 
-shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(
-    const vector<parameter_instance_id>& ids, vector<method_invocation_named_response>& responses) const
+shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(vector<parameter_instance_id>            const &ids,
+                                                                                        vector<method_invocation_named_response>       &responses) const
 {
     WC_ASSERT(responses.size() == ids.size());
     auto instances = make_shared<vector<parameter_instance*>>(ids.size());
@@ -493,8 +519,8 @@ shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_in
     return instances;
 }
 
-shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(
-    const vector<parameter_instance_path>& paths, vector<method_invocation_named_response>& responses) const
+shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(vector<parameter_instance_path>          const &paths,
+                                                                                        vector<method_invocation_named_response>       &responses) const
 {
     WC_ASSERT(responses.size() == paths.size());
     auto instances = make_shared<vector<parameter_instance*>>(paths.size());
@@ -513,8 +539,8 @@ shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_in
     return instances;
 }
 
-shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(
-    list_i<parameter_instance_path>& paths, vector<parameter_response>& responses) const
+shared_ptr<vector<parameter_instance*>> parameter_service_core::get_parameter_instances(list_i<parameter_instance_path>       &paths,
+                                                                                        vector<parameter_response>            &responses) const
 {
     WC_ASSERT(responses.size() == paths.size());
     auto instances = make_shared<vector<parameter_instance*>>(paths.size());
@@ -578,13 +604,14 @@ future<std::vector<parameter_response>> parameter_service_core::get_parameter_de
     return get_parameters_internal(instances, std::move(result), true);
 }
 
-void parameter_service_core::prepare_get_parameters(
-        std::vector<provider_read_portion>                      &portions,
-        std::shared_ptr<std::vector<parameter_instance*>> const &instances,
-        std::vector<parameter_response>                         &responses,
-        bool                                                     onlyDefinitions
-    )
-    {
+void parameter_service_core::prepare_get_parameters(std::vector<provider_read_portion>                      &portions,
+                                                    std::shared_ptr<std::vector<parameter_instance*>> const &instances,
+                                                    std::vector<parameter_response>                         &responses,
+                                                    bool                                                     onlyDefinitions,
+                                                    std::map<parameter_instance_id, std::vector<size_t>>    *dynamic_instance_positions)
+{
+    WC_ASSERT((dynamic_instance_positions == nullptr) || onlyDefinitions); // dynamic_instance_positions is only needed if onlyDefinitions is true
+
     set<parameter_provider_i*> providers;
     WC_ASSERT(instances->size() == responses.size());
 
@@ -605,7 +632,8 @@ void parameter_service_core::prepare_get_parameters(
         
         // set id and path (if possible)
         res.id = instance->id;
-        if (instance->definition != nullptr) {
+        if (instance->definition != nullptr)
+        {
             res.path = parameter_instance_path(parameter_instance_collection::build_parameter_instance_path(instance).m_path, wda_ipc::to_string(instance->id.device));
         }
         
@@ -615,7 +643,8 @@ void parameter_service_core::prepare_get_parameters(
             continue;
         }
 
-        if (instance->definition != nullptr) {
+        if (instance->definition != nullptr)
+        {
             if(instance->definition->value_type != parameter_value_types::method)
             {
                 res.definition = make_shared<parameter_definition>(*instance->definition);
@@ -628,7 +657,21 @@ void parameter_service_core::prepare_get_parameters(
 
         if(onlyDefinitions)
         {
-            res.status = status_codes::success;
+            if(instance->definition != nullptr)
+            {
+                auto const class_def = instance->definition->class_def.lock();
+                if(    (dynamic_instance_positions != nullptr)
+                    && (class_def != nullptr)
+                    &&  class_def->is_dynamic)
+                {
+                    auto const id = parameter_instance_id(class_def->instantiations_parameter->id, 0, instance->id.device);
+                    (*dynamic_instance_positions)[id].push_back(idx);
+                }
+                else
+                {
+                    res.status = status_codes::success;
+                }
+            }
             continue;
         }
 
@@ -653,7 +696,8 @@ void parameter_service_core::prepare_get_parameters(
         // if there is no valid provider defined for this parameter instance then return the appropriate error response
         if (instance->provider == nullptr)
         {
-            if(instance->status_unavailable_if_not_provided)
+            if(    instance->status_unavailable_if_not_provided
+                && (instance->definition != nullptr) && !instance->definition->user_setting)
             {
                 res.status = status_codes::status_value_unavailable;
             }
@@ -668,7 +712,7 @@ void parameter_service_core::prepare_get_parameters(
 
         // if there ist a valid provider then save it in the local providers list
         providers.insert(instance->provider);
-        WC_DEBUG_LOG("Parameter [" + std::to_string(idx) + "] " + to_short_description(instance->id) + ": -> " + instance->provider->display_name());
+        wc_log(log_level_t::debug, "Reading parameter [" + std::to_string(idx) + "] " + to_short_description(instance->id) + " from provider " + instance->provider->display_name());
     }
 
     // TODO: To improve performance may use a mapping (provider -> instance) to avoid second loop over instances
@@ -677,7 +721,7 @@ void parameter_service_core::prepare_get_parameters(
     {
         provider_read_portion p;
         p.provider = provider;
-        WC_DEBUG_LOG("Collecting parameters for provider " + provider->display_name());
+        wc_log(log_level_t::debug, "Collecting parameters for read from provider " + provider->display_name());
         // collect the parameter instances for the current provider
         for (size_t idx = 0, e = instances->size(); idx < e; ++idx)
         {
@@ -700,7 +744,7 @@ void parameter_service_core::prepare_get_parameters(
 }
 
 future<std::vector<parameter_response>> parameter_service_core::get_parameters_internal(std::vector<provider_read_portion> &provider_portions,
-                                                                                   std::vector<parameter_response>     result)
+                                                                                        std::vector<parameter_response>     result)
 {
     auto p = make_shared<promise<vector<parameter_response>>>();
     auto jobs = make_shared<vector<shared_ptr<partial_job<vector<value_response>, vector<parameter_response>>>>>();
@@ -716,54 +760,92 @@ future<std::vector<parameter_response>> parameter_service_core::get_parameters_i
             for (size_t idx = 0, e = portion.ids_to_ask.size(); idx < e; ++idx)
             {
                 size_t pos = portion.result_position[idx];
-                result[pos].status = status_codes::internal_error; // this status will be overwritten by the integration of results, except when an exception occurs.
+                result.at(pos).status = status_codes::internal_error; // this status will be overwritten by the integration of results, except when an exception occurs.
             }
 
             auto job = make_shared<partial_job<vector<value_response>, vector<parameter_response>>>(this);
-            WC_DEBUG_LOG("Calling ParameterProvider " + portion.provider->display_name() + " with " + std::to_string(portion.ids_to_ask.size()) + " parameters");
+            wc_log(log_level_t::debug, "Calling provider " + portion.provider->display_name() + " to read " + std::to_string(portion.ids_to_ask.size()) + " parameters");
             job->future = portion.provider->get_parameter_values(portion.ids_to_ask);
             job->integrate = ([this, portion](auto providerResult, auto whole_result) { // TODO: move portion?
-                // copy the values to the result list at the correct position
-                for (size_t idx = 0, e = providerResult.size(); idx < e; ++idx)
-                {
-                    size_t pos = portion.result_position[idx];
-                    auto& response = providerResult[idx];
-                    auto const& definition = portion.definitions_for_validation.at(idx);
-                    auto& single_result = whole_result->at(pos);
-                    
-                    if (response.is_success())
+                try {
+                    // Check for size mismatch
+                    if (providerResult.size() != portion.ids_to_ask.size()) {
+                        wc_log(log_level_t::error, "ParameterProvider returned mismatched result size: expected " + std::to_string(portion.ids_to_ask.size()) + " but got " + std::to_string(providerResult.size()));
+                        throw std::runtime_error("Size mismatch between provider result and request");
+                    }
+
+                    for (size_t idx = 0, e = providerResult.size(); idx < e; ++idx)
                     {
-                        auto validation = check_parameter_value(response.value, definition);
-                        if(has_error(validation))
+                        size_t pos = portion.result_position[idx];
+                        auto const instance = get_parameter_instance(portion.ids_to_ask.at(idx), nullptr);
+                        auto& response = providerResult[idx];
+                        auto const& definition = portion.definitions_for_validation.at(idx);
+                        auto& single_result = whole_result->at(pos);
+                        WC_ASSERT(instance != nullptr); // instance cannot be null, because it was checked before
+
+                        if (response.is_success())
                         {
-                            std::string const parameter_value = response.value ? response.value->to_string() : "null";
-                            wc_log(log_level_t::error, "ParameterProvider returned invalid value (" + parameter_value + ") for parameter " + to_short_description(portion.ids_to_ask.at(idx)) + ": " + to_string(validation));
+                            auto validation = check_and_update_parameter_value(response.value, definition);
+                            if(has_error(validation))
+                            {
+                                std::string const parameter_value = response.value ? response.value->to_string() : "null";
+                                wc_log(log_level_t::error, "ParameterProvider returned invalid value (" + parameter_value + ") for parameter " + to_short_description(portion.ids_to_ask.at(idx)) + ": " + to_string(validation));
+                                single_result.status = status_codes::internal_error;
+                            }
+                            else
+                            {
+                                this->process_parameter_response(response);
+                                single_result.value = response.value;
+                                single_result.status = status_codes::success;
+                            }
+                        }
+                        else if (    (response.status == status_codes::status_value_unavailable)
+                                  && definition->user_setting)
+                        {
+                            wc_log(log_level_t::error, "ParameterProvider returned invalid status (" + to_string(response.status) + ") for user setting " + to_short_description(portion.ids_to_ask.at(idx)));
                             single_result.status = status_codes::internal_error;
                         }
-                        else
+                        else if (    (response.status == status_codes::parameter_not_provided)
+                                  && !definition->user_setting
+                                  && instance->status_unavailable_if_not_provided)
                         {
-                            this->process_parameter_response(response);
-                            single_result.value = response.value;
-                            single_result.status = status_codes::success;
+                            single_result.status  = status_codes::status_value_unavailable;
+                            single_result.message = "Associated parameter provider did not provide this parameter.";
                         }
+                        else if (response.is_determined())
+                        {
+                            single_result.status = (response.status == status_codes::unknown_class_instance_path ?
+                                                                       status_codes::unknown_parameter_path :
+                                                                       response.status);
+                            single_result.domain_specific_status_code = response.domain_specific_status_code;
+                            single_result.message = response.message;
+                        }
+                        else // the parameter_provider didn't do anything with the parameter
+                        {
+                            if(    instance->status_unavailable_if_not_provided
+                                && !definition->user_setting)
+                            {
+                                single_result.status = status_codes::status_value_unavailable;
+                            }
+                            else
+                            {
+                                single_result.status = status_codes::parameter_not_provided;
+                            }
+                            single_result.message = "Associated parameter provider did not handle this parameter.";
+                        }
+                        WC_DEBUG_LOG("Response [" + std::to_string(idx) + "] from provider was " + to_string(response.status) + " -> Response [" + std::to_string(pos) + "] from core is " + to_string(single_result.status));
                     }
-                    else if(response.status == status_codes::status_value_unavailable && definition->user_setting)
+                }
+                catch(exception& ex)
+                {
+                    wc_log(log_level_t::error, "An unexpected error occured: " + std::string(ex.what()));
+                    // Set error status for results
+                    for (size_t idx = 0, e = portion.ids_to_ask.size(); idx < e; ++idx)
                     {
-                        wc_log(log_level_t::error, "ParameterProvider returned invalid status (" + to_string(response.status) + ") for user setting " + to_short_description(portion.ids_to_ask.at(idx)));
+                        size_t pos = portion.result_position[idx];
+                        auto& single_result = whole_result->at(pos);
                         single_result.status = status_codes::internal_error;
                     }
-                    else if (response.is_determined())
-                    {
-                        single_result.status = response.status;
-                        single_result.domain_specific_status_code = response.domain_specific_status_code;
-                        single_result.message = response.message;
-                    }
-                    else // the parameter_provider didn't do anything with the parameter
-                    {
-                        single_result.status = status_codes::parameter_not_provided;
-                        single_result.message = "Associated parameter provider did not handle this parameter.";
-                    }
-                    WC_DEBUG_LOG("Response [" + std::to_string(idx) + "] from provider was " + to_string(response.status) + " -> Response [" + std::to_string(pos) + "] from core is " + to_string(single_result.status));
                 }
             });
             jobs->push_back(job);
@@ -784,13 +866,88 @@ future<std::vector<parameter_response>> parameter_service_core::get_parameters_i
 }
 
 future<vector<parameter_response>> parameter_service_core::get_parameters_internal(shared_ptr<vector<parameter_instance*>> const &instances,
-                                                                              vector<parameter_response>                     result,
-                                                                              bool                                           onlyDefinitions)
+                                                                                   vector<parameter_response>                     result,
+                                                                                   bool                                           onlyDefinitions)
 {
     std::vector<provider_read_portion> provider_portions;
-    prepare_get_parameters(provider_portions, instances, result, onlyDefinitions);
+    if(onlyDefinitions)
+    {
+        std::map<parameter_instance_id, std::vector<size_t>> dynamic_instance_positions;
+        prepare_get_parameters(provider_portions, instances, result, true, &dynamic_instance_positions);
 
-    return get_parameters_internal(provider_portions, std::move(result));
+        std::vector<parameter_instance_id> instantiation_ids;
+        for (auto const &entry : dynamic_instance_positions)
+        {
+            auto const& instance_id = entry.first;
+            instantiation_ids.push_back(instance_id);
+        }
+        auto instantiation_results   = vector<parameter_response>(instantiation_ids.size());
+        auto instantiation_instances = get_parameter_instances(instantiation_ids, instantiation_results);
+        auto future_result           = get_parameters_internal(instantiation_instances, std::move(instantiation_results));
+        auto definition_promise      = make_shared<promise<vector<parameter_response>>>();
+        next_async(definition_promise, std::move(future_result), [definition_promise, instances, result = std::move(result), dynamic_instance_positions = std::move(dynamic_instance_positions)](auto provider_results) mutable {
+            for (auto const& dynamic_result : provider_results)
+            {
+                if (!dynamic_result.is_success())
+                {
+                    std::string const error_text = "Failed to get instantiations for requested definition";
+                    wc_log(log_level_t::error, error_text +
+                                               (dynamic_result.message.empty() ? "" : ": " + dynamic_result.message));
+                    for (auto const &pos : dynamic_instance_positions.at(dynamic_result.id))
+                    {
+                        auto &single_result   = result.at(pos);
+                        single_result.status  = dynamic_result.status;
+                        single_result.message = error_text + ".";
+                    }
+                }
+                else
+                {
+                    WC_ASSERT(instances->size() == result.size());
+                    for (auto const &pos : dynamic_instance_positions.at(dynamic_result.id))
+                    {
+                        WC_ASSERT(    (dynamic_result.value             != nullptr)
+                                   && (dynamic_result.value->get_type() == parameter_value_types::instantiations));
+                        auto       &single_result  = result.at(pos);
+                        auto const &instance       = instances->at(pos);
+                        auto const  instantiations = dynamic_result.value->get_instantiations();
+                        auto const &instantiation  = std::find_if(instantiations.begin(), instantiations.end(), [instance_id = instance->id.instance_id](auto const& instance) {
+                                                         return instance.id == instance_id;
+                                                     });
+                        if(instantiation != instantiations.end())
+                        {
+                            auto const class_def = instance->definition->class_def.lock();
+                            WC_ASSERT(class_def.get() != nullptr); // class_def must not be null, because otherwise there would be no instantiations
+                            auto const &required_class = class_def->name;
+                            if(instantiation->has_class(required_class))
+                            {
+                                single_result.status = status_codes::success;
+                            }
+                            else
+                            {
+                                single_result.status  = status_codes::unknown_parameter_path;
+                                single_result.message = "Parameter not supported by this instance.";
+                            }
+                        }
+                        else
+                        {
+                            single_result.status  = status_codes::unknown_parameter_path;
+                            single_result.message = "Instance not found.";
+                        }
+                    }
+                }
+            }
+
+            definition_promise->set_value(std::move(result));
+        });
+
+        return definition_promise->get_future();
+    }
+    else
+    {
+        prepare_get_parameters(provider_portions, instances, result);
+
+        return get_parameters_internal(provider_portions, std::move(result));
+    }
 }
 
 template<typename T, typename TResult>
@@ -848,6 +1005,7 @@ future<device_response> parameter_service_core::get_device(device_id device)
         r.id = dev->id;
         r.order_number = dev->get_order_number();
         r.firmware_version = dev->get_firmware_version();
+        r.asset_bundle_url = dev->get_asset_bundle_url();
         r.has_beta_parameters = dev->has_beta_parameters;
         r.has_deprecated_parameters = dev->has_deprecated_parameters;
     }
@@ -873,7 +1031,7 @@ future<device_collection_response> parameter_service_core::get_all_devices()
     return resolved_future(std::move(result));
 }
 
-future<device_collection_response> parameter_service_core::get_subdevices(const device_collection_id_t device_collection_id)
+future<device_collection_response> parameter_service_core::get_subdevices(device_collection_id_t const device_collection_id)
 {
     lock_guard<std::mutex> guard(m_param_mutex);
     auto const *deviceCollection = get_device_collection(device_collection_id);
@@ -884,7 +1042,7 @@ future<device_collection_response> parameter_service_core::get_subdevices(const 
     return resolved_future(get_subdevices_internal(deviceCollection));
 }
 
-future<device_collection_response> parameter_service_core::get_subdevices_by_collection_name(const string device_collection_name)
+future<device_collection_response> parameter_service_core::get_subdevices_by_collection_name(string const device_collection_name)
 {
     lock_guard<std::mutex> guard(m_param_mutex);
     status_codes status = status_codes::internal_error;
@@ -896,8 +1054,7 @@ future<device_collection_response> parameter_service_core::get_subdevices_by_col
     return resolved_future(get_subdevices_internal(deviceCollection));
 }
 
-device_collection_response parameter_service_core::get_subdevices_internal(
-    const vector<shared_ptr<device>>* device_collection)
+device_collection_response parameter_service_core::get_subdevices_internal(vector<shared_ptr<device>> const *device_collection)
 {
     device_collection_response result;
     for (auto const &device : *device_collection)
@@ -908,7 +1065,8 @@ device_collection_response parameter_service_core::get_subdevices_internal(
                                                      device->get_order_number(),
                                                      device->get_firmware_version(),
                                                      device->has_beta_parameters,
-                                                     device->has_deprecated_parameters));
+                                                     device->has_deprecated_parameters,
+                                                     device->get_asset_bundle_url()));
         }
     }
     result.status = status_codes::success;
@@ -984,7 +1142,7 @@ future<feature_response> parameter_service_core::get_feature_definition(device_p
 }
 
 vector<device_feature_information> parameter_service_core::build_feature_infos(vector<name_t> const &feature_names,
-                                                                          device               *device)
+                                                                               device               *device)
 {
     vector<device_feature_information> res;
     for(auto const &fn : feature_names)
@@ -1043,8 +1201,8 @@ future<vector<enum_definition_response>> parameter_service_core::get_all_enum_de
     return resolved_future(std::move(r));
 }
 
-future<method_invocation_named_response> parameter_service_core::invoke_method(parameter_instance_id method_id,
-                                                                  map<string, shared_ptr<parameter_value>> in_args)
+future<method_invocation_named_response> parameter_service_core::invoke_method(parameter_instance_id                    method_id,
+                                                                               map<string, shared_ptr<parameter_value>> in_args)
 {
     lock_guard<std::mutex> guard(m_param_mutex);
     method_invocation_named_response result;
@@ -1081,9 +1239,9 @@ future<method_invocation_named_response> parameter_service_core::invoke_method_b
     }
 }
 
-future<method_invocation_named_response> parameter_service_core::invoke_method_internal(const parameter_instance* instance,
-                                                                                   const map<string, shared_ptr<parameter_value>>& in_args,
-                                                                                   method_invocation_named_response result)
+future<method_invocation_named_response> parameter_service_core::invoke_method_internal(parameter_instance                       const *instance,
+                                                                                        map<string, shared_ptr<parameter_value>> const &in_args,
+                                                                                        method_invocation_named_response                result)
 {
     if (result.has_error())
     {
@@ -1094,6 +1252,14 @@ future<method_invocation_named_response> parameter_service_core::invoke_method_i
     if (instance->definition->value_type != parameter_value_types::method)
     {
         result.status = status_codes::not_a_method;
+        WC_DEBUG_LOG("Method " + to_short_description(instance->id) + ": " + to_string(result.status));
+        return resolved_future(std::move(result));
+    }
+
+    if (instance->definition->overrideables.inactive)
+    {
+        result.status = status_codes::ignored;
+        result.message = "Method is inactive according to the device description.";
         WC_DEBUG_LOG("Method " + to_short_description(instance->id) + ": " + to_string(result.status));
         return resolved_future(std::move(result));
     }
@@ -1125,9 +1291,9 @@ future<method_invocation_named_response> parameter_service_core::invoke_method_i
     // TODO: make sure no call to GetParameterValues/SetParameterValues is pending
     try
     {
-        WC_DEBUG_LOG("Calling " + provider->display_name() + " with Method " + to_short_description(instance->id));
+        wc_log(log_level_t::debug, "Invoking method " + to_short_description(instance->id) + " on provider " + provider->display_name());
         auto f = provider->invoke_method(instance->id, std::move(positional_args));
-        f.set_exception_notifier([this, p, provider, method_def](std::exception_ptr eptr) {
+        f.set_exception_notifier([p, method_def](std::exception_ptr eptr) {
             try { std::rethrow_exception(std::move(eptr)); }
             catch(const std::exception& ex)
             {
@@ -1155,9 +1321,9 @@ future<method_invocation_named_response> parameter_service_core::invoke_method_i
     return p->get_future();
 }
 
-vector<shared_ptr<parameter_value>> parameter_service_core::process_method_arguments(
-    method_invocation_named_response& result, const map<string, shared_ptr<parameter_value>>& in_args,
-    const vector<method_argument_definition>& in_arg_definitions) const
+vector<shared_ptr<parameter_value>> parameter_service_core::process_method_arguments(method_invocation_named_response               &result,
+                                                                                     map<string, shared_ptr<parameter_value>> const &in_args,
+                                                                                     vector<method_argument_definition>       const &in_arg_definitions) const
 {
     auto args = vector<shared_ptr<parameter_value>>();
 
@@ -1178,11 +1344,10 @@ vector<shared_ptr<parameter_value>> parameter_service_core::process_method_argum
             return args;
         }
             
-        result.status = check_parameter_value(in_arg, &arg_definition);
+        result.status = check_and_update_parameter_value(in_arg, &arg_definition);
         if (result.has_error())
         {
-            std::string const in_arg_value = in_arg ? in_arg->to_string() : "null";
-            wc_log(log_level_t::notice, "Rejected invalid value (" + in_arg_value + ") for InArg (" + arg_definition.name + "): " + to_string(result.status));
+            wc_log(log_level_t::notice, "Rejected invalid value for InArg (" + arg_definition.name + "): " + to_string(result.status));
             return args;
         }
         WC_DEBUG_LOG("InArg '" + arg_definition.name + "' value: " + in_arg->get_json());
@@ -1213,9 +1378,9 @@ void parameter_service_core::process_parameter_response(value_response& result) 
     }
 }
 
-void parameter_service_core::process_method_response(method_invocation_named_response& result,
-                                                const method_invocation_response& response,
-                                                const vector<method_argument_definition>& out_arg_definitions) const
+void parameter_service_core::process_method_response(method_invocation_named_response         &result,
+                                                     method_invocation_response         const &response,
+                                                     vector<method_argument_definition> const &out_arg_definitions) const
 {
     result.status = response.status;
     result.domain_specific_status_code = response.domain_specific_status_code;
@@ -1231,19 +1396,26 @@ void parameter_service_core::process_method_response(method_invocation_named_res
         result.message = "Associated parameter provider did not handle this method.";
         return;
     }
+    const auto min_arg_count = std::count_if(
+        out_arg_definitions.begin(),
+        out_arg_definitions.end(),
+        [](const auto& arg) {
+            return !arg.optional;
+        }
+    );
 
-    if (response.out_args.size() != out_arg_definitions.size())
+    if (response.out_args.size() < min_arg_count || response.out_args.size() > out_arg_definitions.size())
     {
-        wc_log(log_level_t::error, "ParameterProvider returned wrong number (" + std::to_string(response.out_args.size()) + ") of OutArgs (expected " + std::to_string(out_arg_definitions.size()) + ")");
+        wc_log(log_level_t::error, "ParameterProvider returned wrong number (" + std::to_string(response.out_args.size()) + ") of OutArgs (required " + std::to_string(min_arg_count) + ", possible " + std::to_string(out_arg_definitions.size()) + ")");
         result.status = status_codes::internal_error;
         return;
     }
 
     size_t idx = 0;
-    for (auto const &argDefinition : out_arg_definitions)
+    for (auto const &out_arg : response.out_args)
     {
-        auto const &out_arg = response.out_args[idx];
-        auto validation = check_parameter_value(out_arg, &argDefinition);
+        auto const &argDefinition = out_arg_definitions[idx];
+        auto validation = check_and_update_parameter_value(out_arg, &argDefinition);
         if(has_error(validation))
         {
             std::string const out_arg_value = out_arg ? out_arg->to_string() : "null";
@@ -1259,9 +1431,10 @@ void parameter_service_core::process_method_response(method_invocation_named_res
     }
 }
 
-future<vector<set_parameter_response>> parameter_service_core::set_parameter_values_internal(
-    shared_ptr<vector<parameter_instance *>> const &instances, vector<set_parameter_response> result,
-    const list_i<shared_ptr<parameter_value>>& values, bool defer_wda_web_connection_changes)
+future<vector<set_parameter_response>> parameter_service_core::set_parameter_values_internal(shared_ptr<vector<parameter_instance *>> const &instances,
+                                                                                             vector<set_parameter_response>                  result,
+                                                                                             list_i<shared_ptr<parameter_value>>      const &values,
+                                                                                             bool                                            defer_wda_web_connection_changes)
 {
     set<parameter_provider_i*> providers;
     set<parameter_provider_i*> providers_with_invalid_set;
@@ -1303,18 +1476,17 @@ future<vector<set_parameter_response>> parameter_service_core::set_parameter_val
         }
 
         const auto& val = values[idx];
-        res.status = check_parameter_value(val, instance->definition);
+        res.status = check_and_update_parameter_value(val, instance->definition);
         if (res.has_error())
         {
-            std::string const parameter_value = val ? val->to_string() : "null";
             res.message = "Value is invalid according to the parameter definition.";
-            wc_log(log_level_t::notice, "Rejected invalid value (" + parameter_value + ") for parameter (" + to_short_description(instance->id) + "): " + to_string(res.status));
+            wc_log(log_level_t::notice, "Rejected invalid value for parameter (" + to_short_description(instance->id) + "): " + to_string(res.status));
             WC_DEBUG_LOG("Parameter [" + std::to_string(idx) + "] " + to_short_description(instance->id) + ": " + to_string(res.status));
             providers_with_invalid_set.insert(instance->provider);
             continue;
         }
         providers.insert(instance->provider);
-        WC_DEBUG_LOG("Parameter [" + std::to_string(idx) + "] " + to_short_description(instance->id) + ": -> " + instance->provider->display_name());
+        wc_log(log_level_t::debug, "Writing parameter [" + std::to_string(idx) + "] " + to_short_description(instance->id) + " to provider " + instance->provider->display_name());
     }
 
     auto p = make_shared<promise<vector<set_parameter_response>>>();
@@ -1329,7 +1501,7 @@ future<vector<set_parameter_response>> parameter_service_core::set_parameter_val
         vector<parameter_instance*> instance_keys;
         if(!contains(providers_with_invalid_set, provider))
         {
-            WC_DEBUG_LOG("Collecting parameters for provider " + provider->display_name());
+            wc_log(log_level_t::debug, "Collecting parameters for write to provider " + provider->display_name());
             bool write_set_valid = collect_and_check_parameters(instances, values, *m_model,
                                                                 instance_resets, instance_keys, ids_to_write, result_position,
                                                                 provider, providers_with_invalid_set, result);
@@ -1339,8 +1511,14 @@ future<vector<set_parameter_response>> parameter_service_core::set_parameter_val
                 for(auto &key :instance_keys)
                 {
                     auto find_result = std::find_if(instance_resets.begin(), instance_resets.end(), [&key](auto const &reset_instance) {
-                        return    (reset_instance.first->id.device == key->id.device)
-                               && (reset_instance.first->definition->class_def.lock()->base_path == key->definition->class_def.lock()->base_path);
+                        bool match   = reset_instance.first->id.device == key->id.device;
+                        auto key_def = key->definition->class_def.lock();
+                        if(!key_def)
+                        {
+                            wc_log(log_level_t::error, "Instance key \"" + key->definition->path + "\" has no class definition associated");
+                            return false;
+                        }
+                        return match && (reset_instance.first->definition->path == key->definition->class_def.lock()->base_path);
                     });
                     if(find_result == instance_resets.end())
                     {
@@ -1383,7 +1561,7 @@ future<vector<set_parameter_response>> parameter_service_core::set_parameter_val
         // Instead, we reject the whole set meant for this parameter_provider and give the client a chance to formulate a consistent, valid set again.
         if(contains(providers_with_invalid_set, provider)) // Do NOT use `else` here: New check is required!
         {
-            WC_DEBUG_LOG("Some invalid parameters for provider " + provider->display_name() + ". Rejecting the whole set.");
+            wc_log(log_level_t::debug, "Rejecting write to provider " + provider->display_name() + " due to invalid values in set");
             for (size_t idx = 0; idx < instances->size(); ++idx)
             {
                 if (result[idx].is_determined())
@@ -1418,37 +1596,96 @@ future<vector<set_parameter_response>> parameter_service_core::set_parameter_val
                 }
             }
             auto job = make_shared<partial_job<vector<set_parameter_response>, vector<set_parameter_response>>>(this);
-            WC_DEBUG_LOG("Calling ParameterProvider " + provider->display_name() + " with " + std::to_string(ids_to_write.size()) + " parameters");
+            wc_log(log_level_t::debug, "Calling provider " + provider->display_name() + " to write " + std::to_string(ids_to_write.size()) + " parameters");
             job->future = provider->set_parameter_values_connection_aware(std::move(ids_to_write), defer_wda_web_connection_changes);
-            job->integrate = ([result_position, this](auto provider_result, auto whole_result) {
-                for (size_t idx = 0, e = provider_result.size(); idx < e; ++idx)
-                {
-                    size_t pos = result_position[idx];
-                    auto& response = provider_result[idx];
-                    auto& single_result = whole_result->at(pos);
 
-                    // FIXME: Copy whole response instead of single members?
-                    if (response.has_error())
+            // Collect definitions for validation of adjusted values
+            vector<parameter_definition const*> definitions_for_validation;
+            definitions_for_validation.reserve(result_position.size());
+            for(auto pos : result_position)
+            {
+                definitions_for_validation.push_back(instances->at(pos)->definition);
+            }
+
+            job->integrate = ([result_position, definitions_for_validation](auto provider_result, auto whole_result) {
+                try {
+                    // check for size mismatch
+                    if (provider_result.size() != result_position.size()) {
+                        wc_log(log_level_t::error, "ParameterProvider returned mismatched result size: expected " + std::to_string(result_position.size()) + " but got " + std::to_string(provider_result.size()));
+                        throw std::runtime_error("Size mismatch between provider result and request");
+                    }
+
+                    for (size_t idx = 0, e = provider_result.size(); idx < e; ++idx)
                     {
-                        single_result.status = response.status;
-                        single_result.domain_specific_status_code = response.domain_specific_status_code;
-                        single_result.message = response.message;
+                        size_t pos = result_position[idx];
+                        auto& response = provider_result[idx];
+                        auto& single_result = whole_result->at(pos);
+
+                        // FIXME: Copy whole response instead of single members?
+                        if (response.has_error())
+                        {
+                            single_result.status                      = response.status;
+                            single_result.domain_specific_status_code = response.domain_specific_status_code;
+                            single_result.message                     = response.message;
+                        }
+                        else if(response.is_determined())
+                        {
+                            if(response.status == status_codes::success_but_value_adjusted)
+                            {
+                                if(response.value)
+                                {
+                                    auto validation = check_and_update_parameter_value(response.value, definitions_for_validation[idx]);
+                                    if(has_error(validation))
+                                    {
+                                        wc_log(log_level_t::error, "ParameterProvider returned invalid adjusted value for parameter [" + std::to_string(pos) + "]: " + to_string(validation));
+                                        single_result.status = status_codes::internal_error;
+                                    }
+                                    else
+                                    {
+                                        single_result.status  = response.status;
+                                        single_result.value   = response.value;
+                                        single_result.message = response.message;
+                                    }
+                                }
+                                else
+                                {
+                                    wc_log(log_level_t::error, "ParameterProvider returned adjusted status but no value for parameter [" + std::to_string(pos) + "]");
+                                    single_result.status = status_codes::internal_error;
+                                }
+                            }
+                            else
+                            {
+                                if(response.value)
+                                {
+                                    wc_log(log_level_t::warning, "ParameterProvider returned a value without adjusted status for parameter [" + std::to_string(pos) + "]. Ignoring value.");
+                                }
+                                single_result.status  = response.status;
+                                single_result.message = response.message;
+                            }
+                        }
+                        else { // the parameter_provider didn't do anything with the parameter
+                            single_result.status  = status_codes::parameter_not_provided;
+                            single_result.message = "Associated parameter provider did not handle this parameter.";
+                        }
+                        WC_DEBUG_LOG("Response [" + std::to_string(idx) + "] from provider was " + to_string(response.status) + " -> Response [" + std::to_string(pos) + "] from core is " + to_string(single_result.status));
                     }
-                    else if(response.is_determined())
+                }
+                catch(exception& ex)
+                {
+                    wc_log(log_level_t::error, "An unexpected error occured: " + std::string(ex.what()));
+                    // Set error status for results
+                    for (size_t idx = 0, e = result_position.size(); idx < e; ++idx)
                     {
-                        single_result.status = response.status;
-                        single_result.value  = response.value;
+                        size_t pos = result_position[idx];
+                        auto& single_result = whole_result->at(pos);
+                        single_result.status = status_codes::internal_error;
                     }
-                    else { // the parameter_provider didn't do anything with the parameter
-                        single_result.status = status_codes::parameter_not_provided;
-                        single_result.message = "Associated parameter provider did not handle this parameter.";
-                    }
-                    WC_DEBUG_LOG("Response [" + std::to_string(idx) + "] from provider was " + to_string(response.status) + " -> Response [" + std::to_string(pos) + "] from core is " + to_string(single_result.status));
                 }
             });
             jobs->push_back(job);
         }
-        catch(exception& ex) {
+        catch(exception& ex)
+        {
             wc_log(log_level_t::error, "Exception during setting parameters: " + std::string(ex.what()));
         }
         catch (...)
@@ -1483,7 +1720,8 @@ future<vector<set_parameter_response>> parameter_service_core::set_parameter_val
     return set_parameter_values_internal(instances, std::move(result), *param_values.get_iterator(), false);
 }
 
-future<vector<set_parameter_response>> parameter_service_core::set_parameter_values_by_path(vector<value_path_request> value_path_requests) {
+future<vector<set_parameter_response>> parameter_service_core::set_parameter_values_by_path(vector<value_path_request> value_path_requests)
+{
     return set_parameter_values_by_path_connection_aware(std::move(value_path_requests), false);
 }
 
@@ -1537,6 +1775,7 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
             {
                 if(device && is_match(device, filter._device))
                 {
+                    wc_log(log_level_t::debug, "Getting parameters for device " + to_short_description(device->id));
                     if(filter_path)
                     {
                         // if dynamic: param(s) with PLACEHOLDER will be present; and instantation parameters too
@@ -1550,89 +1789,8 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
             }
         }
 
-        auto filter_fn = [filter, this](parameter_instance* const& inst)
-        {
-            if(inst->id.instance_id == DYNAMIC_PLACEHOLDER_INSTANCE_ID)
-            {
-                return false;
-            }
-            if(filter._without_methods && inst->definition->value_type == parameter_value_types::method)
-            {
-                return false;
-            }
-            if(filter._only_methods && inst->definition->value_type != parameter_value_types::method)
-            {
-                return false;
-            }
-            if(filter._without_file_ids && inst->definition->value_type == parameter_value_types::file_id)
-            {
-                return false;
-            }
-            if(filter._only_file_ids && inst->definition->value_type != parameter_value_types::file_id)
-            {
-                return false;
-            }
-            if(filter._without_beta && inst->definition->is_beta)
-            {
-                return false;
-            }
-            if(filter._only_beta && !inst->definition->is_beta)
-            {
-                return false;
-            }
-            if(filter._without_deprecated && inst->definition->is_deprecated)
-            {
-                return false;
-            }
-            if(filter._only_deprecated && !inst->definition->is_deprecated)
-            {
-                return false;
-            }
-            if(filter._without_usersettings && (inst->definition->user_setting && !inst->definition->overrideables.inactive))
-            {
-                return false;
-            }
-            if(filter._only_usersettings && (!inst->definition->user_setting || inst->definition->overrideables.inactive))
-            {
-                return false;
-            }
-            if(filter._without_writeable && (inst->definition->writeable && !inst->definition->overrideables.inactive))
-            {
-                return false;
-            }
-            if(filter._only_writeable && (!inst->definition->writeable || inst->definition->overrideables.inactive))
-            {
-                return false;
-            }
-            if(!filter._only_features.empty())
-            {
-                // feature of instance currently looked at
-                auto& instance_feature = inst->definition->feature_def;
-                if(instance_feature.expired())
-                {
-                    wc_log(log_level_t::warning, "Parameter definition '" + inst->definition->path + "' (id=" + std::to_string(inst->definition->id) + ") belongs to no feature");
-                    return false;
-                }
-
-                // check if instance feature is contained in feature list of filter
-                auto instance_feature_name = instance_feature.lock()->name;
-                auto instance_feature_found_in_filter = 
-                    filter._only_features.end() != std::find_if(
-                        filter._only_features.begin(), filter._only_features.end(), 
-                        [instance_feature_name](auto const &filter_feature_name) {
-                            return device_model::names_equal(instance_feature_name, filter_feature_name);
-                        });
-
-                if(!instance_feature_found_in_filter)
-                {
-                    return false;
-                }
-            }
-            return true;
-        };
-
-        auto second_phase_filter_fn = [&filter_path, &subpath, &filter_fn](parameter_instance* const& inst) {
-            if(!filter_fn(inst))
+        auto second_phase_filter_fn = [&filter_path, &subpath, &filter](parameter_instance* const& inst) {
+            if(!matches_filter(inst, filter))
             {
                 return false;
             }
@@ -1647,25 +1805,20 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
 
         // Apply filter and gather dynamic_instantiation_params
         auto dynamic_instantiation_params = make_shared<vector<parameter_instance*>>();
-        instances->erase(std::remove_if(instances->begin(), instances->end(), [filter_fn, dynamic_instantiation_params, this](auto& inst) {
+        instances->erase(std::remove_if(instances->begin(), instances->end(), [&second_phase_filter_fn, dynamic_instantiation_params](auto& inst) {
             if(inst->definition->value_type == parameter_value_types::instantiations && !inst->fixed_value)
             {
                 dynamic_instantiation_params->push_back(inst);
                 return true;
             }
-            return !filter_fn(inst);
+            return !second_phase_filter_fn(inst);
         }), instances->end());
 
         bool found_dyn_instantiations = !dynamic_instantiation_params->empty();
-        auto first_dyn_instantiations_idx = instances->size();
+        append_if<parameter_instance*>(*instances, *dynamic_instantiation_params, second_phase_filter_fn);
 
-        if(first_phase)
+        if(!first_phase)
         {
-            append(*instances, *dynamic_instantiation_params); // now all the dynamic stuff is at the end
-        }
-        else
-        {
-            append_if<parameter_instance*>(*instances, *dynamic_instantiation_params, second_phase_filter_fn);
 
             // generate the parameter_instances corresponding to the dyn_instantiations
             // this is also the reason we later have to use the original dyn_instantiations in the response, because they are consistent with the rest
@@ -1710,7 +1863,7 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
             }
             auto max_to_get = min(paging_limit, entries_count);
             auto lastIdxExclusive = min(paging_offset + max_to_get, entries_count);
-            ask_dynamic_instances = first_phase && found_dyn_instantiations && first_dyn_instantiations_idx < lastIdxExclusive;
+            ask_dynamic_instances = first_phase && found_dyn_instantiations;
             if(!ask_dynamic_instances)
             {
                 instances_to_ask = make_shared<vector<parameter_instance*>>(instances->begin() + paging_offset, instances->begin() + lastIdxExclusive);
@@ -1738,12 +1891,12 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
     if(ask_dynamic_instances)
     {
         auto f = get_parameters_internal(provider_portions, std::move(responses));
-        f.set_exception_notifier([this, p](std::exception_ptr eptr) {
+        f.set_exception_notifier([p](std::exception_ptr eptr) {
             p->set_exception(std::move(eptr));
         });
         f.set_notifier([this, p, filter, paging_offset, paging_limit, only_definitions](auto &&dyn_instantiations) {
             auto second = this->get_all_parameters_internal(filter, paging_offset, paging_limit, false, std::move(dyn_instantiations), only_definitions);
-            second.set_exception_notifier([this, p](std::exception_ptr eptr) {
+            second.set_exception_notifier([p](std::exception_ptr eptr) {
                 p->set_exception(std::move(eptr));
             });
             second.set_notifier([p, dyn_instantiations](auto &&resp) {
@@ -1777,10 +1930,10 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
     else
     {
         auto f = get_parameters_internal(provider_portions, std::move(responses));
-        f.set_exception_notifier([this, p](std::exception_ptr eptr) {
+        f.set_exception_notifier([p](std::exception_ptr eptr) {
             p->set_exception(std::move(eptr));
         });
-        f.set_notifier([this, p, entries_count](auto &&r) {
+        f.set_notifier([p, entries_count](auto &&r) {
             parameter_response_list_response resp(status_codes::success);
             resp.param_responses = std::move(r);
             resp.total_entries = entries_count;
@@ -1792,7 +1945,8 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
 
 std::shared_ptr<monitoring_list_collection::monitoring_list> parameter_service_core::get_monitoring_list_internal(monitoring_list_id_t id, status_codes &status)
 {
-    return m_monitoring_lists.get_monitoring_list(id, status); // parasoft-suppress CERT_C-CON43-a "Mutex is used by caller."
+    lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
+    return m_monitoring_lists.get_monitoring_list(id, status);
 }
 
 future<parameter_response_list_response> parameter_service_core::get_all_parameters(parameter_filter filter, size_t paging_offset, size_t paging_limit)
@@ -1800,14 +1954,12 @@ future<parameter_response_list_response> parameter_service_core::get_all_paramet
     // Strategy:
     // 1. Gather (filtered) parameter_instances, and sort the dynamic instantiation parameter_instances last
     // 2. Apply paging
-    // 3. If no dynamic instantiation parameter_instances exist or current paging window hasn't reached dynamic stuff yet -> Ask parameter_providers for parameter_instances -> done
-    // 4. Else: 
-    // 5. Find out all dynamic class_instantiations (not only those inside the current paging window!) from parameter_providers
+    // 3. If no dynamic instantiation parameter_instances exist -> Ask parameter_providers for parameter_instances -> done
+    // 4. Else:
+    // 5. Find out all dynamic class_instantiations from parameter_providers (always, to get a correct total_entries count)
     // 6. Second pass of the above steps, but this time append the dynamic parameter_instances before paging
     // 7. For consistency of the dynamic class_instantiations with their associated parameter_instances,
     //    discard the new values for dynamic class_instantiations (of Step 6) and replace them with the old responses (of Step 5).
-    // NOTE: Before the paging window reaches the dynamic stuff, the total_entries number is not accurate.
-    // Otherwise, we would need to always ask the parameter_providers for their dynamic instantiations.
 
     return get_all_parameters_internal(parameter_filter::without_methods() | filter, paging_offset, paging_limit, true, {}, false);
 }
@@ -1829,9 +1981,13 @@ future<monitoring_list_response> parameter_service_core::create_monitoring_list(
     auto instances = get_parameter_instances(ids, result);
 
     status_codes status = status_codes::internal_error;
-    auto monitoring_list_info = m_monitoring_lists.create_monitoring_list(instances, result, timeout_seconds, status);
+    monitoring_list_info list_info;
+    {
+        lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
+        list_info = m_monitoring_lists.create_monitoring_list(instances, result, timeout_seconds, status);
+    }
     monitoring_list_response response(status);
-    response.monitoring_list = monitoring_list_info;
+    response.monitoring_list = list_info;
     return resolved_future(std::move(response));
 }
 
@@ -1842,10 +1998,14 @@ future<monitoring_list_response> parameter_service_core::create_monitoring_list_
     auto instances = get_parameter_instances(paths, result);
 
     status_codes status = status_codes::internal_error;
-    auto monitoring_list_info = m_monitoring_lists.create_monitoring_list(instances, result, timeout_seconds, status);
+    monitoring_list_info list_info;
+    {
+        lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
+        list_info = m_monitoring_lists.create_monitoring_list(instances, result, timeout_seconds, status);
+    }
 
     monitoring_list_response response(status);
-    response.monitoring_list = monitoring_list_info;
+    response.monitoring_list = list_info;
     return resolved_future(std::move(response));
 }
 
@@ -1853,7 +2013,11 @@ future<monitoring_list_values_response> parameter_service_core::get_values_for_m
 {
     lock_guard<std::mutex> guard(m_param_mutex);
     status_codes status = status_codes::internal_error;
-    auto monitoring_list = m_monitoring_lists.get_monitoring_list(id, status);
+    std::shared_ptr<monitoring_list_collection::monitoring_list> monitoring_list;
+    {
+        lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
+        monitoring_list = m_monitoring_lists.get_monitoring_list(id, status);
+    }
     if(status == status_codes::success)
     {
         auto p = make_shared<promise<monitoring_list_values_response>>();
@@ -1883,25 +2047,24 @@ future<monitoring_list_values_response> parameter_service_core::get_values_for_m
 
 future<monitoring_list_response> parameter_service_core::get_monitoring_list(monitoring_list_id_t id)
 {
-    lock_guard<std::mutex> guard(m_param_mutex);
     monitoring_list_response response;
+    lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
     response.monitoring_list = m_monitoring_lists.get_monitoring_list_info(id, response.status);
     return resolved_future(std::move(response));
 }
 
-future<delete_monitoring_list_response> parameter_service_core::delete_monitoring_list(const monitoring_list_id_t id)
+future<delete_monitoring_list_response> parameter_service_core::delete_monitoring_list(monitoring_list_id_t const id)
 {
-    lock_guard<std::mutex> guard(m_param_mutex);
+    lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
     auto status = m_monitoring_lists.delete_monitoring_list(id);
     return resolved_future(delete_monitoring_list_response{status});
 }
 
 future<monitoring_lists_response> parameter_service_core::get_all_monitoring_lists()
 {
-    lock_guard<std::mutex> guard(m_param_mutex);
     monitoring_lists_response response;
-    response.monitoring_lists = m_monitoring_lists.get_monitoring_list_infos();
-    response.status = status_codes::success;
+    lock_guard<std::mutex> guard(m_monitoring_lists_mutex);
+    response.monitoring_lists = m_monitoring_lists.get_monitoring_list_infos(response.status);
     return resolved_future(std::move(response));
 }
 
@@ -1940,7 +2103,7 @@ wago::future<vector<response>> parameter_service_core::register_devices(vector<r
 
         try
         {
-            auto dev = make_shared<device>(device_id, request.order_number, request.firmware_version);
+            auto dev = make_shared<device>(device_id, request.order_number, request.firmware_version, request.asset_bundle_url);
 
             m_device_description_providers.for_each([this, dev](auto provider, auto& selectors) {
                 this->load_matched_device_informations(dev, provider, selectors);
@@ -2033,13 +2196,17 @@ wago::future<response> parameter_service_core::unregister_all_devices(device_col
 }
 
 bool parameter_service_core::is_match(std::shared_ptr<device> const &device,
-                                 device_selector         const &selector)
+                                      device_selector         const &selector)
 {
     if(!selector.is_any_selector())
     {
-        if(selector.is_collection_selector())
+        if(selector.is_subdevice_selector())
         {
-            if(selector.get_selected_device().device_collection_id != device->id.device_collection_id)
+            return (device->id.device_collection_id != 0);
+        }
+        else if(selector.is_collection_selector())
+        {
+            if(selector.get_selected_collection() != device->id.device_collection_id)
             {
                 return false;
             }
@@ -2053,8 +2220,8 @@ bool parameter_service_core::is_match(std::shared_ptr<device> const &device,
 }
 
 void parameter_service_core::match_selected_parameters(std::shared_ptr<device>         const &device,
-                                                  parameter_provider_i                  *provider,
-                                                  std::vector<parameter_selector>       &selectors)
+                                                       parameter_provider_i                  *provider,
+                                                       std::vector<parameter_selector>       &selectors)
 {
     if(!device)
     {
@@ -2095,7 +2262,7 @@ void parameter_service_core::match_selected_parameters(std::shared_ptr<device>  
         
         auto belongs_to = [](parameter_definition_owner* po, parameter_instance* inst) {
             auto& params = po->resolved_parameter_definitions;
-            return std::find_if(params.begin(), params.end(), [inst, &params](shared_ptr<parameter_definition> const &def){ return def->id == inst->id.id; }) != params.end(); // parasoft-suppress CERT_CPP-EXP61-b-2 "Inner lambda is executed synchronously, lifetime will not be longer than variabes from outer lambda"
+            return std::find_if(params.begin(), params.end(), [inst](shared_ptr<parameter_definition> const &def){ return def->id == inst->id.id; }) != params.end(); // parasoft-suppress CERT_CPP-EXP61-b-2 "Inner lambda is executed synchronously, lifetime will not be longer than variabes from outer lambda"
         };
         auto belongs_to_class = [&](class_definition* po, parameter_instance* inst) {
             return belongs_to(po, inst) || 
@@ -2288,8 +2455,8 @@ void parameter_service_core::unregister_device_extension_providers(vector<device
 }
 
 void parameter_service_core::set_builtin_value(std::shared_ptr<parameter_value> const &val,
-                                          parameter_id_t                          param_id,
-                                          std::shared_ptr<device>          const &dev)
+                                               parameter_id_t                          param_id,
+                                               std::shared_ptr<device>          const &dev)
 {
     parameter_instance* instance = dev->parameter_instances.get_instance({parameter_instance_id(param_id)});
     if(instance == nullptr)
@@ -2304,10 +2471,10 @@ void parameter_service_core::set_builtin_value(std::shared_ptr<parameter_value> 
     }
     if(instance != nullptr)
     {
-        auto status = check_parameter_value(val, instance->definition);
+        auto status = check_and_update_parameter_value(val, instance->definition);
         if(has_error(status))
         {
-            throw parameter_exception(status, instance->definition->path + " did not match model definition: " + status_code_strings[(int)status]);
+            throw parameter_exception(status, instance->definition->path + " did not match model definition: " + wago::wdx::to_c_string(status));
         }
         instance->fixed_value = val;
     }
@@ -2322,7 +2489,7 @@ status_codes parameter_service_core::add_provider(model_provider_i* provider)
     }
 
     auto f = provider->get_model_information();
-    f.set_exception_notifier([this](std::exception_ptr eptr){
+    f.set_exception_notifier([](std::exception_ptr eptr){
         try { std::rethrow_exception(std::move(eptr)); }
         catch(exception& ex)
         {
@@ -2455,9 +2622,9 @@ status_codes parameter_service_core::add_provider(device_description_provider_i*
 }
 
 // mutex is locked in the notifiers
-void parameter_service_core::load_matched_device_informations(std::shared_ptr<device>       const &device,
-                                                         device_description_provider_i       *provider,
-                                                         std::vector<device_selector>        &selectors)
+void parameter_service_core::load_matched_device_informations(std::shared_ptr<device>        const &device,
+                                                              device_description_provider_i        *provider,
+                                                              std::vector<device_selector>         &selectors)
 {
     string orderNumber;
     string fwVersion;
@@ -2483,7 +2650,7 @@ void parameter_service_core::load_matched_device_informations(std::shared_ptr<de
     if(matched)
     {    
         auto f = provider->get_device_information(orderNumber, fwVersion);
-        f.set_exception_notifier([this, orderNumber, fwVersion](std::exception_ptr eptr) {
+        f.set_exception_notifier([orderNumber, fwVersion](std::exception_ptr eptr) {
             try { std::rethrow_exception(std::move(eptr)); }
             catch(exception& ex)
             {
@@ -2499,7 +2666,7 @@ void parameter_service_core::load_matched_device_informations(std::shared_ptr<de
                 }
                 if(response.has_error())
                 {
-                    wc_log(log_level_t::warning, "Device description provider has reported problem with (" + orderNumber + ", " + fwVersion + ", " + to_short_description(device->id) + "): " + status_code_strings[(int)response.status]);
+                    wc_log(log_level_t::warning, "Device description provider has reported problem with (" + orderNumber + ", " + fwVersion + ", " + to_short_description(device->id) + "): " + wago::wdx::to_c_string(response.status));
                     return;
                 }
 
@@ -2536,7 +2703,7 @@ void parameter_service_core::load_matched_device_informations(std::shared_ptr<de
 }
 
 void parameter_service_core::load_matched_device_informations(std::shared_ptr<device>   const &device,
-                                                         device_extension_response       &response)
+                                                              device_extension_response       &response)
 {
     lock_guard<std::mutex> guard(m_param_mutex);
     if(!device)
@@ -2717,7 +2884,7 @@ wago::future<file_id_response> parameter_service_core::create_parameter_upload_i
                 return resolved_future(file_id_response(status_codes::not_a_file_id));
             }
             auto cid = instance->definition->id;
-            return mapped_future<file_id_response, file_id_response>(instance->provider->create_parameter_upload_id(cid), [this, cid, timeout_seconds, instance](auto r) {
+            return map_future<file_id_response, file_id_response>(instance->provider->create_parameter_upload_id(cid), [this, cid, timeout_seconds, instance](auto r) {
                 if(r.is_success())
                 {
                     lock_guard<std::mutex> upload_id_guard(m_upload_ids_mutex);
@@ -2770,11 +2937,11 @@ void parameter_service_core::expire_lapsed_upload_ids_except(file_id const &id_w
                 auto d = data;
                 it = m_upload_ids.erase(it); // data is discarded here
                 auto f = d.creator_provider->remove_parameter_upload_id(d.id, d.context);
-                f.set_exception_notifier([this](auto e_ptr) {
+                f.set_exception_notifier([](auto e_ptr) {
                     (void)(e_ptr);
                     wc_log(log_level_t::error, "ParameterProvider encountered an exception during remove_parameter_upload_id");
                 });
-                f.set_notifier([this](auto &&r) {
+                f.set_notifier([](auto &&r) {
                     if(r.is_success())
                     {
                         wc_log(log_level_t::info, "ParameterProvider responded to remove_parameter_upload_id with success");
@@ -2875,16 +3042,16 @@ void parameter_service_core::dump_known_providers()
                  std::to_string(m_device_description_providers.size()) + " DeviceDescriptionProviders, " +
                  std::to_string(m_device_extension_providers.size())   + " DeviceExtensionProviders, " +
                  std::to_string(m_model_providers.size())              + " ModelProviders");
-    m_providers.for_each([this](auto p, auto& data)
+    m_providers.for_each([](auto p, auto& data)
     {
         WC_DEBUG_LOG("ParameterProvider " + p->display_name() + " with selector " + wda_ipc::to_ipc_string(data.selectors));
     });
-    m_device_description_providers.for_each([this](auto p, auto& data)
+    m_device_description_providers.for_each([](auto p, auto& data)
     {
         (void)(p);
         WC_DEBUG_LOG("DeviceDescriptionProvider with selectors " + wda_ipc::to_ipc_string(data));
     });
-    m_device_extension_providers.for_each([this](auto p, auto& data)
+    m_device_extension_providers.for_each([](auto p, auto& data)
     {
         (void)(p);
         WC_DEBUG_LOG("DeviceExtensionProvider with selectors " + wda_ipc::to_ipc_string(data));
@@ -3214,7 +3381,8 @@ std::shared_ptr<class_definition> get_class_def_for_instantiation(parameter_defi
 }
 
 
-void append_included_features(std::set<std::string> &features, device_model &model) {
+void append_included_features(std::set<std::string> &features, device_model &model)
+{
     auto original_feature = features;
     for (auto const &feature_name : original_feature)
     {
@@ -3228,6 +3396,95 @@ void append_included_features(std::set<std::string> &features, device_model &mod
             }
         }
     }
+}
+
+bool matches_filter(parameter_instance const *inst, parameter_filter const &filter)
+{
+    if(inst->id.instance_id == dynamic_placeholder_instance_id)
+    {
+        return false;
+    }
+    if(filter._without_methods && inst->definition->value_type == parameter_value_types::method)
+    {
+        return false;
+    }
+    if(filter._only_methods && inst->definition->value_type != parameter_value_types::method)
+    {
+        return false;
+    }
+    if(filter._without_file_ids && inst->definition->value_type == parameter_value_types::file_id)
+    {
+        return false;
+    }
+    if(filter._only_file_ids && inst->definition->value_type != parameter_value_types::file_id)
+    {
+        return false;
+    }
+    if(filter._without_beta && inst->definition->is_beta)
+    {
+        return false;
+    }
+    if(filter._only_beta && !inst->definition->is_beta)
+    {
+        return false;
+    }
+    if(filter._without_deprecated && inst->definition->is_deprecated)
+    {
+        return false;
+    }
+    if(filter._only_deprecated && !inst->definition->is_deprecated)
+    {
+        return false;
+    }
+    if(filter._without_usersettings && (inst->definition->user_setting && !inst->definition->overrideables.inactive))
+    {
+        return false;
+    }
+    if(filter._only_usersettings && (!inst->definition->user_setting || inst->definition->overrideables.inactive))
+    {
+        return false;
+    }
+    if(filter._without_writeable && (inst->definition->writeable && !inst->definition->overrideables.inactive))
+    {
+        return false;
+    }
+    if(filter._only_writeable && (!inst->definition->writeable || inst->definition->overrideables.inactive))
+    {
+        return false;
+    }
+    if(filter._without_process_variables && inst->definition->is_process_variable)
+    {
+        return false;
+    }
+    if(filter._only_process_variables && !inst->definition->is_process_variable)
+    {
+        return false;
+    }
+    if(!filter._only_features.empty())
+    {
+        // feature of instance currently looked at
+        auto& instance_feature = inst->definition->feature_def;
+        if(instance_feature.expired())
+        {
+            wc_log(log_level_t::warning, "Parameter definition '" + inst->definition->path + "' (id=" + std::to_string(inst->definition->id) + ") belongs to no feature");
+            return false;
+        }
+
+        // check if instance feature is contained in feature list of filter
+        auto instance_feature_name = instance_feature.lock()->name;
+        auto instance_feature_found_in_filter =
+            filter._only_features.end() != std::find_if(
+                filter._only_features.begin(), filter._only_features.end(),
+                [instance_feature_name](auto const &filter_feature_name) {
+                    return device_model::names_equal(instance_feature_name, filter_feature_name);
+                });
+
+        if(!instance_feature_found_in_filter)
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 }}}

@@ -1,0 +1,9 @@
+## SECTION=wago_specific_tools
+
+config WAGO_LOG_GUARD
+    bool
+    prompt "wago-log-guard"
+    default n
+    help
+      Monitor free space within /var/log and remove oldest log rotations
+      or truncate active log files if space runs low (cron: every minute).

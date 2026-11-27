@@ -36,6 +36,7 @@
 #include "test_providers.hpp"
 #include "parameter_service_core.hpp"
 #include "mocks/mock_permissions.hpp"
+#include "common/log.hpp"
 
 #include <wago/wdx/test/wda_check.hpp>
 #include <gtest/gtest.h>
@@ -62,6 +63,7 @@ protected:
     ~core_fixture() override = default;
     void SetUp() override
     {
+        current_log_mode = lax;
         permissions_mock.set_default_expectations();
     }
 };

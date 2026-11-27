@@ -3,6 +3,7 @@
 menuconfig BERLIOS_CAN_UTILS
 	tristate
 	prompt "berlios-can-utils             "
+	select HOST_CMAKE
 	help
 	  The can-utils (berlios flavour) package contains tools to
 	  configure and test the Socket CAN framework.

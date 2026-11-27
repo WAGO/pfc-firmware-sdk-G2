@@ -125,7 +125,8 @@ TEST_F(key_test, constructor_with_different_sizes)
     // Test various key sizes
     std::vector<size_t> sizes = {16, 24, 32, 64, 128, 256};
     
-    for (size_t size : sizes) {
+    for (size_t size : sizes)
+    {
         EXPECT_NO_THROW({
             wago::crypto::key test_key(size);
         }) << "Failed for key size: " << size;
@@ -296,14 +297,17 @@ TEST_F(key_test, regenerate_changes_data_every_time)
     key_generations.push_back(wago::crypto::get_key_data_for_testing(test_key));
     
     // Regenerate multiple times and capture data
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 5; ++i)
+    {
         test_key.regenerate();
         key_generations.push_back(wago::crypto::get_key_data_for_testing(test_key));
     }
     
     // All generations should be different
-    for (size_t i = 0; i < key_generations.size(); ++i) {
-        for (size_t j = i + 1; j < key_generations.size(); ++j) {
+    for (size_t i = 0; i < key_generations.size(); ++i)
+    {
+        for (size_t j = i + 1; j < key_generations.size(); ++j)
+        {
             EXPECT_NE(key_generations[i], key_generations[j]) 
                 << "Generation " << i << " and " << j << " have identical data";
         }
@@ -412,21 +416,27 @@ TEST_F(key_test, multiple_keys_in_threads)
     std::vector<std::thread> threads;
     std::atomic<int> success_count{0};
     
-    for (int t = 0; t < num_threads; ++t) {
+    for (int t = 0; t < num_threads; ++t)
+    {
         threads.emplace_back([&, t]() {
-            try {
-                for (int k = 0; k < num_keys_per_thread; ++k) {
+            try
+            {
+                for (int k = 0; k < num_keys_per_thread; ++k)
+                {
                     wago::crypto::key test_key(test_key_size_);
                     test_key.regenerate();
                 }
                 success_count++;
-            } catch (...) {
+            }
+            catch (...)
+            {
                 // Thread failed
             }
         });
     }
     
-    for (auto& thread : threads) {
+    for (auto& thread : threads)
+    {
         thread.join();
     }
     
@@ -442,21 +452,27 @@ TEST_F(key_test, regenerate_in_threads)
     std::atomic<int> success_count{0};
     std::mutex key_mutex; // Protect key operations since they might not be thread-safe
     
-    for (int t = 0; t < num_threads; ++t) {
+    for (int t = 0; t < num_threads; ++t)
+    {
         threads.emplace_back([&]() {
-            try {
-                for (int i = 0; i < 5; ++i) {
+            try
+            {
+                for (int i = 0; i < 5; ++i)
+                {
                     std::lock_guard<std::mutex> lock(key_mutex);
                     test_key.regenerate();
                 }
                 success_count++;
-            } catch (...) {
+            }
+            catch (...)
+            {
                 // Thread failed
             }
         });
     }
     
-    for (auto& thread : threads) {
+    for (auto& thread : threads)
+    {
         thread.join();
     }
     

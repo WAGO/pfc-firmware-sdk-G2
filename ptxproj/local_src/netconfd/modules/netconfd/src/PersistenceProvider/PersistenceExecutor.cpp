@@ -49,6 +49,28 @@ bool IsMacLearningUnknown(InterfaceConfigs &itf_configs) {
       });
 }
 
+constexpr ::std::size_t MAX_REJECTION_REASON_LENGTH = 256;
+
+/**
+ * Everything that is derived from the caller provided backup file is reported with one status
+ * code, so that the caller can neither tell a missing file from an unreadable or unparsable one,
+ * nor learn anything about the file content. Statuses of the internal persistence files keep their
+ * own code and are not passed through here. The original status is kept as a parameter for the
+ * local log, NetworkConfigBrain strips it before replying. The reason may quote unbounded file
+ * content, so it is truncated before it can reach the log.
+ */
+Status ToBackupFileInvalid(const Status &status) {
+  if (status.IsOk()) {
+    return status;
+  }
+  auto reason = status.ToString();
+  if (reason.size() > MAX_REJECTION_REASON_LENGTH) {
+    reason.resize(MAX_REJECTION_REASON_LENGTH);
+    reason.append("...");
+  }
+  return Status { StatusCode::BACKUP_FILE_INVALID, ::std::move(reason) };
+}
+
 }
 
 PersistenceExecutor::PersistenceExecutor(const ::std::string &persistence_path, IFileEditor &file_editor,
@@ -370,18 +392,12 @@ Status PersistenceExecutor::Backup(const std::string &file_path, const std::stri
     status = legacy_restore_.Backup(file_path, legacy_ip_parameter, "", 0);
   }
 
-  return status;
+  return ToBackupFileInvalid(status);
 }
 
-Status PersistenceExecutor::Restore(const ::std::string &file_path, BridgeConfig &bridge_config, IPConfigs &ip_configs,
-                                    InterfaceConfigs &interface_configs, DipSwitchIpConfig &dip_switch_config,
-                                    Interfaces &interfaces) {
-  bridge_config.clear();
-  ip_configs.clear();
-  interface_configs.clear();
-  dip_switch_config.Clear();
-  interfaces.clear();
-
+Status PersistenceExecutor::ParseBackupFile(const ::std::string &file_path, BridgeConfig &bridge_config,
+                                            IPConfigs &ip_configs, InterfaceConfigs &interface_configs,
+                                            DipSwitchIpConfig &dip_switch_config, Interfaces &interfaces) {
   uint32_t version = 0;
   ::std::string network_data_json;
   ::std::string dipswitch_data_json;
@@ -423,6 +439,21 @@ Status PersistenceExecutor::Restore(const ::std::string &file_path, BridgeConfig
     JsonRestorer dip_switch_restorer { ::std::move(dipswitch_data_json) };
     status = dip_switch_restorer.Restore(dip_ip_backup_key, dip_switch_config);
   }
+
+  return status;
+}
+
+Status PersistenceExecutor::Restore(const ::std::string &file_path, BridgeConfig &bridge_config, IPConfigs &ip_configs,
+                                    InterfaceConfigs &interface_configs, DipSwitchIpConfig &dip_switch_config,
+                                    Interfaces &interfaces) {
+  bridge_config.clear();
+  ip_configs.clear();
+  interface_configs.clear();
+  dip_switch_config.Clear();
+  interfaces.clear();
+
+  Status status = ToBackupFileInvalid(
+      ParseBackupFile(file_path, bridge_config, ip_configs, interface_configs, dip_switch_config, interfaces));
 
   ::std::string json_str;
   if (status.IsOk()) {

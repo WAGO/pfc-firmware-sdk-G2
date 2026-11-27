@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,9 +14,10 @@
 #ifndef INC_WAGO_WDX_DEVICE_ID_HPP_
 #define INC_WAGO_WDX_DEVICE_ID_HPP_
 
+#include "wago/wdx/wdmm/base_types.hpp"
+
 #include <cstdint>
 #include <string>
-#include "wago/wdx/wdmm/base_types.hpp"
 
 namespace wago {
 namespace wdx {

@@ -104,7 +104,8 @@ void operation::handle(operation_handler_t const  &handler,
     http::cors_handler::add_cors_response_headers(req, get_allowed_methods(), cors_allowed_headers, cors_exposed_headers);
     auto shared_operation = std::make_shared<operation>(*this);
     auto shared_request   = std::make_shared<request>(std::move(req));
-    try {
+    try
+    {
         auto handler_response = handler(shared_operation.get(), shared_request);
         handler_response.set_notifier([shared_operation, shared_request](std::unique_ptr<response_i> &&resp) {
             shared_request->respond(*resp);
@@ -125,7 +126,6 @@ void operation::handle(operation_handler_t const  &handler,
     }
     catch(...)
     {
-        WC_DEBUG_LOG("An unexpected internal server error on json frontend request handling (exception caught)");
         handle_exception(shared_request, std::current_exception());
     }
 }
@@ -162,11 +162,12 @@ void handle_exception(std::shared_ptr<request> req,
         }
         catch(std::exception const &e)
         {
-            WC_DEBUG_LOG("Internal operation execution error occurred: " + std::string(e.what()));
+            wc_log(log_level_t::debug, "Internal operation execution error occurred: " + std::string(e.what()));
             throw http_exception("Internal operation execution error occurred.");
         }
         catch(...)
         {
+            wc_log(log_level_t::debug, "Unexpected internal operation execution error occurred (exception caught)");
             throw http_exception("Internal operation execution error occurred.");
         }
     }

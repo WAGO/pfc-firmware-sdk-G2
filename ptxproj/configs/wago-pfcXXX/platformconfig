@@ -65,18 +65,18 @@ PTXCONF_SYSROOT_HOST="${PTXDIST_PLATFORMDIR}/sysroot-host"
 PTXCONF_SYSROOT_CROSS="${PTXDIST_PLATFORMDIR}/sysroot-cross"
 # end of paths & directories           
 
-# PTXCONF_PTXDIST_Y2038 is not set
+PTXCONF_PTXDIST_Y2038=y
 
 #
 # toolchain                     
 #
 PTXCONF_CROSSCHAIN_VENDOR=""
-PTXCONF_CROSSCHAIN_CHECK="11.3.1"
+PTXCONF_CROSSCHAIN_CHECK="13.4.0"
 PTXCONF_LIBC_GLIBC=y
 # PTXCONF_LIBC_UCLIBC is not set
-PTXCONF_GLIBC_VERSION="2.35"
-PTXCONF_GNU_TARGET="arm-linux-gnueabihf"
-PTXCONF_COMPILER_PREFIX="arm-linux-gnueabihf-"
+PTXCONF_GLIBC_VERSION="2.39"
+PTXCONF_GNU_TARGET="arm-poky-linux-gnueabi"
+PTXCONF_COMPILER_PREFIX="arm-poky-linux-gnueabi-"
 PTXCONF_COMPILER_PREFIX_KERNEL="${PTXCONF_COMPILER_PREFIX}"
 PTXCONF_COMPILER_PREFIX_BOOTLOADER="${PTXCONF_COMPILER_PREFIX}"
 PTXCONF_RUST_TARGET="${PTXCONF_GNU_TARGET}"
@@ -113,24 +113,24 @@ PTXCONF_TARGET_DEBUG_KEEP=y
 PTXCONF_TARGET_COMPILER_RECORD_SWITCHES=y
 # PTXCONF_TARGET_NO_SEMANTIC_INTERPOSITION is not set
 PTXCONF_TARGET_BUILD_ID=y
-PTXCONF_TARGET_EXTRA_CPPFLAGS="-march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize"
-PTXCONF_TARGET_EXTRA_CFLAGS="-march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize"
-PTXCONF_TARGET_EXTRA_CXXFLAGS="-march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize"
-PTXCONF_TARGET_EXTRA_LDFLAGS="-march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize"
+PTXCONF_TARGET_EXTRA_CPPFLAGS="-mfloat-abi=hard -march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize --sysroot=/opt/ybp-glibc-x86_64-wago-toolchain-03.00.05/cortexa8hf-neon-wago-arm-toolchain/sysroots/cortexa8hf-neon-poky-linux-gnueabi"
+PTXCONF_TARGET_EXTRA_CFLAGS="-mfloat-abi=hard -march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize --sysroot=/opt/ybp-glibc-x86_64-wago-toolchain-03.00.05/cortexa8hf-neon-wago-arm-toolchain/sysroots/cortexa8hf-neon-poky-linux-gnueabi"
+PTXCONF_TARGET_EXTRA_CXXFLAGS="-mfloat-abi=hard -march=armv7-a -mtune=cortex-a8 -mfpu=neon -ftree-vectorize --sysroot=/opt/ybp-glibc-x86_64-wago-toolchain-03.00.05/cortexa8hf-neon-wago-arm-toolchain/sysroots/cortexa8hf-neon-poky-linux-gnueabi"
+PTXCONF_TARGET_EXTRA_LDFLAGS=" --sysroot=/opt/ybp-glibc-x86_64-wago-toolchain-03.00.05/cortexa8hf-neon-wago-arm-toolchain/sysroots/cortexa8hf-neon-poky-linux-gnueabi"
 # end of extra toolchain options       
 # end of architecture                  
 
 PTXCONF_KERNEL=y
 PTXCONF_KERNEL_ARTIFACTORY=y
-PTXCONF_KERNEL_URL_TEMPLATE="%ARTIFACTORY_BASE_URL%/kernel-generic-prod/wago/linux-kernel/release/am3xxx_pfc_generic/am3xxx_pfc_generic-%VERSION%/.build/deploy/linux-%VERSION%.tgz"
-PTXCONF_KERNEL_RT_PATCH="rt56"
-PTXCONF_KERNEL_LOCALVERSION="w05.08.01-gaa7927dc8052"
+PTXCONF_KERNEL_URL_TEMPLATE="%ARTIFACTORY_BASE_URL%/kernel-generic-prod/wago/linux-kernel/release/am3xxx_pfc_generic/am3xxx_pfc_generic-%VERSION%null/.build/deploy/linux-%VERSION%.tgz"
+PTXCONF_KERNEL_RT_PATCH="rt78"
+PTXCONF_KERNEL_LOCALVERSION="w05.17.02-gbbfad28d1abe"
 PTXCONF_KERNEL_XPKG=y
 PTXCONF_KERNEL_INSTALL=y
 PTXCONF_KERNEL_MODULES=y
 PTXCONF_KERNEL_MODULES_INSTALL=y
-PTXCONF_KERNEL_VERSION="6.6.94"
-PTXCONF_KERNEL_MD5="184e5c68be102e03d56983f16ce2775a"
+PTXCONF_KERNEL_VERSION="6.6.151"
+PTXCONF_KERNEL_MD5="9711e814b69e18d16288acad59488baa"
 # PTXCONF_KERNEL_IMAGE_BZ is not set
 # PTXCONF_KERNEL_IMAGE_Z is not set
 # PTXCONF_KERNEL_IMAGE_XIP is not set
@@ -185,16 +185,16 @@ PTXCONF_CONSOLE_SPEED="115200"
 # PTXCONF_AT91BOOTSTRAP2 is not set
 PTXCONF_BAREBOX_ARCH_STRING="arm"
 PTXCONF_BAREBOX=y
-PTXCONF_BAREBOX_URL_TEMPLATE="%ARTIFACTORY_BASE_URL%/kernel-generic-prod/wago/barebox/release/am335x_pfc/am335x_pfc-%VERSION%/.build/deploy/barebox-%VERSION%.tgz"
+PTXCONF_BAREBOX_URL_TEMPLATE="%ARTIFACTORY_BASE_URL%/kernel-generic-prod/wago/barebox/release/am335x_pfc/am335x_pfc-%VERSION%null/.build/deploy/barebox-%VERSION%.tgz"
 PTXCONF_BAREBOX_VERSION="2021.10.0"
-PTXCONF_BAREBOX_LOCALVERSION="w04.03.04_15"
-PTXCONF_BAREBOX_MD5="6d869a7e4bddfea8195846b47236a70d"
+PTXCONF_BAREBOX_LOCALVERSION="w04.05.01_15"
+PTXCONF_BAREBOX_MD5="7d45c5d667a5b66aa5f8e343ea4aec93"
 PTXCONF_BAREBOX_CONFIG="am335x_pfc_defconfig am35xx_pfc_defconfig"
 # PTXCONF_BAREBOX_EXTRA_ENV is not set
 # PTXCONF_BAREBOX_BAREBOXENV is not set
 PTXCONF_BAREBOX_UIMAGE=y
 PTXCONF_BAREBOX_MLO=y
-PTXCONF_BAREBOX_MLO_URL_TEMPLATE="%ARTIFACTORY_BASE_URL%/kernel-generic-prod/wago/barebox/release/am335x_pfc/am335x_pfc-%VERSION%/.build/deploy/barebox-%VERSION%.tgz"
+PTXCONF_BAREBOX_MLO_URL_TEMPLATE="%ARTIFACTORY_BASE_URL%/kernel-generic-prod/wago/barebox/release/am335x_pfc/am335x_pfc-%VERSION%null/.build/deploy/barebox-%VERSION%.tgz"
 PTXCONF_BAREBOX_MLO_VERSION="${PTXCONF_BAREBOX_VERSION}"
 PTXCONF_BAREBOX_MLO_LOCALVERSION="${PTXCONF_BAREBOX_LOCALVERSION}"
 PTXCONF_BAREBOX_MLO_MD5="${PTXCONF_BAREBOX_MD5}"
@@ -288,7 +288,7 @@ PTXCONF_IMAGE_SD=y
 #
 # Wago Platform Specific        
 #
-PTXCONF_TARGET_EXTRA_ASFLAGS="-march=armv7-a -mcpu=cortex-a8 -mfpu=neon"
+PTXCONF_TARGET_EXTRA_ASFLAGS="-march=armv7-a -mcpu=cortex-a8 -mfpu=neon -mfloat-abi=hard"
 # end of Wago Platform Specific        
 
 PTXCONF_CODE_SIGNING=y

@@ -1,0 +1,47 @@
+# Define suppressions to prevent reporting of selected rule violations
+# detected by Parasoft static analysis.
+# Note: One suppression entry can affect more than one violation.
+#
+# Example:
+#
+# suppression-begin
+# file: file.ext               (required)
+# line: 12                     (optional)
+# rule-id: BD-PB-VOVR          (optional)
+# message: Avoid unused values (optional)
+# reason: Approved             (optional)
+# author: devel                (optional)
+# date: 2020-09-21             (optional)
+# suppression-end
+
+suppression-begin
+file: future.hpp
+rule-id: CERT_CPP-ERR56-b
+message: The 'catch' block should not be empty
+reason: Intentionally empty as there is no other possible alternative to be executed
+author: u015439
+suppression-end
+
+suppression-begin
+file: future.hpp
+rule-id: CERT_CPP-MEM51-c
+message: Class futures_notifier has a non-trivial destructor, but no copy constructor nor copy assignment operator
+reason: Part of an internal implementation. Never copied or moved by design.
+author: u015439
+suppression-end
+
+suppression-begin
+file: thread.hpp
+rule-id: CERT_CPP-DCL51-a
+message: Do not use reserved identifiers : _GNU_SOURCE
+reason: Intentionally done
+author: u015439
+suppression-end
+
+suppression-begin
+file: future.hpp
+rule-id: CERT_CPP-EXP63-a
+message: Use of "value", which has been previously passed to the "std::move" function
+reason: There is no excution patch which would lead to this outcome
+author: u015439
+suppression-end

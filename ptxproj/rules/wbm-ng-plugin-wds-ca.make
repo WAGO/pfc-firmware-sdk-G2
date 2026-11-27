@@ -16,7 +16,7 @@ PACKAGES-$(PTXCONF_WBM_NG_PLUGIN_WDS_CA) += wbm-ng-plugin-wds-ca
 #
 # Paths and names
 #
-WBM_NG_PLUGIN_WDS_CA_VERSION        := 1.0.2
+WBM_NG_PLUGIN_WDS_CA_VERSION        := 1.0.3
 WBM_NG_PLUGIN_WDS_CA                := wbm-wds-ca-$(WBM_NG_PLUGIN_WDS_CA_VERSION)
 WBM_NG_PLUGIN_WDS_CA_URL            := $(call jfrog_template_to_url, WBM_NG_PLUGIN_WDS_CA)
 WBM_NG_PLUGIN_WDS_CA_SUFFIX         := $(suffix $(WBM_NG_PLUGIN_WDS_CA_URL))

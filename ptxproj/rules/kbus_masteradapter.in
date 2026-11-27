@@ -1,0 +1,10 @@
+## SECTION=wago_specific_libs
+
+config KBUS_MASTERADAPTER
+	bool
+	select HOST_CT_BUILD
+	select GOOGLETEST
+	select LIBCOMMONHEADER
+	prompt "kbus_masteradapter"
+	help
+	  Platform specific implementation of interface KbusPtp

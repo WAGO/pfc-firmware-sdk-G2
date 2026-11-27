@@ -6,7 +6,7 @@
 #
 # This file is part of project parameter-service (PTXdist package wago-parameter-service).
 #
-# Copyright (c) 2021-2025 WAGO GmbH & Co. KG
+# Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 #-----------------------------------------------------------------------------#
 #-----------------------------------------------------------------------------#
 # Script:   /etc/config-tools/config_wda
@@ -68,6 +68,15 @@ main()
     if [[ "$parameter_value" == "missing" ]]; then
         SetLastError "Missing parameter value for parameter \"$parameter_name\""
         exit $MISSING_PARAMETER
+    fi
+
+    # WAT-39487
+    # parameter_name is embedded verbatim into a sed script later on, so it must be
+    # restricted to characters without special meaning in a sed pattern (no '%', '.',
+    # '\', etc.), otherwise it would allow sed/shell command injection.
+    if [[ ! "$parameter_name" =~ ^[a-z]+(-[a-z]+)*$ ]]; then
+        SetLastError "Invalid parameter name \"$parameter_name\""
+        exit $INVALID_PARAMETER
     fi
 
     if [[ "$parameter_name" == "cors-policy" ]]; then

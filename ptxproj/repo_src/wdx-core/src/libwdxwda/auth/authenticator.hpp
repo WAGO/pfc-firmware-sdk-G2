@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -29,6 +29,8 @@
 #include <memory>
 #include <string>
 
+#include <wc/structuring.h>
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -47,6 +49,7 @@ using std::string;
 
 class authenticator : public request_handler_i
 {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(authenticator)
 private:
     shared_ptr<auth_settings_i>                       auth_settings_m;
     shared_ptr<password_backend_i>                    basic_auth_m;
@@ -57,12 +60,12 @@ private:
     shared_ptr<authenticated_request_handler_i>       handler_m;
 
 public:
-    authenticator(shared_ptr<auth_settings_i>                         auth_settings,
-                  shared_ptr<password_backend_i>                      basic_auth_backend,
-                  shared_ptr<token_backend_i>                         token_auth_backend,
-                  string                                       const &service_base,
-                  trace_route                                  const  route,
-                  shared_ptr<authenticated_request_handler_i>         next_handler);
+    authenticator(shared_ptr<auth_settings_i>                        auth_settings,
+                  shared_ptr<password_backend_i>                     basic_auth_backend,
+                  shared_ptr<token_backend_i>                        token_auth_backend,
+                  string                                             service_base,
+                  trace_route                                  const route,
+                  shared_ptr<authenticated_request_handler_i>        next_handler);
     ~authenticator() noexcept override;
     void handle(std::unique_ptr<request_i> request) noexcept override;
 };

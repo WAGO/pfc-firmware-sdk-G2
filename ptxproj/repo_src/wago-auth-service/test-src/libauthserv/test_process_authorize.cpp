@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -42,6 +42,7 @@
 #include "mocks/mock_request.hpp"
 #include "mocks/mock_settings_store.hpp"
 #include "mocks/mock_response_helper.hpp"
+#include <wago/tsr.hpp>
 
 #include "wago/authserv/http/http_method.hpp"
 #include "wago/authserv/http/http_status_code.hpp"
@@ -374,6 +375,14 @@ TEST_F(process_authorize_request_fixture, get_login_page)
 
 TEST_F(process_authorize_request_fixture, wrong_client_id)
 {
+    wago::test::tsr::build_tsr("ea4f1cb7-0543-47f2-b62c-8055c47dac88")
+        .set_objective("Tests that authorization request with wrong client ID throws an exception.")
+        .set_description(
+            "- Send an authorization request with a client ID that does not exist in settings\n"
+            "- Verify that an exception is thrown")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     //change default client id in request (without changing in settings)
     test_request_client_id = "wrong_client";
 
@@ -474,6 +483,14 @@ TEST_F(process_authorize_request_fixture, redirect_on_access_denied)
 
 TEST_F(process_authorize_request_fixture, redirect_on_wrong_scope)
 {
+    wago::test::tsr::build_tsr("d4566d16-bee2-46b9-b930-22bb5a24dbc8")
+        .set_objective("Tests redirect with error when an invalid scope is requested.")
+        .set_description(
+            "- Send an authorization request with a scope not configured for the client\n"
+            "- Verify that the response redirects with an appropriate error")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     // change scope in request (without changing setting
     test_request_scope = "wrong_scope";
 

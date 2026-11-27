@@ -26,3 +26,9 @@
 26-cve-2019-13232-fix-bug-in-uzinflate.patch
 27-zipgrep-avoid-test-errors.patch
 28-cve-2022-0529-and-cve-2022-0530.patch
+29-define-ldflags.patch
+30-06-unzip60-alt-iconv-utf8_CVE-2015-1315.patch
+31-CVE-2018-18384.patch
+32-0001-configure-Pass-LDFLAGS-to-tests-doing-link-step.patch
+33-CVE-2021-4217.patch
+34-0001-unix-configure-fix-detection-for-cross-compilation.patch

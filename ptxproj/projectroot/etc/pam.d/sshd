@@ -4,11 +4,11 @@
 
 auth     include   common-auth
 
-# dropbear can not handle enforced password
-# change requests! It will lock out the user
-# if we try to enforce this, thus we set a
-# positive result, i.e. ignore enforced password
-# change for dropbear.
-account  optional  pam_permit.so
-#account  include   common-account
-
+# Only users in the 'sshlogin' group may authenticate via SSH.
+account  required                                       pam_succeed_if.so  user ingroup sshlogin
+# dropbear has no special handling for PAM_NEW_AUTHTOK_REQD. Using
+# new_authtok_reqd=1 skips pam_deny so the user can still log in and change their
+# password via another channel (e.g. 'passwd' in the shell).
+account  [success=1 new_authtok_reqd=1 default=ignore]  pam_unix.so
+account  requisite                                      pam_deny.so
+account  required                                       pam_permit.so

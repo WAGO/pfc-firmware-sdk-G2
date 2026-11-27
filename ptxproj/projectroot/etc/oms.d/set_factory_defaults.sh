@@ -16,17 +16,11 @@ set_defaults()
 
 case $1 in
   set)
-      rm /tmp/factory_defaults_done
-
       set_defaults
-
-      touch /tmp/factory_defaults_done
+      # reboot is triggered by settings_factory
       ;;
   reboot)
-      while [ ! -e  /tmp/factory_defaults_done ]
-      do
-        sleep 1
-      done
-      reboot
+      # kept for backward compatibility with OMS state machine;
+      # reboot is now handled directly by settings_factory
       ;;
 esac

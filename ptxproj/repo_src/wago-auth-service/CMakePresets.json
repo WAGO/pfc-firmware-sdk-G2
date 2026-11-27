@@ -1,0 +1,157 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 25,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "default",
+            "hidden": true,
+            "description": "Default build configuration using Make",
+            "generator": "Unix Makefiles",
+            "binaryDir": "${sourceDir}/build/${presetName}",
+            "cacheVariables": {
+                "FETCH_DEPENDENCIES": "ON",
+                "WITHOUT_TEST": "OFF",
+                "WDX_USER_MODEL": "AccountManagement",
+                "HTML_TEMPLATE_LOCATION": "/var/www",
+                "WWW_LOCATION": "/var/www"
+            }
+        },
+        {   
+            "name": "release",
+            "inherits": "default",
+            "displayName": "Release",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release"
+            }
+        },
+        {   
+            "name": "debug",
+            "inherits": "default",
+            "displayName": "Debug",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug"
+            }
+        },
+        {   
+            "name": "coverage",
+            "inherits": "debug",
+            "displayName": "Debug - Coverage",
+            "cacheVariables": {
+                "WITH_COVERAGE": "true"
+            }
+        },
+        {   
+            "name": "sanitize_undefined",
+            "inherits": "debug",
+            "displayName": "Debug - Undefined Behavior Sanitizer",
+            "cacheVariables": {
+                "CMAKE_CXX_FLAGS_DEBUG": "-fsanitize=undefined -fno-sanitize-recover -fno-sanitize=vptr",
+                "CMAKE_C_FLAGS_DEBUG": "-fsanitize=undefined -fno-sanitize-recover -fno-sanitize=vptr"
+            }
+        }
+    ],
+    "buildPresets": [
+        {   
+            "name": "default",
+            "hidden": true,
+            "configurePreset": "default",
+            "targets": [ "all" ]
+        },
+        {   
+            "name": "release",
+            "inherits": "default",
+            "configurePreset": "release",
+            "displayName": "Release"
+        },
+        {   
+            "name": "debug",
+            "inherits": "default",
+            "configurePreset": "debug",
+            "displayName": "Debug"
+        },
+        {   
+            "name": "coverage_report",
+            "inherits": "debug",
+            "configurePreset": "coverage",
+            "displayName": "Debug - Coverage Report",
+            "targets": [ "coverage" ]
+        },
+        {
+            "name": "sanitize_undefined",
+            "inherits": "debug",
+            "configurePreset": "sanitize_undefined",
+            "displayName": "Debug - Undefined Behavior Sanitizer"
+        }
+    ],
+    "testPresets": [
+        {   
+            "name": "default",
+            "hidden": true,
+            "configurePreset": "default",
+            "output": {
+                "outputOnFailure": true,
+                "shortProgress": true
+            },
+            "execution": {
+                "noTestsAction": "error",
+                "stopOnFailure": false
+            }
+        },
+        {   
+            "name": "check_debug",
+            "inherits": "default",
+            "configurePreset": "debug",
+            "displayName": "Debug"
+        },
+        {   
+            "name": "check_release",
+            "inherits": "default",
+            "configurePreset": "release",
+            "displayName": "Release"
+        },
+        {
+            "name": "sanitize_undefined",
+            "inherits": "check_debug",
+            "configurePreset": "sanitize_undefined",
+            "displayName": "Debug - Undefined Behavior Sanitizer"
+        }
+    ],
+    "workflowPresets": [
+        {
+            "name": "check_release",
+            "displayName": "Release - Build and run unit tests",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "release"
+                },
+                {
+                    "type": "build",
+                    "name": "release"
+                },
+                {
+                    "type": "test",
+                    "name": "check_release"
+                }
+            ]
+        },
+        {
+            "name": "coverage",
+            "displayName": "Debug - Build and create coverage report",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "coverage"
+                },
+                {
+                    "type": "build",
+                    "name": "coverage_report"
+                }
+            ]
+        }
+    ]
+}

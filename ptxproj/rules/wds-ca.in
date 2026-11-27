@@ -1,6 +1,6 @@
 ## SECTION=wago_specific
 
-config WDS_CA
+menuconfig WDS_CA
 	bool
 	select HOST_CT_BUILD
 	select GOOGLETEST
@@ -10,8 +10,20 @@ config WDS_CA
 	select BOOST_PROGRAM_OPTIONS
 	select NLOHMANN_JSON
 	select WAGO_SYSTEM
-    select CONFIG_TOOLS
+	select CONFIG_TOOLS
 	select CT_SETTINGS_BACKUP
+	select INITMETHOD_BBINIT
 	prompt "wds-ca"
 	help
 	  FIXME
+
+if WDS_CA
+
+config WDS_CA_ACTIVE_BY_DEFAULT
+	bool
+	default y
+	prompt "Active by default"
+	help
+	  Activate WDS CA by default
+
+endif

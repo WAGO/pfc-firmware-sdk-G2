@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -89,6 +89,10 @@ public:
 
     void handle_message(data_istream &received) override;
 
+    /// Rejects all calls which are still awaiting a response with an exception,
+    /// since a lost connection means no response will ever arrive for them.
+    void on_connection_lost() noexcept override;
+
 protected:
 
     /// Use this method to make an exception protected (only wdx::linuxos::com::exception is thrown) remote call.
@@ -112,6 +116,9 @@ protected:
 private:
 
     void dismiss_call(uint32_t call_id);
+
+    /// Rejects and removes all currently open calls with the given error message.
+    void reject_open_calls(std::string const &message) noexcept;
 
     template<typename ReturnType,
              std::enable_if_t<utils::is_instance<ReturnType, future>::value, int> = 0>
@@ -152,7 +159,7 @@ private:
                 {
                     debug_log_interface_call<Interface>("proxy response failed", cnx_name, obj_id, call_id, method_id);
                     WC_TRACE_SET_MARKER(wc_trace_channels::all, "Com proxy: async call failed (exception caught), set exception");
-                    value_promise->set_exception(std::make_exception_ptr(e));
+                    value_promise->set_exception(std::current_exception());
                 }
             }
             else
@@ -193,7 +200,7 @@ private:
         size_t   attempts = 300;
         uint32_t timeout  = 100;
         // receive until our future resolved
-        wc_log(log_level_t::debug, "Start loop for sync proxy call");
+        WC_DEBUG_LOG("Start loop for sync proxy call");
         while(!result_future.ready() && attempts > 0) 
         {
             // manager MIGHT work on our future or any other...
@@ -205,7 +212,7 @@ private:
                             // fulfilled instead of ours.
             }
         }
-        wc_log(log_level_t::debug, "Finished loop for sync proxy call");
+        WC_DEBUG_LOG("Finished loop for sync proxy call");
 
         if(!result_future.ready())
         {
@@ -249,22 +256,48 @@ template<class I>
 abstract_proxy<I>::~abstract_proxy() noexcept
 {
     wc_log(log_level_t::debug, (string("Destroyed proxy with ") + std::to_string(open_calls_m.size()) + " open calls").c_str()); // parasoft-suppress CERT_CPP-DCL57-a CERT_CPP-ERR50-b "bad_alloc exception is not thrown on Linux"
-
     try
     {
-        // Reject all pending promises (i.e. responses we're still waiting for)
-        std::lock_guard<std::mutex> open_calls_lock(open_calls_mutex_m);
-        for (auto &open : open_calls_m)
-        {
-            char const message[] = "IPC object has been cleaned up before the response has been received.";
-            open.second.set_exception(std::make_exception_ptr(wdx::linuxos::com::exception(WC_ARRAY_TO_PTR(message))));
-        }
+        reject_open_calls("IPC object has been cleaned up before the response has been received.");
     }
     catch(...)
     {
-        bool const destructor_should_not_throw = true;
-        WC_ASSERT(!destructor_should_not_throw);
+        WC_FAIL("Destructor should not throw");
     }
+}
+
+template<class I>
+void abstract_proxy<I>::on_connection_lost() noexcept
+{
+    wc_log(log_level_t::info, SERVICE_LOG_PREFIX "Connection lost.");
+    try
+    {
+        reject_open_calls("Connection to remote peer has been lost before the response has been received.");
+    }
+    catch(...)
+    {
+        WC_FAIL("Logic error: Reject should not throw");
+    }
+}
+
+template<class I>
+void abstract_proxy<I>::reject_open_calls(std::string const &message) noexcept
+{
+    // Reject all pending promises from open calls
+    std::lock_guard<std::mutex> open_calls_lock(open_calls_mutex_m);
+    wc_log(log_level_t::info, SERVICE_LOG_PREFIX "Rejecting " + std::to_string(open_calls_m.size()) + " open call(s)"); // parasoft-suppress CERT_CPP-DCL57-a CERT_CPP-ERR50-b "bad_alloc exception is not thrown on Linux"
+    for (auto &open : open_calls_m)
+    {
+        try
+        {
+            open.second.set_exception(std::make_exception_ptr(wdx::linuxos::com::exception(message)));
+        }
+        catch(...) // parasoft-suppress CERT_CPP-ERR56-b "Nothing we can do if promise is already fulfilled or invalid"
+        {
+            // Try to set next exception
+        }
+    }
+    open_calls_m.clear();
 }
 
 template<class I>
@@ -380,7 +413,7 @@ void abstract_proxy<I>::wait_for_response(uint32_t                              
                                           std::function<void(std::exception_ptr)> &&exception_handler)
 {
     std::lock_guard<std::mutex> open_calls_lock(open_calls_mutex_m);
-    // TODO: What happens to open calls, never receive an answer? Are this one destroyed when the connection is closed?
+    // Rejected via on_connection_lost() if the connection is closed before a response arrives.
     open_calls_m.emplace(
         call_id,
         open_call(std::move(handler), std::move(exception_handler))

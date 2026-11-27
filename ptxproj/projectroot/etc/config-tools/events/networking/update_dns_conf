@@ -4,7 +4,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2018-2024 WAGO GmbH & Co. KG
+# Copyright (c) 2018-2025 WAGO GmbH & Co. KG
 
 #-----------------------------------------------------------------------------#
 # Script-name: update_dns_conf
@@ -14,6 +14,15 @@
 #
 # Author: WAGO GmbH & Co. KG.
 #-----------------------------------------------------------------------------#
+
+PATH="/bin:/sbin:/usr/bin:/usr/sbin"
+
+# Load config tool library.
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+    echo "Missing dependency config_tool_lib"
+    exit 64
+fi
+source /etc/config-tools/config_tool_lib
 
 usage() {
     cat <<EOF
@@ -33,12 +42,8 @@ SLAAC_FILE="/tmp/slaac-data"
 DHCP_TEMPLATE="/tmp/dhcp-bootp-data-"
 DELIMITER="="
 SORTING_ALGO="dynSingleTopStaticBelow"
-RESOLV_CONF="/etc/resolv.conf"
+RESOLV_CONF_TMP_FILE=/tmp/resolv.conf.tmp
 
-if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
-    usage
-    exit 0
-fi
 
 getEntryWithDelimiter() {
     local FILENAME="$1"
@@ -134,18 +139,43 @@ getList() {
     echo "${arr[@]::3}"
 }
 
-buildServerList() {
+BuildDNSServerList() {
     local entries; entries=$(getList)
-    # Clear old list by removing every line that contains a "nameserver" entry. Avoids leftovers from previous settings/restore
-    # If the device is running as DNS server, the nameserver entry 127.0.0.1 is added to resolv.conf. This entry
-    # will not be removed.
-    sed -i "/^nameserver 127.0.0.1/!{/^nameserver/d;}" $RESOLV_CONF
+
+    if [[ -f "$RESOLV_CONF_FILENAME" ]]; then
+        # Check if nameserver 127.0.0.1 exists in the original file
+        if grep -q "^nameserver 127.0.0.1" "$RESOLV_CONF_FILENAME"; then
+            echo "nameserver 127.0.0.1" >> "$RESOLV_CONF_TMP_FILE"
+        fi
+    fi
+
     if [ -n "$entries" ]; then
         for entry in $entries; do
-            echo "nameserver $entry" >>$RESOLV_CONF
+            echo "nameserver $entry" >> $RESOLV_CONF_TMP_FILE
         done
     fi
 }
+
+SetDomainToResolvConf() {
+    local validdomain=$1
+
+    if [ "$validdomain" ]; then
+        echo "search $validdomain" >> $RESOLV_CONF_TMP_FILE
+    fi
+}
+
+# shellcheck disable=SC2329
+CleanUpOnExit() {
+    ResolvConfReleaseLock
+    rm -f "$RESOLV_CONF_TMP_FILE"
+}
+
+# --- Main Program ----------------------------------------------------------- #
+
+if [ "$1" == "-h" ] || [ "$1" == "--help" ]; then
+    usage
+    exit 0
+fi
 
 # Only do a dryrun and print out the list of servers in the correct order
 if [ "$1" == "--dry" ]; then
@@ -154,13 +184,42 @@ if [ "$1" == "--dry" ]; then
     exit 0
 fi
 
+
 # Only if triggered from udhcp script, wbm or via slaac build the new server list.
 #   The rdnssd does not allow to hand arguments to the hook script. Therefore, it is not possible to set the "config" option.
 #   To avoid adding an extra script that only wraps the hook script, we check for the caller of this script. If this script
 #   is called from the rdnssd we infer that the resolv.conf should be updated.
 parent_name=$(cat /proc/$PPID/comm)
 if [[ "$1" == "config" || "$parent_name" == "rdnssd" ]]; then
-    buildServerList
+
+    CheckResolvConfFilePermissions
+
+    trap 'CleanUpOnExit' EXIT
+
+    umask 077
+    touch "$RESOLV_CONF_TMP_FILE"
+
+    # Lock
+    if ! ResolvConfExclusiveLock; then # Lock is released in CleanUpOnExit()
+        report_error "Unable to acquire exclusive lock to update resolv.conf"
+    else
+        searchdomain="$(dnsdomainname)"
+        SetDomainToResolvConf "$searchdomain"
+        BuildDNSServerList
+
+        if [ ! -f "$RESOLV_CONF_FILENAME" ] || ! diff -q "$RESOLV_CONF_TMP_FILE" "$RESOLV_CONF_FILENAME" >/dev/null; then
+            WriteResolvConfFile "$RESOLV_CONF_TMP_FILE"
+        fi
+    fi
+
+    CheckResolvConfFilePermissions "after updating"
+    if [ $? -ne $SUCCESS ]; then
+        chmod 644 "$RESOLV_CONF_FILENAME"
+        chown root:root "$RESOLV_CONF_FILENAME"
+        sync
+        report_info "Corrected file permissions of $RESOLV_CONF_FILENAME"
+    fi
+
 fi
 
 

@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2023 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -36,6 +36,7 @@
 #include "verify.hpp"
 #include "mocks/mock_oauth_token_handler.hpp"
 #include "mocks/mock_request.hpp"
+#include "log.hpp"
 
 #include <gtest/gtest.h>
 
@@ -43,6 +44,7 @@
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
 using namespace wago::authserv;
+using ::testing::HasSubstr;
 
 //------------------------------------------------------------------------------
 // test implementation
@@ -97,5 +99,7 @@ TEST_F(process_verify_request_fixture, for_invalid_token)
             EXPECT_EQ(http::http_status_code::ok, response.get_status_code());
         }));
 
+    wago::authtest::add_expected_log(log_level_t::warning, HasSubstr("Got verify request with invalid access token"));
     process_verify_request(request_mock, oauth_token_handler_mock);
+    wago::authtest::expect_all_log_done();
 }

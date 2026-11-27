@@ -637,6 +637,16 @@ void create_wdx_token_by_default_user_auth(oauth2_backend       &backend,
 TEST_F(oauth2_backend_fixture, authenticate_wdx_token_success_cached)
 {
     std::string          const exp_url          = origin + token_path;
+    std::string          const scopes           = "wda";
+    std::string          const exp_url_2        = origin + introspection_path;
+    std::string          const exp_query        = "";
+    std::string          const result_content   = "{"
+                                                      "\"active\":"       "true"                                        ","
+                                                      "\"username\":\"" + default_user                              + "\","
+                                                      "\"scope\":\""    + scopes                                    + "\","
+                                                      "\"expires_in\":" + std::to_string(default_access_expires_in) +    ""
+                                                  "}";
+    curl::request_result const post_result      = { 200, default_result_content_type, result_content };
 
     oauth2_backend backend(settings_store_mock, broken_token_slowdown);
 
@@ -644,13 +654,30 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_success_cached)
     std::string wdx_token;
     create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url);
 
+    // Expect token verification via cURL
+    EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query, default_post_content_type, testing::_, testing::_))
+        .Times(Exactly(1)) // cached on second request
+        .WillRepeatedly(WithArg<3>(Invoke(
+            [post_result](std::string const content){
+                EXPECT_NE(std::string::npos, content.find("token=" + default_access_token)) << "Content: " + content;
+                return post_result;
+            }
+        )));
+        
     uint32_t remaining_time = 0;
     auto result = backend.authenticate(wdx_token, &remaining_time);
     EXPECT_TRUE( result.success);
     EXPECT_EQ(   result.user_name, default_user);
     EXPECT_FALSE(result.expired);
     EXPECT_FALSE(result.token.empty());
-    EXPECT_EQ(   result.token, wdx_token);
+    EXPECT_EQ(   remaining_time, default_wdx_expires_in);
+
+    // second request doesn't trigger another verification call to oauth
+    result = backend.authenticate(wdx_token, &remaining_time);
+    EXPECT_TRUE( result.success);
+    EXPECT_EQ(   result.user_name, default_user);
+    EXPECT_FALSE(result.expired);
+    EXPECT_FALSE(result.token.empty());
     EXPECT_EQ(   remaining_time, default_wdx_expires_in);
 }
 
@@ -677,11 +704,47 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_success_checked)
     std::string wdx_token;
     create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_1);
 
+    // Expect token verification via cURL
+    EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query, default_post_content_type, testing::_, testing::_))
+        .Times(AtLeast(1))
+        .WillRepeatedly(WithArg<3>(Invoke(
+            [post_result, token](std::string const content){
+                EXPECT_NE(std::string::npos, content.find("token=" + token)) << "Content: " + content;
+                return post_result;
+            }
+        )));
+        
     uint32_t remaining_time = 0;
-    auto result = backend.authenticate(wdx_token, &remaining_time);
-    ASSERT_TRUE( result.success);
-    ASSERT_FALSE(result.expired);
-    ASSERT_GE(   remaining_time, default_wdx_expires_in);
+    auth_result result = backend.authenticate(wdx_token, &remaining_time);
+    EXPECT_TRUE( result.success);
+    EXPECT_EQ(   result.user_name, username);
+    EXPECT_FALSE(result.expired);
+    EXPECT_FALSE(result.token.empty());
+    EXPECT_EQ(   remaining_time, default_wdx_expires_in);
+}
+
+TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired)
+{
+    std::string          const username         = default_user;
+    uint32_t             const expire           = default_access_expires_in;
+    std::string          const token            = default_access_token;
+    std::string          const scopes           = "wda";
+    std::string          const exp_url_1        = origin + token_path;
+    std::string          const exp_url_2        = origin + introspection_path;
+    std::string          const exp_query        = "";
+    std::string          const result_content   = "{"
+                                                      "\"active\":"       "true"                                        ","
+                                                      "\"username\":\"" + username                                  + "\","
+                                                      "\"scope\":\""    + scopes                                    + "\","
+                                                      "\"expires_in\":" + std::to_string(default_access_expires_in) +    ""
+                                                  "}";
+    curl::request_result const post_result      = { 200, default_result_content_type, result_content };
+
+    oauth2_backend backend(settings_store_mock, broken_token_slowdown);
+
+    // Generate WDx token by authenticate with username/password first
+    std::string wdx_token;
+    create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_1);
 
     // Expect token verification via cURL
     EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query, default_post_content_type, testing::_, testing::_))
@@ -692,35 +755,6 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_success_checked)
                 return post_result;
             }
         )));
-
-    advance_system_time(static_cast<int>(default_wdx_expires_in + 1));
-    result = backend.authenticate(wdx_token, &remaining_time);
-    EXPECT_TRUE( result.success);
-    EXPECT_EQ(   result.user_name, username);
-    EXPECT_FALSE(result.expired);
-    EXPECT_FALSE(result.token.empty());
-    EXPECT_NE(   result.token, wdx_token);
-    EXPECT_GE(   remaining_time, default_wdx_expires_in);
-}
-
-TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired)
-{
-    std::string          const username         = default_user;
-    std::string          const token            = default_access_token;
-    std::string          const scopes           = "wda";
-    std::string          const exp_url_1        = origin + token_path;
-    std::string          const exp_url_2        = origin + introspection_path;
-    std::string          const exp_query        = "";
-    std::string          const result_content   = "{"
-                                                      "\"active\":"       "false"
-                                                  "}";
-    curl::request_result const post_result      = { 200, default_result_content_type, result_content };
-
-    oauth2_backend backend(settings_store_mock, broken_token_slowdown);
-
-    // Generate WDx token by authenticate with username/password first
-    std::string wdx_token;
-    create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_1);
 
     uint32_t remaining_time = 0;
     auto result = backend.authenticate(wdx_token, &remaining_time);
@@ -734,16 +768,6 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired)
     EXPECT_EQ(   result.user_name, username);
     EXPECT_FALSE(result.expired);
     EXPECT_GE(   remaining_time, 1);
-
-    // Expect token verification via cURL
-    EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query, default_post_content_type, testing::_, testing::_))
-        .Times(AtLeast(1))
-        .WillRepeatedly(WithArg<3>(Invoke(
-            [post_result, token](std::string const content){
-                EXPECT_NE(std::string::npos, content.find("token=" + token)) << "Content: " + content;
-                return post_result;
-            }
-        )));
 
     advance_system_time(2);
     result = backend.authenticate(wdx_token, &remaining_time);
@@ -763,18 +787,24 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_success)
     std::string          const username         = default_user;
     std::string          const token            = default_access_token;
     std::string          const scopes           = "wda";
-    std::string          const exp_url_1        = origin + token_path;
-    std::string          const exp_url_2        = origin + introspection_path;
-    std::string          const exp_query_1      = "";
+    std::string          const exp_url_token    = origin + token_path;
+    std::string          const exp_url_intro    = origin + introspection_path;
+    std::string          const exp_empty_query  = "";
     std::string          const result_content_1 = "{"
-                                                      "\"active\":"       "false"
+                                                      "\"active\":"       "true"                                     ","
+                                                      "\"username\":\"" + username                               + "\","
+                                                      "\"scope\":\""    + scopes                                 + "\","
+                                                      // reduce access_token expires_in to wdx_expires_in (force refresh)
+                                                      "\"expires_in\":" + std::to_string(default_wdx_expires_in) +    ""
                                                   "}";
     curl::request_result const post_result_1    = { 200, default_result_content_type, result_content_1 };
+    std::string          const refresh_token    = default_refresh_token;
+    std::string          const new_token        = "someNewAccessToken123";
     std::string          const result_content_2 = "{"
-                                                      "\"active\":"       "true"                     ","
-                                                      "\"username\":\"" + username               + "\","
-                                                      "\"scope\":\""    + scopes                 + "\","
-                                                      "\"expires_in\":" + std::to_string(default_access_expires_in) +    ""
+                                                      "\"token_type\":\""       "Bearer"                                    "\","
+                                                      "\"access_token\":\""   + new_token                                 + "\","
+                                                      "\"password_expired\":"   "false"                                       ","
+                                                      "\"expires_in\":"       + std::to_string(default_access_expires_in) +    ""
                                                   "}";
     curl::request_result const post_result_2    = { 200, default_result_content_type, result_content_2 };
 
@@ -783,12 +813,28 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_success)
 
     // Generate WDx token by authenticate with username/password first
     std::string wdx_token;
-    create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_1, true);
+    create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_token, true);
+
+    EXPECT_CALL(curl_mock, post_data(exp_url_intro, exp_empty_query, default_post_content_type, testing::HasSubstr("token=" + token), testing::_))
+        .Times(AtLeast(1)) // only while wdx-token is not expired (cached) 
+        .WillRepeatedly(Return(post_result_1));
+
+    // Expect refresh grant via cURL
+    EXPECT_CALL(curl_mock, post_data(exp_url_token, exp_empty_query, default_post_content_type, testing::_, testing::_))
+        .Times(Exactly(2)) // two times while not expired
+        .WillRepeatedly(WithArg<3>(Invoke([post_result_2, refresh_token](std::string const content){
+            EXPECT_NE(std::string::npos, content.find("grant_type="      "refresh_token")) << "Content: " + content;
+            EXPECT_NE(std::string::npos, content.find("refresh_token=" + refresh_token))   << "Content: " + content;
+            return post_result_2;
+        })));
 
     uint32_t remaining_time = 0;
     auto result = backend.authenticate(wdx_token, &remaining_time);
     ASSERT_TRUE( result.success);
+    ASSERT_EQ(   result.user_name, username);
     ASSERT_FALSE(result.expired);
+    ASSERT_FALSE(result.token.empty());
+    ASSERT_NE(   result.token, wdx_token);
     ASSERT_EQ(   remaining_time, default_wdx_expires_in);
 
     advance_system_time(static_cast<int>(default_wdx_expires_in - 1));
@@ -796,46 +842,14 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_success)
     EXPECT_TRUE( result.success);
     EXPECT_EQ(   result.user_name, username);
     EXPECT_FALSE(result.expired);
-    EXPECT_GE(   remaining_time, 1);
-
-    // Expect one token verification via cURL which will fail and trigger a refresh
-    EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query_1, default_post_content_type, testing::HasSubstr("token=" + token), testing::_))
-        .Times(Exactly(1))
-        .WillRepeatedly(Return(post_result_1));
-
-    std::string          const refresh_token    = default_refresh_token;
-    std::string          const new_token        = "someNewAccessToken123";
-    std::string          const exp_query_3      = "";
-    std::string          const result_content_3 = "{"
-                                                      "\"token_type\":\""       "Bearer"                                    "\","
-                                                      "\"access_token\":\""   + new_token                                 + "\","
-                                                      "\"password_expired\":"   "false"                                       ","
-                                                      "\"expires_in\":"       + std::to_string(default_access_expires_in) +    ""
-                                                  "}";
-    curl::request_result const post_result_3    = { 200, default_result_content_type, result_content_3 };
-
-    // Expect refresh grant via cURL
-    EXPECT_CALL(curl_mock, post_data(exp_url_1, exp_query_3, default_post_content_type, testing::_, testing::_))
-        .Times(Exactly(1))
-        .WillRepeatedly(WithArg<3>(Invoke([post_result_3, refresh_token](std::string const content){
-            EXPECT_NE(std::string::npos, content.find("grant_type="      "refresh_token")) << "Content: " + content;
-            EXPECT_NE(std::string::npos, content.find("refresh_token=" + refresh_token))   << "Content: " + content;
-            return post_result_3;
-        })));
-
-    // Expect another token verification via cURL which will succeed
-    EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query_1, default_post_content_type, testing::HasSubstr("token=" + new_token), testing::_))
-        .Times(Exactly(1))
-        .WillRepeatedly(Return(post_result_2));
-
-    advance_system_time(2);
-    result = backend.authenticate(wdx_token, &remaining_time);
-    EXPECT_TRUE( result.success);
-    EXPECT_EQ(   result.user_name, username);
-    EXPECT_FALSE(result.expired);
     EXPECT_FALSE(result.token.empty());
     EXPECT_NE(   result.token, wdx_token);
     EXPECT_EQ(   remaining_time, default_wdx_expires_in);
+
+    advance_system_time(2);
+    result = backend.authenticate(wdx_token, &remaining_time);
+    EXPECT_FALSE(result.success);
+    EXPECT_TRUE (result.expired);
 }
 
 TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_expired_or_invalid)
@@ -843,8 +857,8 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_expired_or
     std::string          const username         = default_user;
     std::string          const token            = default_access_token;
     std::string          const scopes           = "wda";
-    std::string          const exp_url_1        = origin + token_path;
-    std::string          const exp_url_2        = origin + introspection_path;
+    std::string          const exp_url_token    = origin + token_path;
+    std::string          const exp_url_intro    = origin + introspection_path;
     std::string          const exp_query_1      = "";
     std::string          const result_content_1 = "{"
                                                       "\"active\":"       "false"
@@ -855,23 +869,10 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_expired_or
 
     // Generate WDx token by authenticate with username/password first
     std::string wdx_token;
-    create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_1, true);
-
-    uint32_t remaining_time = 0;
-    auto result = backend.authenticate(wdx_token, &remaining_time);
-    ASSERT_TRUE( result.success);
-    ASSERT_FALSE(result.expired);
-    ASSERT_EQ(   remaining_time, default_wdx_expires_in);
-
-    advance_system_time(static_cast<int>(default_wdx_expires_in - 1));
-    result = backend.authenticate(wdx_token, &remaining_time);
-    EXPECT_TRUE( result.success);
-    EXPECT_EQ(   result.user_name, username);
-    EXPECT_FALSE(result.expired);
-    EXPECT_GE(   remaining_time, 1);
+    create_wdx_token_by_default_user_auth(backend, curl_mock, wdx_token, exp_url_token, true);
 
     // Expect token verification via cURL
-    EXPECT_CALL(curl_mock, post_data(exp_url_2, exp_query_1, default_post_content_type, testing::_, testing::_))
+    EXPECT_CALL(curl_mock, post_data(exp_url_intro, exp_query_1, default_post_content_type, testing::_, testing::_))
         .Times(AtLeast(1))
         .WillRepeatedly(WithArg<3>(Invoke(
             [post_result_1, token](std::string const content){
@@ -893,7 +894,7 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_expired_or
     curl::request_result const post_result_2    = { 400, default_result_content_type, result_content_2 };
 
     // Expect refresh grant via cURL
-    EXPECT_CALL(curl_mock, post_data(exp_url_1, exp_query_2, default_post_content_type, testing::_, testing::_))
+    EXPECT_CALL(curl_mock, post_data(exp_url_token, exp_query_2, default_post_content_type, testing::_, testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(WithArg<3>(Invoke([post_result_2, refresh_token](std::string const content){
             EXPECT_NE(std::string::npos, content.find("grant_type="      "refresh_token")) << "Content: " + content;
@@ -901,9 +902,9 @@ TEST_F(oauth2_backend_fixture, authenticate_wdx_token_expired_refresh_expired_or
             return post_result_2;
         })));
 
-    advance_system_time(2);
-    result = backend.authenticate(wdx_token, &remaining_time);
-    EXPECT_FALSE(result.success);
+    uint32_t remaining_time = 0;
+    auto result = backend.authenticate(wdx_token, &remaining_time);
+    EXPECT_FALSE( result.success);
     EXPECT_TRUE( result.token.empty());
     EXPECT_EQ(   remaining_time, 0);
 }

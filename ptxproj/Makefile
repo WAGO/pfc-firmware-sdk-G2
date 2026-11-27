@@ -71,6 +71,8 @@ DIST_TARGETS += $(OUT_DIR)/$(fsbl)
 $(OUT_DIR)/$(fsbl): $(IMAGE_DIR)/$(fsbl) | $(OUT_DIR)
 	@echo "Create cc100 fsbl $(fsbl) by copy: $<"
 	cp $< $@
+else ifeq ($(PLATFORM),elrest-cp410-xtr)
+FIRMWARE_PLATFORM ?= CP410-XTR-Linux
 else
 FIRMWARE_PLATFORM ?= $(PLATFORM)_$(PROJECT)
 endif
@@ -102,7 +104,11 @@ RAUC_UPDATEFILE ?= $(OUT_DIR)/$(FIRMWARE_PLATFORM)_update_$(IMAGE_ID).raucb
 RAUC_UPDATEFILE_ORIGINAL ?= $(PLATFORMDIR)/images/update.raucb
 
 # Lazy packages to build
-ADDITIONAL_PACKAGES ?= $(shell ptxdist print LAZY_PACKAGES-y | sed 's/host-[^ ]*//g' | sed 's/cross-[^ ]*//g')
+# wdx-apitest is excluded, as the buildserver environment is not able to do the required 
+# authenticated git fetch during this makefile based build phase. 
+# wdx-apitest now is instead build as a package using Jenkinsfile directly where the 
+# environment needed for successful git remote operations can be made available.
+ADDITIONAL_PACKAGES ?= $(shell ptxdist print LAZY_PACKAGES-y | sed 's/host-[^ ]*//g' | sed 's/cross-[^ ]*//g' | sed 's/wdx-apitest//g')
 
 # genimage configs
 GENIMAGE_CONFIGS := $(addprefix $(OUT_DIR)/,$(notdir $(wildcard $(IMAGE_DIR)/*.config)))
@@ -302,6 +308,7 @@ $(SBOM): | $(OUT_DIR)
 	@echo "Create SBOM"
 	# Note: base and platform-opengl are meta packages without further information
 	ptxdist package-info `ptxdist print PACKAGES-y | sed -e 's/ base / /g' -e 's/ platform-opengl / /g'` > $(SBOM)
+	$(BUILDSUPPORTDIR)/create_sbom.py --product $(FIRMWARE_PLATFORM) --version $(FIRMWARE_REVISION) $(SBOM) > $(OUT_DIR)/$(FIRMWARE_PLATFORM)_$(IMAGE_ID).bom.json
 
 $(OUT_DIR):
 	mkdir -p $@

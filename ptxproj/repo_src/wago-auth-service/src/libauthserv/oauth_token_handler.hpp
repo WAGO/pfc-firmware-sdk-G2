@@ -52,7 +52,8 @@ public:
     std::string generate_access_token(   uint32_t    const  lifetime_s,
                                          std::string const &client_id,
                                          std::string const &scopes,
-                                         std::string const &user_name) override;
+                                         std::string const &user_name,
+                                         std::string const &refresh_token = "") override;
     std::string generate_refresh_token(  uint32_t    const  lifetime_s,
                                          std::string const &client_id,
                                          std::string const &scopes,
@@ -62,12 +63,17 @@ public:
                                              std::string const &code_verifier) override;
     validation_result validate_access_token( std::string const &token) override;
     validation_result validate_refresh_token(std::string const &token) override;
+    validation_result basic_check_token(     std::string const &token) override;
 
     void revoke_token(std::string const &token) override;
     void revoke_all_tokens() override;
     void cleanup_blacklist() noexcept override;
 
 private:
+    struct internal_validation_result : public validation_result {
+        std::string additional_data;
+        std::string type;
+    };
     token_handler                 token_handler_m;
     std::mutex                    token_blacklist_mutex_m;
     std::map<std::string, time_t> token_blacklist_m;
@@ -78,9 +84,9 @@ private:
                                std::string const &scopes,
                                std::string const &user_name,
                                std::string const &additional_data = "");
-    validation_result validate_token(std::string const &token,
-                                     std::string const &type,
-                                     std::string const &expected_additional_data = "") noexcept;
+    
+    internal_validation_result validate_token(std::string const &token,
+                                              bool               is_basic_validation = false) noexcept;
 };
 
 

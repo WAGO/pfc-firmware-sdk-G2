@@ -1,3 +1,78 @@
+Firmware Release 04.10.06 (32) – CODESYS 3
+
+Engineering by CODESYS IDE V. 3.5 is supported
+Engineering by e!COCKPIT IDE is not supported
+CODESYS 2.3 is not supported
+
+Migration Guide – from e!COCKPIT to CODEYS V3.5:
+• https://techdocs.wago.com/Software/eCOCKPIT_Migration/en-US/index.html#index_content
+
+System:
+[FIXED] WAT-39301 750-8216 PROFIBUS stops after application download or reboot
+[FIXED] WAT-38874 Kernel error – Internal error OOPS [#1] PREEMPT_RT ARM
+[FIXED] WAT-34221 Year 2038 issue (32 bit timestamp overflow after January 2038)
+[NEW] WAT-34809 Persistent logging across system reboot
+      Added support for remote syslog server (RFC5424)
+[NEW] Added support for Post-Quantum Cryptography (PQC)
+[FIXED] WAT-39621 Issue where Docker bridges interfered with IPWatchD
+[NEW] WAT-38669 Added a delayed startup phase when opening serial io-modules
+[FIXED] WAT-39029 No device-specific TLS web server certificate
+[FIXED] WAT-38731 Issue where information in the electronic nameplate could be
+                  lost
+
+Operating System:
+[FIXED] SECURITY CVE-2026-109618, CVE-2026-109619, CVE-2026-80466,
+CVE-2026-78807, CVE-2026-88850, CVE-2023-4089, CVE-2026-98432, CVE-2026-35189,
+CVE-2026-35191, CVE-2026-42772, CVE-2026-54872, CVE-2026-54873, CVE-2026-54875,
+CVE-2026-72897, CVE-2026-75804, CVE-2026-75805, CVE-2026-75806, CVE-2026-77696,
+CVE-2026-84782, CVE-2026-84783, CVE-2026-84784, CVE-2026-93390, CVE-2026-56131,
+CVE-2026-55199, CVE-2026-55200, CVE-2026-47895, CVE-2026-45447, CVE-2026-7168,
+CVE-2026-7009, CVE-2026-6429, CVE-2026-6276, CVE-2026-6253, CVE-2026-5773,
+CVE-2026-5545, CVE-2026-4873, CVE-2026-45186, CVE-2026-40706, CVE-2026-35414,
+CVE-2026-1965, CVE-2026-27171, CVE-2026-22184, CVE-2025-15281, CVE-2026-0915,
+CVE-2025-59375, CVE-2021-40524, CVE-2024-47619, CVE-2025-31133, CVE-2025-52565,
+CVE-2025-52881, CVE-2025-61984, CVE-2025-61985, CVE-2025-9086, CVE-2025-8732,
+CVE-2024-33599, CVE-2024-33600, CVE-2024-33601, CVE-2024-33602, CVE-2024-2961,
+CVE-2023-6779, CVE-2023-6780, CVE-2022-39046, CVE-2025-60753, CVE-2025-5914,
+CVE-2024-57083
+[FIXED] WAT-39617 Improper path validation in netconfd D-Bus methods
+[CHANGED] WAT-39061 Update Linux Kernel to 6.6.151-rt78
+[NEW] Use Yocto toolchain 03.00.05 (GCC 13.4.0, glibc 2.39)
+
+Runtime System:
+[NEW] Runtime update to CODESYS 3.5.22.3
+[FIXED] SECURITY CVE-2025-41660, CVE-2026-3509, CVE-2026-8046, CVE-2026-8047
+[FIXED] WAT-35059 Visu Utils “GetIPv4Address”shows wrong IP-Address
+[FIXED] WAT-37878 Disallowed value assignment to functions with a return value
+[FIXED] WAT-38883 Line breaks in the project description caused an exception
+[NEW] Enhancement in application identification and version tracking
+[KNOWN] For Retain memory is error-free operation only guaranteed when using
+        32-bit data types
+
+Fieldbus Interface & Protocols:
+[FIXED] WAT-37499 CANopen: Wrong value for Sync Cycle Communication 0x1006
+[NEW] WAT-38651 / WAT-38652 PROFINET Device: Added support for MRP and LLDP
+[FIXED] WAT-37121 CANopen: Improved CAN interface robustness against
+                  interruptions and shorts
+[FIXED] WAT-39006 OPC UA: Issue where data change notifications were
+                  sporadically lost
+[FIXED] WAT-38995 OPC UA: MayStringLength didn’t work with symbol configuration
+[FIXED] WAT-39417 PROFIBUS DP device: wrong data size for ARRAY of REAL OUT
+
+Web Based Management:
+[NEW] Remote Syslog server configuration is supported via WBM
+[FIXED] WAT-39028 TLS configuration: “Strong” TLS1.3 only or “Extended
+                  Compatibility” use cipher suite preferred by the server
+[FIXED] WAT-38862 Path traversal vulnerability in download.php
+[NEW] Extended User management
+
+Libraries:
+[FIXED] WAT-38905 WAGOTypesModule_75x_655: Changed interface to
+                  I_ModuleParameterMBX1
+[FIXED] WAT-38559 WagoAppConfigTool: Exception for FbNetworkConfig 64Bit
+
+################################################################################
+
 Firmware Release 04.08.09 (30) – CODESYS 3
 
 Engineering by CODESYS IDE V. 3.5 is supported

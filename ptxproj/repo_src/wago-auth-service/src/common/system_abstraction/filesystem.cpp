@@ -166,7 +166,8 @@ std::unique_ptr<std::iostream> filesystem_impl::open_stream(std::string         
                                                             std::ios_base::openmode        mode)
 {
     auto file_stream = std::make_unique<std::fstream>(file_path,  mode);
-    if (!file_stream->is_open()) {
+    if (!file_stream->is_open())
+    {
         throw std::runtime_error("failed to open \"" + std::string(file_path) + "\"");
     }
     return file_stream;

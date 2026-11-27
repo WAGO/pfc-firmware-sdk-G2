@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,15 +14,18 @@
 #ifndef INC_WAGO_WDX_PARAMETER_SERVICE_FRONTEND_I_HPP_
 #define INC_WAGO_WDX_PARAMETER_SERVICE_FRONTEND_I_HPP_
 
-#include <vector>
-#include <map>
-#include <cstdint>
 #include "wago/wdx/wdmm/parameter_definition.hpp"
 #include "wago/wdx/parameter_instance_id.hpp"
 #include "wago/wdx/parameter_instance_path.hpp"
 #include "wago/wdx/responses.hpp"
 #include "wago/wdx/requests.hpp"
-#include "wago/future.hpp"
+
+#include <wago/future.hpp>
+#include <wc/structuring.h>
+
+#include <vector>
+#include <map>
+#include <cstdint>
 
 namespace wago {
 namespace wdx {
@@ -36,6 +39,8 @@ The Core implementation will not throw, but other implementations, e.g. for IPC 
 
 class parameter_service_frontend_i
 {
+    WC_INTERFACE_CLASS(parameter_service_frontend_i)
+
 public:
     /**
     Returns all present devices as flat list, no matter in which device_collection they are.
@@ -82,8 +87,6 @@ public:
     but this will be only be possible within one device and not all devices will be able to support this.
      */
     virtual wago::future<std::vector<set_parameter_response>> set_parameter_values_by_path(std::vector<value_path_request> value_path_requests) = 0;
-
-    virtual ~parameter_service_frontend_i() noexcept = default;
 };
 
 /**
@@ -91,7 +94,7 @@ public:
  * The Core implementation will not throw, but other implementations, e.g. for IPC might throw if problems occur in the surrounding infrastructure.
  * */
 class frontend_exception : public std::runtime_error {
-    public:
+public:
     using std::runtime_error::runtime_error;
 };
 

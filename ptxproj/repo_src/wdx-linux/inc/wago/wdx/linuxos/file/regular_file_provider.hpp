@@ -14,7 +14,7 @@
 ///
 ///  \author   PEn:  WAGO GmbH & Co. KG
 ///  \author   MaHe: WAGO GmbH & Co. KG
-///  \author   Rhö:  WAGO GmbH & Co. KG
+///  \author   Röh:  WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 #ifndef INC_WAGO_WDX_LINUXOS_FILE_REGULAR_FILE_PROVIDER_HPP_
 #define INC_WAGO_WDX_LINUXOS_FILE_REGULAR_FILE_PROVIDER_HPP_
@@ -140,6 +140,14 @@ public:
     future<bool> is_complete() const override;
     future<void> validate(file_validator validator) const override;
     future<void> finish() override;
+
+    //------------------------------------------------------------------------------
+    /// Cleans up temporary files.
+    /// 
+    /// \param file_path
+    ///   Path to the destination file to clean up the temporary file for.
+    //------------------------------------------------------------------------------
+    static void cleanup_temp_file(std::string const &file_path) noexcept;
 
 private:
     /// Private class implementation.

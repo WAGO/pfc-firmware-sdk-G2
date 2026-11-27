@@ -109,7 +109,7 @@ static constexpr char const json_api_content_type[]                       = JSON
 
 
 static constexpr char const cors_allowed_headers[] = "Accept, Authorization, Content-Length, Content-Type, Wago-Wdx-No-Auth-Popup";
-static constexpr char const cors_exposed_headers[] = "Content-Length, Content-Type, Www-Authenticate, Wago-Wdx-Auth-Token, Wago-Wdx-Auth-Token-Expiration, Wago-Wdx-Auth-Token-Type";
+static constexpr char const cors_exposed_headers[] = "Content-Length, Content-Type, Www-Authenticate, Wago-Wdx-Auth-Methods, Wago-Wdx-Auth-Token, Wago-Wdx-Auth-Token-Expiration, Wago-Wdx-Auth-Token-Type";
 
 
 } // Namespace rest

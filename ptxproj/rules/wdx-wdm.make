@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2021-2025 WAGO GmbH & Co. KG
+# Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 #
 # Contributors:
 #   MaHe: WAGO GmbH & Co. KG
@@ -24,7 +24,7 @@ PACKAGES-$(PTXCONF_WDX_WDM) += wdx-wdm
 # Paths and names
 #
 WDX_WDM_BASE           := wdx-wdm
-WDX_WDM_VERSION        := 1.24.0
+WDX_WDM_VERSION        := 1.52.0
 WDX_WDM                := $(WDX_WDM_BASE)-$(WDX_WDM_VERSION)
 WDX_WDM_SUFFIX         := tar.gz
 WDX_WDM_BUILDCONFIG    := Release

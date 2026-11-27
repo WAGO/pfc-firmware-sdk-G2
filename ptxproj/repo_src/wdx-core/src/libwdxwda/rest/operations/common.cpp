@@ -17,7 +17,9 @@
 ///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "utils.hpp"
 #include "http/cors_handler.hpp"
@@ -31,6 +33,9 @@ namespace wdx {
 namespace wda {
 namespace rest {
 
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 future<unique_ptr<response_i>> operation::options(operation_i *operation, std::shared_ptr<request> req)
 {
     auto response = http::cors_handler::get_options_response(*req, operation->get_allowed_methods());
@@ -130,6 +135,28 @@ future<unique_ptr<response_i>> operation::get_head(operation_i *, std::shared_pt
     response->set_content_type(req->get_serializer().get_content_type());
     std::unique_ptr<response_i> resp = std::move(response);
     return resolved_future(std::move(resp));
+}
+
+future<unique_ptr<response_i>> operation::get_head_from_get(operation_handler_t get_handler, operation_i *operation, std::shared_ptr<request> req)
+{
+    WC_DEBUG_LOG("Derive HEAD operation from GET");
+    
+    auto head_response_promise = std::make_shared<promise<unique_ptr<response_i>>>();
+
+    // Call the GET handler to perform validation and get the response
+    auto get_response_future = get_handler(operation, req);
+
+    // Wait for the GET response and convert it to HEAD response
+    get_response_future.set_notifier([head_response_promise] (auto && get_response) {
+        // Create HEAD response with same status code and headers as GET response  
+        auto head_response = std::make_unique<http::head_response>(get_response->get_status_code(), get_response->get_response_header());
+        head_response_promise->set_value(std::move(head_response));
+    });
+    get_response_future.set_exception_notifier([head_response_promise](auto && e_ptr) {
+        head_response_promise->set_exception(std::move(e_ptr));
+    });
+
+    return head_response_promise->get_future();
 }
 
 } // Namespace rest

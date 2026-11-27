@@ -20,7 +20,8 @@
 //------------------------------------------------------------------------------
 #include "oauth_error.hpp"
 #include "error_document.hpp"
-#include "utils/url_encode.hpp"
+
+#include <wc/url_encode.h>
 
 #include <sstream>
 
@@ -109,7 +110,7 @@ oauth_error::oauth_error(error_type  type,
 
 error_document oauth_error::get_as_document() const
 {
-    return error_document(status_code_m, type_m, encode_description_for_body(description_m), encode_url(uri_m));
+    return error_document(status_code_m, type_m, encode_description_for_body(description_m), wc_url_encode(uri_m));
 }
 
 std::string oauth_error::get_as_query() const
@@ -168,11 +169,11 @@ std::string build_url_message(std::string const &error,
     std::string message = "error=" + error; // No need to encode, error string was defined internally on construction
     if(!error_description.empty())
     {
-        message += "&" "error_description=" + encode_url(error_description);
+        message += "&" "error_description=" + wc_url_encode(error_description);
     }
     if(!error_uri.empty())
     {
-        message += "&" "error_uri=" + encode_url(error_uri);
+        message += "&" "error_uri=" + wc_url_encode(error_uri);
     }
 
     return message;

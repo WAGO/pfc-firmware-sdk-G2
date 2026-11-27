@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config HW_EVENT_LISTENER
+	tristate
+	prompt "hw_event_listener"
+	help
+	  FIXME

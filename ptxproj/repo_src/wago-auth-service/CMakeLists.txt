@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 
 # determine cmake project version from VERSION file
 file(STRINGS "VERSION" PROJECT_VERSION_FROM_FILE)
-if(PROJECT_VERSION_FROM_FILE MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)(-(.+))?$")
+if(PROJECT_VERSION_FROM_FILE MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)([-+](.+))?$")
     set(PROJECT_VERSION_NUMBERS "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}") 
     set(PROJECT_VERSION_REVISION "${CMAKE_MATCH_5}")
     set(FULL_PROJECT_VERSION "${PROJECT_VERSION_FROM_FILE}") 
@@ -18,6 +18,13 @@ project(auth-service
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# General compile options
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_compile_options(-O0)
+else()
+    add_compile_options(-DNDEBUG)
+endif()
 
 option(WITHOUT_TEST "Disable unit test" OFF)
 option(WITH_CPPTEST "Enable Parasoft C/C++test target" OFF)
@@ -40,6 +47,7 @@ if(WWW_LOCATION STREQUAL OFF)
     message(FATAL_ERROR "WWW_LOCATION must have a target path value")
 endif()
 option(FETCH_DEPENDENCIES "Download dependencies locally" OFF)
+option(DISABLE_TSR_OUTPUT "Disable TSR output from unit tests" OFF)
 
 find_program(CCACHE_FOUND ccache)
 if(CCACHE_FOUND)
@@ -48,20 +56,23 @@ endif(CCACHE_FOUND)
 
 # Enable C/C++test target
 if(WITH_CPPTEST)
-    set(CPPTEST_VERSION  "2024.2.0")
-    set(CPPTEST_COMPILER gcc_13-aarch64)
-    find_package(cpptest)
+    if(PROJECT_IS_TOP_LEVEL)
+        list(APPEND CPPTEST_ADDITIONAL_OPTS "-exclude" "/**/_deps/**")
+        include(tools/cmake/CppTestWrapperHelper.cmake)
+        # override target specified by library
+        add_custom_target(lint DEPENDS cpptest-wagoseicertcpp) # Run only a subset of all possible analysis rules, taken from `cmake-run-cpptests.bbclass`.
+    endif(PROJECT_IS_TOP_LEVEL)
 endif(WITH_CPPTEST)
 
 # System dependencies
-find_package(nlohmann_json)
-find_package(CURL)
-find_package(OpenSSL)
-find_package(PkgConfig)
+find_package(nlohmann_json REQUIRED)
+find_package(CURL REQUIRED)
+find_package(OpenSSL REQUIRED)
+find_package(PkgConfig REQUIRED)
 pkg_check_modules(FCGI REQUIRED fcgi)
 pkg_check_modules(PAM REQUIRED pam)
 if(WITH_SYSTEMD_INTEGRATION)
-    pkg_check_modules(SYSTEMD REQUIRED systemd)
+    pkg_check_modules(SYSTEMD REQUIRED libsystemd)
     set(systemd_libs ${SYSTEMD_LIBRARIES})
 endif()
 set(fcgi_libs ${FCGI_LIBRARIES})
@@ -90,33 +101,31 @@ else()
     FetchContent_Declare(
         wdx-core
         GIT_REPOSITORY git@svgithub01001.wago.local:BU-Automation/wdx-core.git
-        GIT_TAG        4488307c92934a479f28873f5c7dcdfb1180350e # v2.0.0-alpha.11
-        DOWNLOAD_EXTRACT_TIMESTAMP true
-        USES_TERMINAL_DOWNLOAD true
+        GIT_TAG        71f30d7d4e280d0c46f90cef58ba5ac56a86d852 # v2.11.9
     )
     FetchContent_Declare(
         wdx-linux
         GIT_REPOSITORY git@svgithub01001.wago.local:BU-Automation/wdx-linux.git
-        GIT_TAG        b710b690010f19ecdfa1b030d200c6d55b4b512f # v2.0.0-alpha.15
-        DOWNLOAD_EXTRACT_TIMESTAMP true
-        USES_TERMINAL_DOWNLOAD true
+        GIT_TAG        8cc9f8c672fb2a40b380723ac73083a0a9f5787c # v2.4.2
     )
     FetchContent_Declare(
         common-header
         GIT_REPOSITORY git@svgithub01001.wago.local:BU-Automation/common-header.git
-        GIT_TAG        4f53583e476acc563ef6a4612ade76a89e810239 # v2.3.0
-        DOWNLOAD_EXTRACT_TIMESTAMP true
-        USES_TERMINAL_DOWNLOAD true
+        GIT_TAG        fd3b9889f3e65d69268ac9630f210ca6b88fc5ad # 2.6.5
+    )
+    FetchContent_Declare(
+        pfc-wstd
+        GIT_REPOSITORY git@svgithub01001.wago.local:BU-Automation/pfc-wstd.git
+        GIT_TAG        102ed06688e001be776140b28f7cf7ba7cbb2738 # 2.12.0
     )
     FetchContent_Declare(
         daemon-utils
         GIT_REPOSITORY git@svgithub01001.wago.local:BU-Automation/daemon-utils.git
-        GIT_TAG        d854ee352cf3f29c6260c52cc96fc167e0e6a59c # v2.5.0
-        DOWNLOAD_EXTRACT_TIMESTAMP true
-        USES_TERMINAL_DOWNLOAD true
+        GIT_TAG        59f581b34afe0dce64e1799cbbe1fa8f2a209074 # v2.5.3
     )
-    FetchContent_MakeAvailable(wdx-core wdx-linux common-header daemon-utils)
+    FetchContent_MakeAvailable(wdx-core wdx-linux common-header pfc-wstd daemon-utils)
     set(common_header libcommonheader)
+    set(pfc_wstd wstd)
     set(wdxcore_libs wdxcore)
     set(wdxtest_libs wdxtest)
     set(wdxlinuxoscom_libs wdxlinuxoscom)
@@ -130,7 +139,7 @@ set(THREADS_PREFER_PTHREAD_FLAG ON)
 find_package(Threads REQUIRED)
 
 # libauthserv: static library
-set(IMPLEMENTED_AUTH_API_VERSION 1.2.0)
+set(IMPLEMENTED_AUTH_API_VERSION 1.3.1)
 set(authserv_lib_target authserv)
 set(wago_logging_lib_description "Library for creation of parameter service processes.")
 file(GLOB_RECURSE sources src/libauthserv/*.cpp
@@ -139,7 +148,7 @@ file(GLOB_RECURSE sources src/libauthserv/*.cpp
                           src/common/**/*.cpp)
 add_library(${authserv_lib_target} STATIC ${sources})
 set(authserv_pc_req_public "${authserv_pc_req_public} wdxcore libwdxlinuxoscom libwagoprivileges libwagocrypto openssl fcgi pam")
-target_link_libraries(${authserv_lib_target} PUBLIC ${wdxcore_libs} ${wdxlinuxoscom_libs} ${wago_privileges_libs} ${wago_crypto_libs} OpenSSL::SSL OpenSSL::Crypto ${fcgi_libs} ${pam_libs})
+target_link_libraries(${authserv_lib_target} PUBLIC ${wdxcore_libs} ${pfc_wstd} ${wdxlinuxoscom_libs} ${wago_privileges_libs} ${wago_crypto_libs} OpenSSL::SSL OpenSSL::Crypto ${fcgi_libs} ${pam_libs})
 target_link_libraries(${authserv_lib_target} PRIVATE nlohmann_json::nlohmann_json)
 target_compile_definitions(${authserv_lib_target} PRIVATE 
     AUTH_API_VERSION=\"${IMPLEMENTED_AUTH_API_VERSION}\"
@@ -176,7 +185,7 @@ file(GLOB_RECURSE authd_sources CONFIGURE_DEPENDS src/authd/*.cpp
                                                   src/common/*.cpp
                                                   src/common/**/*.cpp)
 add_executable(authd ${authd_sources})
-target_link_libraries(authd PRIVATE ${authserv_lib_target} ${wdxlinuxoscom_libs} ${wago_logging_libs} ${wago_privileges_libs} ${wago_optparsing_libs} ${pam_libs} Threads::Threads)
+target_link_libraries(authd PRIVATE atomic ${authserv_lib_target} ${wdxlinuxoscom_libs} ${wago_logging_libs} ${wago_privileges_libs} ${wago_optparsing_libs} ${pam_libs} Threads::Threads)
 set_target_properties(authd PROPERTIES EXPORT_COMPILE_COMMANDS ON)
 if(WITH_SYSTEMD_INTEGRATION)
     target_link_libraries(authd PRIVATE ${systemd_libs})
@@ -225,6 +234,7 @@ if(NOT(WITHOUT_TEST))
         AUTH_API_VERSION=\"${IMPLEMENTED_AUTH_API_VERSION}\"
         AUTHSERV_VERSION=${FULL_PROJECT_VERSION}
         HTML_TEMPLATE_LOCATION=\"${HTML_TEMPLATE_LOCATION}\"
+        DISABLE_TSR_OUTPUT=$<IF:$<BOOL:${DISABLE_TSR_OUTPUT}>,true,false>
     )
     if(WITH_SYSTEMD_INTEGRATION)
         target_compile_definitions(${authserv_lib_target}_test PRIVATE 
@@ -232,6 +242,9 @@ if(NOT(WITHOUT_TEST))
         )
     endif()
     gtest_discover_tests(${authserv_lib_target}_test XML_OUTPUT_DIR "${CMAKE_BINARY_DIR}/test-results")
+    if(PROJECT_IS_TOP_LEVEL)
+        add_custom_target(check DEPENDS ${authserv_lib_target}_test COMMAND ${CMAKE_BINARY_DIR}/${authserv_lib_target}_test --gtest_output=xml:${CMAKE_BINARY_DIR}/test-results.xml)
+    endif(PROJECT_IS_TOP_LEVEL)
 
     # Add memcheck target to run valgrind on all test executables
     find_program(VALGRIND_EXECUTABLE valgrind)
@@ -250,7 +263,7 @@ if(NOT(WITHOUT_TEST))
         
         # List of all test targets
         set(TEST_TARGETS
-            authserv_test
+            ${authserv_lib_target}_test
         )
         
         # Create individual memcheck targets for each test using foreach loop
@@ -279,19 +292,20 @@ if(NOT(WITHOUT_TEST))
         message(WARNING "valgrind not found, memcheck target will not be available")
     endif()
 
-    # FIXME: Repair coverage
-    # if(WITH_COVERAGE)
-    #     list(APPEND CMAKE_PREFIX_PATH "cmake")
-    #     find_package(CodeCoverage)
-    #     # Enable GCC code coverage
-    #     append_coverage_compiler_flags()
-    #     # Define target `coverage`.
-    #     setup_target_for_coverage_gcovr(
-    #         NAME coverage
-    #         EXECUTABLE ${authserv_lib_target}_test
-    #         EXCLUDE "test-*/*" "inc/*" # do not count test sources or headers towards coverage
-    #         )
-    # endif()
+    if(WITH_COVERAGE AND PROJECT_IS_TOP_LEVEL)
+        list(APPEND CMAKE_PREFIX_PATH "cmake")
+        find_package(CodeCoverage)
+        # Enable GCC code coverage
+        append_coverage_compiler_flags()
+        # Define target `coverage`.
+        if(PROJECT_IS_TOP_LEVEL)
+            setup_target_for_coverage_gcovr(
+                NAME coverage
+                EXECUTABLE ${authserv_lib_target}_test
+                EXCLUDE "test-*/*" "inc/*" # do not count test sources or headers towards coverage
+                )
+        endif()
+    endif()
 
 endif()
 

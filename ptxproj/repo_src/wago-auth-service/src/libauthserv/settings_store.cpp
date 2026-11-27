@@ -389,7 +389,8 @@ settings_store_i::oauth_client settings_store::create_client(std::string const &
         }
     }
 
-    if (std::find(grant_types.begin(), grant_types.end(), grant_type_code) != grant_types.end() && redirect_uri == "") {
+    if (std::find(grant_types.begin(), grant_types.end(), grant_type_code) != grant_types.end() && redirect_uri == "")
+    {
         throw std::runtime_error("Invalid client config \"" + config_file_path + "\": Parameter \"redirect_uri\" must be provided for grant type \"" + grant_type_code + "\".");
     }
 
@@ -555,10 +556,12 @@ bool validate_global_config(settings_store_i::global_config_map &config_settings
 
     if (!correct_wrong_values && !error_messages_out.empty()) { return false; }
 
-    if(auth_code_lifetime_s < 1) {
+    if(auth_code_lifetime_s < 1)
+    {
         error_messages_out.emplace(settings_store::auth_code_lifetime,
                                    std::string("Has to be at least 1"));
-        if (correct_wrong_values) {
+        if (correct_wrong_values)
+        {
             auth_code_lifetime_s = settings_store_i::auth_code_lifetime_default;
         }
     }
@@ -568,7 +571,8 @@ bool validate_global_config(settings_store_i::global_config_map &config_settings
                                    std::string("Has to be 0.5x '") + get_global_name(settings_store::access_token_lifetime) + "' at most");
         error_messages_out.emplace(settings_store::access_token_lifetime,
                                    std::string("Has to be 2x '") + get_global_name(settings_store::auth_code_lifetime) + "' at least");
-        if (correct_wrong_values) {
+        if (correct_wrong_values)
+        {
             auth_code_lifetime_s = settings_store_i::auth_code_lifetime_default;
             access_token_lifetime_s = settings_store_i::access_token_lifetime_default;
             refresh_token_lifetime_s = settings_store_i::refresh_token_lifetime_default;
@@ -580,7 +584,8 @@ bool validate_global_config(settings_store_i::global_config_map &config_settings
                                    std::string("Has to be 0.5x '") + get_global_name(settings_store::refresh_token_lifetime) + "' at most");
         error_messages_out.emplace(settings_store::refresh_token_lifetime,
                                    std::string("Has to be 2x '") + get_global_name(settings_store::access_token_lifetime) + "' at least");
-        if (correct_wrong_values) {
+        if (correct_wrong_values)
+        {
             auth_code_lifetime_s = settings_store_i::auth_code_lifetime_default;
             access_token_lifetime_s = settings_store_i::access_token_lifetime_default;
             refresh_token_lifetime_s = settings_store_i::refresh_token_lifetime_default;

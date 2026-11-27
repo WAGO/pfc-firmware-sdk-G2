@@ -24,6 +24,7 @@
 #include "api.h"
 
 #include <wc/structuring.h>
+#include <cstdint>
 #include <string>
 #include <functional>
 #include <vector>

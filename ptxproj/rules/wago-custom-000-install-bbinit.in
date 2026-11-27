@@ -48,7 +48,13 @@ config WAGO_CUSTOM_MOUNTHD2_BBINIT_LINK
 	string
 	depends on WAGO_CUSTOM_ROOTFS_MOUNTHD2_STARTSCRIPT
 	prompt "mounthd2"
-	default "S14_mounthd2"
+	default "S08_mounthd2"
+
+config WAGO_CUSTOM_PERSISTENT_LOGGING_BBINIT_LINK
+	string
+	depends on WAGO_CUSTOM_ROOTFS_MOUNTHD2_STARTSCRIPT
+	prompt "persistent_logging"
+	default "S09_persistent_logging"
 
 config WAGO_CUSTOM_PERMISSIONS_BBINIT_LINK
 	string

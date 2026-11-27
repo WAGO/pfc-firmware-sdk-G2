@@ -20,15 +20,15 @@ PACKAGES-$(PTXCONF_LIGHTTPD) += lighttpd
 #
 # Paths and names
 #
-LIGHTTPD_BASE_VERSION  := 1.4.76
-LIGHTTPD_WAGO_VERSION  := wago2
+LIGHTTPD_BASE_VERSION  := 1.4.85
+LIGHTTPD_WAGO_VERSION  := wago1
 LIGHTTPD_VERSION       := $(LIGHTTPD_BASE_VERSION)+$(LIGHTTPD_WAGO_VERSION)
 LIGHTTPD_ARCHIVE_NAME  := lighttpd-$(LIGHTTPD_BASE_VERSION)
 LIGHTTPD               := lighttpd-$(LIGHTTPD_VERSION)
 LIGHTTPD_SUFFIX        := tar.xz
 LIGHTTPD_URL           := https://download.lighttpd.net/lighttpd/releases-1.4.x/$(LIGHTTPD_ARCHIVE_NAME).$(LIGHTTPD_SUFFIX)
 LIGHTTPD_SOURCE        := $(SRCDIR)/$(LIGHTTPD_ARCHIVE_NAME).$(LIGHTTPD_SUFFIX)
-LIGHTTPD_MD5           := f9018cda389b1aa6dae4c5f962c20825
+LIGHTTPD_MD5           := d8b436e0688a09594fc292ad18fb6eb5
 LIGHTTPD_DIR           := $(BUILDDIR)/$(LIGHTTPD)
 LIGHTTPD_LICENSE       := BSD-3-Clause AND BSD-2-Clause AND OML AND RSA-MD AND Apache-2.0
 LIGHTTPD_LICENSE_FILES := \
@@ -45,7 +45,6 @@ LIGHTTPD_CONF_TOOL	:= meson
 LIGHTTPD_CONF_OPT	:= \
 	$(CROSS_MESON_USR) \
 	-D build_extra_warnings=true \
-	-D with_libev=disabled \
 	-D with_mysql=disabled \
 	-D with_pgsql=disabled \
 	-D with_dbi=disabled \

@@ -34,9 +34,9 @@
 // include files
 //------------------------------------------------------------------------------
 #include "files/file_operation.hpp"
-
 #include "mocks/mock_file_api.hpp"
 #include "mocks/mock_request.hpp"
+#include "common/log.hpp"
 
 #include <wc/structuring.h>
 #include <gtest/gtest.h>
@@ -46,6 +46,7 @@
 #include <mutex>
 #include <queue>
 #include <chrono>
+#include <sstream>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -172,6 +173,8 @@ protected:
 
     void SetUp() override
     {
+        current_log_mode = lax;
+
         request_mock = std::make_unique<mock_request>();
         request_mock->set_default_expectations();
 
@@ -938,6 +941,137 @@ protected:
 
         wait_for_threads_to_finish();
     }
+
+    void test_set_file_content_request_error(http_method         method,
+                                             std::string         content_type,
+                                             std::string         content_length,
+                                             http_status_code    expected_status_code,
+                                             bool                has_content_range = false)
+    {
+        std::string test_file_id = "test_file_id";
+
+        EXPECT_CALL(*request_mock, get_content_length())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(content_length.c_str()));
+        if(!content_type.empty())
+        {
+            EXPECT_CALL(*request_mock, get_content_type())
+                .Times(AtLeast(1))
+                .WillRepeatedly(Return(content_type.c_str()));
+            EXPECT_CALL(*request_mock, get_method())
+                .Times(AtLeast(1))
+                .WillRepeatedly(Return(method));
+        }
+        if(has_content_range)
+        {
+            EXPECT_CALL(*request_mock, has_http_header(::testing::StrEq("Content-Range")))
+                .Times(AtLeast(1))
+                .WillRepeatedly(Return(true));
+        }
+        add_response_expectations(expected_status_code);
+        EXPECT_CALL(*request_mock, destructor())
+            .Times(Exactly(1));
+        {
+            file_operation operation(file_api_mock);
+            operation.set_file_content(test_file_id, std::move(request_mock));
+        }
+    }
+
+    void test_set_file_content_multipart_body(std::string      body,
+                                              http_status_code expected_status_code,
+                                              std::string      boundary = "myboundary")
+    {
+        std::string        test_file_id        = "test_file_id";
+        std::string        test_content_type   = std::string(multipart_content_type) + "; boundary=" + boundary;
+        std::string        test_content_length = std::to_string(body.size());
+        std::istringstream test_content_stream(body);
+
+        EXPECT_CALL(*request_mock, get_content_length())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(test_content_length.c_str()));
+        EXPECT_CALL(*request_mock, get_content_type())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(test_content_type.c_str()));
+        EXPECT_CALL(*request_mock, get_method())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(http_method::patch));
+        EXPECT_CALL(*request_mock, get_content_stream())
+            .Times(Exactly(1))
+            .WillRepeatedly(Invoke([&test_content_stream]() -> std::istream& {
+                return test_content_stream;
+            }));
+        add_response_expectations(expected_status_code);
+        EXPECT_CALL(*request_mock, destructor())
+            .Times(Exactly(1));
+        {
+            file_operation operation(file_api_mock);
+            operation.set_file_content(test_file_id, std::move(request_mock));
+        }
+    }
+
+    void test_set_file_content_multipart_file_api_error(wago::wdx::status_codes  file_get_info_status,
+                                                        wago::wdx::status_codes  file_create_status,
+                                                        http_status_code         expected_status_code)
+    {
+        std::string test_file_id  = "test_file_id";
+        std::string test_boundary = "myboundary";
+        std::string body = "--" + test_boundary + "\r\n"
+                           "Content-Range: bytes 0-1023/1024\r\n"
+                           "Content-Type: application/octet-stream\r\n"
+                           "\r\n";
+        body.append(1024, 'A');
+        body += "\r\n--" + test_boundary + "--\r\n";
+
+        std::string        test_content_type   = std::string(multipart_content_type) + "; boundary=" + test_boundary;
+        std::string        test_content_length = std::to_string(body.size());
+        std::istringstream test_content_stream(body);
+
+        bool file_get_info_fails = wago::wdx::has_error(file_get_info_status);
+
+        EXPECT_CALL(*file_api_mock, file_get_info(test_file_id))
+            .Times(Exactly(1))
+            .WillRepeatedly(Invoke([file_get_info_status](file_id) {
+                if(wago::wdx::has_error(file_get_info_status))
+                {
+                    file_info_response resp;
+                    resp.status = file_get_info_status;
+                    return wago::resolved_future(std::move(resp));
+                }
+                return wago::resolved_future(file_info_response(0));
+            }));
+        if(!file_get_info_fails)
+        {
+            EXPECT_CALL(*file_api_mock, file_create(test_file_id, 1024u))
+                .Times(Exactly(1))
+                .WillRepeatedly(Invoke([file_create_status](file_id, uint64_t) {
+                    wago::wdx::response res;
+                    res.status = file_create_status;
+                    return wago::resolved_future(std::move(res));
+                }));
+        }
+
+        EXPECT_CALL(*request_mock, get_content_length())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(test_content_length.c_str()));
+        EXPECT_CALL(*request_mock, get_content_type())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(test_content_type.c_str()));
+        EXPECT_CALL(*request_mock, get_method())
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(http_method::patch));
+        EXPECT_CALL(*request_mock, get_content_stream())
+            .Times(Exactly(1))
+            .WillRepeatedly(Invoke([&test_content_stream]() -> std::istream& {
+                return test_content_stream;
+            }));
+        add_response_expectations(expected_status_code);
+        EXPECT_CALL(*request_mock, destructor())
+            .Times(Exactly(1));
+        {
+            file_operation operation(file_api_mock);
+            operation.set_file_content(test_file_id, std::move(request_mock));
+        }
+    }
 };
 
 static void compare_memory(uint8_t const *data_begin,
@@ -1600,6 +1734,110 @@ TEST_F(file_operation_fixture, write_file_get_file_info_error_fallback)
 - get_file_content
     -> PUT Ungültiger Accept header im request -> 406
 */
+
+//------------------------------------------------------------------------------
+// Multipart Chunk-Upload (PATCH) error path tests
+//------------------------------------------------------------------------------
+
+// Content-Length validation
+TEST_F(file_operation_fixture, write_file_patch_empty_content_length)
+{
+    test_set_file_content_request_error(http_method::patch, "", "", http_status_code::length_required);
+}
+
+TEST_F(file_operation_fixture, write_file_patch_non_numeric_content_length)
+{
+    test_set_file_content_request_error(http_method::patch, "", "abc", http_status_code::bad_request);
+}
+
+// Method / Content-Type mismatch
+TEST_F(file_operation_fixture, write_file_put_with_multipart_content_type)
+{
+    test_set_file_content_request_error(http_method::put,
+                                        std::string(multipart_content_type) + "; boundary=abcdef",
+                                        "1024",
+                                        http_status_code::unsupported_media_type);
+}
+
+TEST_F(file_operation_fixture, write_file_patch_with_octet_stream_content_type)
+{
+    test_set_file_content_request_error(http_method::patch, binary_content_type, "1024",
+                                        http_status_code::unsupported_media_type);
+}
+
+// PUT with Content-Range header (explicitly forbidden)
+TEST_F(file_operation_fixture, write_file_put_with_content_range_header)
+{
+    test_set_file_content_request_error(http_method::put, binary_content_type, "1024",
+                                        http_status_code::bad_request, true);
+}
+
+// PATCH with multipart/byteranges but without boundary definition
+TEST_F(file_operation_fixture, write_file_range_no_boundary_in_content_type)
+{
+    test_set_file_content_request_error(http_method::patch, multipart_content_type, "1024",
+                                        http_status_code::bad_request);
+}
+
+// PATCH multipart body parsing errors
+TEST_F(file_operation_fixture, write_file_range_wrong_boundary_in_body)
+{
+    test_set_file_content_multipart_body(
+        "--wrong_boundary\r\nContent-Range: bytes 0-1023/1024\r\nContent-Type: application/octet-stream\r\n\r\n",
+        http_status_code::bad_request, "correct_boundary");
+}
+
+TEST_F(file_operation_fixture, write_file_range_missing_content_type_in_part)
+{
+    test_set_file_content_multipart_body(
+        "--myboundary\r\nContent-Range: bytes 0-1023/1024\r\n\r\ndata",
+        http_status_code::bad_request);
+}
+
+TEST_F(file_operation_fixture, write_file_range_missing_content_range_in_part)
+{
+    test_set_file_content_multipart_body(
+        "--myboundary\r\nContent-Type: application/octet-stream\r\n\r\ndata",
+        http_status_code::bad_request);
+}
+
+TEST_F(file_operation_fixture, write_file_range_missing_both_headers_in_part)
+{
+    test_set_file_content_multipart_body(
+        "--myboundary\r\n\r\ndata",
+        http_status_code::bad_request);
+}
+
+TEST_F(file_operation_fixture, write_file_range_malformed_part_header)
+{
+    test_set_file_content_multipart_body(
+        "--myboundary\r\nThis-Is-Not-A-Valid-Header\r\n\r\ndata",
+        http_status_code::bad_request);
+}
+
+TEST_F(file_operation_fixture, write_file_range_wildcard_file_size_in_content_range)
+{
+    test_set_file_content_multipart_body(
+        "--myboundary\r\nContent-Range: bytes 0-1023/*\r\nContent-Type: application/octet-stream\r\n\r\ndata",
+        http_status_code::length_required);
+}
+
+// PATCH multipart file API errors
+TEST_F(file_operation_fixture, write_file_range_multipart_file_get_info_error)
+{
+    test_set_file_content_multipart_file_api_error(
+        wago::wdx::status_codes::unknown_file_id,
+        wago::wdx::status_codes::success,
+        http_status_code::not_found);
+}
+
+TEST_F(file_operation_fixture, write_file_range_multipart_file_create_error)
+{
+    test_set_file_content_multipart_file_api_error(
+        wago::wdx::status_codes::success,
+        wago::wdx::status_codes::file_size_exceeded,
+        http_status_code::bad_request);
+}
 
 
 //---- End of source file ------------------------------------------------------

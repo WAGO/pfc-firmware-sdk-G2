@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -58,6 +58,8 @@ constexpr char const oauth2_token_path_default[]                                
 constexpr char const oauth2_verify_access_path_default[]                         = "/auth/verify";
 constexpr char const oauth2_client_id_default[]                                  = "paramd";
 constexpr char const oauth2_client_secret_default[]                              = "";
+constexpr char const wdx_token_lifetime_default[]                                = "300"; // seconds -> equal to 5 minutes
+constexpr char const wdx_token_min_renewal_age_default[]                         = "60"; // seconds -> equal to 1 minute
 
 std::mutex config_file_mutex;
 }
@@ -145,7 +147,8 @@ void settings_store::write_setting(std::string const &key,
     if(    (key == file_api_upload_id_timeout)
         || (key == run_result_timeout))
     {
-        try {
+        try
+        {
             auto numeric_value = std::stoul(value);
             if (numeric_value > UINT16_MAX)
             {
@@ -223,7 +226,9 @@ bool setting_exists(std::string const &key)
         || (key == settings_store::oauth2_token_path)
         || (key == settings_store::oauth2_verify_access_path)
         || (key == settings_store::oauth2_client_id)
-        || (key == settings_store::oauth2_client_secret);
+        || (key == settings_store::oauth2_client_secret)
+        || (key == settings_store::wdx_token_lifetime)
+        || (key == settings_store::wdx_token_min_renewal_age);
 }
 
 std::string get_default(std::string const &key)
@@ -252,12 +257,21 @@ std::string get_default(std::string const &key)
     {
         return oauth2_verify_access_path_default;
     }
-    else if (key == settings_store::oauth2_client_id) {
+    else if (key == settings_store::oauth2_client_id)
+    {
         return oauth2_client_id_default;
     }
     else if (key == settings_store::oauth2_client_secret)
     {
         return oauth2_client_secret_default;
+    }
+    else if (key == settings_store::wdx_token_lifetime)
+    {
+        return wdx_token_lifetime_default;
+    }
+    else if (key == settings_store::wdx_token_min_renewal_age)
+    {
+        return wdx_token_min_renewal_age_default;
     }
     else
     {

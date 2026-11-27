@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,10 +14,13 @@
 #ifndef INC_WAGO_WDX_BASE_PARAMETER_PROVIDER_HPP_
 #define INC_WAGO_WDX_BASE_PARAMETER_PROVIDER_HPP_
 
+#include "wago/wdx/parameter_provider_i.hpp"
+
+#include <wc/structuring.h>
+
 #include <string>
 #include <vector>
 #include <memory>
-#include "wago/wdx/parameter_provider_i.hpp"
 
 namespace wago {
 namespace wdx {
@@ -27,7 +30,13 @@ Simple implementation of `parameter_provider_i` that does just enough to satisfy
  */
 class base_parameter_provider : public parameter_provider_i
 {
-    public:
+protected:
+    // This provider is not meant to be used directly, but to be derived from. Therefore, the constructor is protected.
+    base_parameter_provider() = default;
+
+public:
+    WC_DEFAULT_FIVE(base_parameter_provider, override)
+
     std::string display_name() override;
 
     wago::future<std::vector<value_response>> get_parameter_values(std::vector<parameter_instance_id> parameter_ids) override;

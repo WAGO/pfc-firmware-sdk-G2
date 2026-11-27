@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,12 +14,15 @@
 #ifndef INC_WAGO_WDX_PARAMETER_PROVIDER_I_HPP_
 #define INC_WAGO_WDX_PARAMETER_PROVIDER_I_HPP_
 
-#include <vector>
 #include "wago/wdx/parameter_instance_id.hpp"
 #include "wago/wdx/responses.hpp"
 #include "wago/wdx/requests.hpp"
-#include <wago/future.hpp>
 #include "wago/wdx/file_transfer/file_transfer_definitions.hpp"
+
+#include <wago/future.hpp>
+#include <wc/structuring.h>
+
+#include <vector>
 
 namespace wago {
 namespace wdx {
@@ -31,6 +34,8 @@ namespace wdx {
 */
 class parameter_provider_i
 {
+    WC_INTERFACE_CLASS(parameter_provider_i)
+
 public:
 
     /**
@@ -149,8 +154,6 @@ public:
     - Any unexpected error in the ParameterProvider itself: `status_codes::internal_error`
     */
     virtual future<response> remove_parameter_upload_id(file_id id, parameter_id_t context) = 0;
-
-    virtual ~parameter_provider_i() noexcept = default;
 };
 
 }

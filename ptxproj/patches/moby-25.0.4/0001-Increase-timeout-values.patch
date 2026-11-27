@@ -1,0 +1,29 @@
+From: "Ristok, Anatolij" <ark@mm-software.com>
+Date: Tue, 4 Nov 2025 10:21:54 +0100
+Subject: [PATCH] Increase timeout values
+
+- Required to start containerd when CPU load is too high
+- observed debug output like 'failed to start containerd: timeout waiting for containerd to start'
+- observed ~12.5 seconds after 'containerd not running, starting managed containerd'
+- in case CPU load is high, observed containerd startup took ~20 seconds
+---
+ libcontainerd/supervisor/remote_daemon.go | 6 +++---
+ 1 file changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/libcontainerd/supervisor/remote_daemon.go b/libcontainerd/supervisor/remote_daemon.go
+index 10a8a4fda77a..d22fce8228e6 100644
+--- a/libcontainerd/supervisor/remote_daemon.go
++++ b/libcontainerd/supervisor/remote_daemon.go
+@@ -26,9 +26,9 @@ import (
+ 
+ const (
+ 	maxConnectionRetryCount = 3
+-	healthCheckTimeout      = 3 * time.Second
+-	shutdownTimeout         = 15 * time.Second
+-	startupTimeout          = 15 * time.Second
++	healthCheckTimeout      = 15 * time.Second
++	shutdownTimeout         = 60 * time.Second
++	startupTimeout          = 60 * time.Second
+ 	configFile              = "containerd.toml"
+ 	binaryName              = "containerd"
+ 	pidFile                 = "containerd.pid"

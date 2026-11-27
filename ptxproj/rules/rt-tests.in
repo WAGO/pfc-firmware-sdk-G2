@@ -6,6 +6,7 @@ menuconfig RT_TESTS
 	select LIBC_RT
 	select LIBC_DL
 	select GCCLIBS_GCC_S if RT_TESTS_RT_MIGRATE_TEST
+	select HOST_SYSTEM_PYTHON
 	prompt "rt-tests                      "
 	help
 	  Test programs for rt kernels

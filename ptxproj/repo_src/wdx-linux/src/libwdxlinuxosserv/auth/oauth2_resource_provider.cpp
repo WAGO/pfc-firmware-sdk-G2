@@ -100,7 +100,7 @@ oauth2_resource_provider::verify_result oauth2_resource_provider::access_token_v
         std::string const post_data = "token_type_hint=access_token"
                                       "&token=" + access_token;
         std::string const url = server_origin_m + verify_path_m;
-        wc_log(log_level_t::info, ("Send POST with password credentials to OAuth 2 server (" + url + ")").c_str());
+        wc_log(log_level_t::info, ("Send POST with access token to OAuth 2 server (" + url + ")").c_str());
         auto post_result = sal::curl::get_instance().post_data(url,
                                                                "",
                                                                form_data_content_type,
@@ -143,6 +143,7 @@ bool is_expected_content_type(std::string const &candidate)
 
 oauth2_resource_provider::verify_result evaluate_verify_result(sal::curl::request_result const &request_result)
 {
+    wc_log(log_level_t::debug, "OAuth verify result: HTTP " + std::to_string(request_result.http_code) + ", content-type: " + request_result.content_type);
     WC_DEBUG_LOG(("Result data: " + request_result.data).c_str());
     if(request_result.http_code >= 400)
     {

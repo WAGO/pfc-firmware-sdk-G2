@@ -15,14 +15,15 @@ PACKAGES-$(PTXCONF_STRONGSWAN) += strongswan
 #
 # Paths and names
 #
-STRONGSWAN_VERSION	:= 5.9.14
-STRONGSWAN_MD5		:= 21ca3fc7c18456405d03b77266ba630a
-STRONGSWAN		:= strongswan-$(STRONGSWAN_VERSION)
-STRONGSWAN_SUFFIX	:= tar.bz2
-STRONGSWAN_URL		:= https://download.strongswan.org/$(STRONGSWAN).$(STRONGSWAN_SUFFIX)
-STRONGSWAN_SOURCE	:= $(SRCDIR)/$(STRONGSWAN).$(STRONGSWAN_SUFFIX)
-STRONGSWAN_DIR		:= $(BUILDDIR)/$(STRONGSWAN)
-STRONGSWAN_LICENSE	:= GPL
+STRONGSWAN_VERSION		:= 6.0.7
+STRONGSWAN_SHA256		:= e518e34e159514f4c6ba80d1f926cb151e0dd4e3a1d94213171234b8b9ae6f55
+STRONGSWAN_MD5			:= ef54280c94a1fb075cc57587d3cad5ff
+STRONGSWAN			:= strongswan-$(STRONGSWAN_VERSION)
+STRONGSWAN_SUFFIX		:= tar.bz2
+STRONGSWAN_URL			:= https://download.strongswan.org/$(STRONGSWAN).$(STRONGSWAN_SUFFIX)
+STRONGSWAN_SOURCE		:= $(SRCDIR)/$(STRONGSWAN).$(STRONGSWAN_SUFFIX)
+STRONGSWAN_DIR			:= $(BUILDDIR)/$(STRONGSWAN)
+STRONGSWAN_LICENSE		:= GPL-2.0-only
 STRONGSWAN_LICENSE_FILES	:= \
 	file://LICENSE;md5=7744b64eaadabebdfd17e8a5ae6c9855 \
 	file://COPYING;md5=b234ee4d69f5fce4486a80fdaf4a4263
@@ -37,7 +38,6 @@ STRONGSWAN_CONF_OPT	:= \
 	--disable-static \
 	--enable-aes \
 	--$(call ptx/endis, PTXCONF_STRONGSWAN_AFALG)-af-alg \
-	--disable-bliss \
 	--disable-blowfish \
 	--disable-botan \
 	--disable-ccm \
@@ -52,12 +52,11 @@ STRONGSWAN_CONF_OPT	:= \
 	--enable-gmp \
 	--disable-curve25519 \
 	--enable-hmac \
+	--enable-kdf \
 	--disable-md4 \
 	--disable-md5 \
 	--enable-mgf1 \
-	--disable-newhope \
 	--enable-nonce \
-	--disable-ntru \
 	--$(call ptx/endis, PTXCONF_STRONGSWAN_OPENSSL)-openssl \
 	--disable-wolfssl \
 	--disable-padlock \
@@ -135,7 +134,6 @@ STRONGSWAN_CONF_OPT	:= \
 	--$(call ptx/disen, PTXCONF_STRONGSWAN_SWANCTL)-stroke \
 	--disable-smp \
 	--disable-sql \
-	--disable-uci \
 	--$(call ptx/endis, PTXCONF_STRONGSWAN_SWANCTL)-vici \
 	--disable-android-dns \
 	--enable-attr \
@@ -197,6 +195,7 @@ STRONGSWAN_CONF_OPT	:= \
 	--enable-scripts \
 	--disable-svc \
 	--$(call ptx/endis, PTXCONF_STRONGSWAN_SYSTEMD_UNIT)-systemd \
+	--$(call ptx/endis, PTXCONF_STRONGSWAN_SWANCTL)-swanctl \
 	--disable-tkm \
 	--disable-bfd-backtraces \
 	--disable-dbghelp-backtraces \
@@ -208,28 +207,31 @@ STRONGSWAN_CONF_OPT	:= \
 	--disable-unwind-backtraces \
 	--disable-ruby-gems \
 	--disable-ruby-gems-install \
+	--disable-python-wheels \
 	--disable-python-eggs \
-	--disable-python-eggs-install \
 	--disable-perl-cpan \
 	--disable-perl-cpan-install \
+	--$(call ptx/endis, PTXCONF_GLOBAL_SELINUX)-selinux \
 	--disable-tss-trousers \
 	--disable-tss-tss2 \
+	--disable-cert-enroll-timer \
+	--disable-asan \
 	--disable-coverage \
+	--disable-git-version \
 	--disable-leak-detective \
 	--disable-lock-profiler \
 	--disable-log-thread-ids \
 	--disable-monolithic \
+	--disable-warnings \
 	--disable-defaults \
-	--enable-kdf \
 	--enable-dependency-tracking \
 	--enable-shared \
-	--disable-warnings \
-	--disable-asan \
-	--$(call ptx/endis, PTXCONF_GLOBAL_SELINUX)-selinux \
-	--$(call ptx/endis, PTXCONF_STRONGSWAN_SWANCTL)-swanctl \
+	--enable-stroke \
 	--with-ipseclibdir=/usr/lib \
-	--with-systemdsystemunitdir=/usr/lib/systemd/system
+	--with-systemdsystemunitdir=/usr/lib/systemd/system \
+	--with-dbuspolicydir=/usr/share/dbus-1/system.d
 
+STRONGSWAN_CFLAGS	:= -Wno-incompatible-pointer-types
 STRONGSWAN_LDFLAGS	:= -Wl,-rpath,/usr/lib/plugins
 
 # ----------------------------------------------------------------------------
@@ -295,7 +297,7 @@ $(STATEDIR)/strongswan.targetinstall:
 	@$(call install_fixup, strongswan,AUTHOR,"Christoph Fritz <chf@fritzc.com>")
 	@$(call install_fixup, strongswan,DESCRIPTION,missing)
 
-	@$(call install_alternative, strongswan, 0, 0, 0640, /etc/strongswan.conf)
+	@$(call install_alternative, strongswan, 0, 0, 0644, /etc/strongswan.conf)
 	@$(call install_alternative, strongswan, 0, 0, 0640, /etc/ipsec.conf)
 	@$(call install_alternative, strongswan, 0, 0, 0600, /etc/ipsec.secrets)
 
@@ -318,6 +320,9 @@ $(STATEDIR)/strongswan.targetinstall:
 	@for i in $(shell cd $(STRONGSWAN_PKGDIR) && find usr/libexec/ipsec -type f); do \
 		$(call install_copy, strongswan, 0, 0, 0750, -, /$$i); \
 	done
+
+	@$(call install_tree, strongswan, 0, 0, -, /usr/libexec)
+	@$(call install_tree, strongswan, 0, 0, -, /usr/sbin)
 
 	@$(call install_lib, strongswan, 0, 0, 0644, libcharon)
 	@$(call install_lib, strongswan, 0, 0, 0644, libstrongswan)

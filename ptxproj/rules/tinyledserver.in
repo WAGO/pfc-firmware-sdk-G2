@@ -1,0 +1,8 @@
+## SECTION=wago_specific_tools
+
+config TINYLEDSERVER
+	tristate
+	select LED_SERVER_2
+	prompt "tinyledserver"
+	help
+	  FIXME

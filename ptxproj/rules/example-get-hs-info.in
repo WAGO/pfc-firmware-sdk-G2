@@ -1,0 +1,9 @@
+## SECTION=wago_specific
+
+config EXAMPLE_GET_HS_INFO
+	bool
+	select HOST_CT_BUILD
+	select TYPELABEL
+	prompt "example-get-hs-info"
+	help
+	  Tool to print ordner number and firmware version.

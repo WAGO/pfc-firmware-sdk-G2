@@ -16,14 +16,14 @@ PACKAGES-$(PTXCONF_SPAWN_FCGI) += spawn_fcgi
 #
 # Paths and names
 #
-SPAWN_FCGI_VERSION	:= 1.6.5
+SPAWN_FCGI_VERSION	:= 1.6.6
 SPAWN_FCGI		:= spawn-fcgi-$(SPAWN_FCGI_VERSION)
 SPAWN_FCGI_SUFFIX	:= tar.gz
 SPAWN_FCGI_URL		:= https://github.com/lighttpd/spawn-fcgi/archive/$(SPAWN_FCGI).$(SPAWN_FCGI_SUFFIX)
 SPAWN_FCGI_SOURCE	:= $(SRCDIR)/$(SPAWN_FCGI).$(SPAWN_FCGI_SUFFIX)
 SPAWN_FCGI_DIR		:= $(BUILDDIR)/$(SPAWN_FCGI)
 SPAWN_FCGI_LICENSE	:= Custom License
-SPAWN_FCGI_MD5      := 59ca35229f5ffd287979752965d2971f
+SPAWN_FCGI_MD5      := d840c464291ea81f72a359ca84c21873
 SPAWN_FCGI_DEVPKG   := NO
 
 # ----------------------------------------------------------------------------
@@ -43,7 +43,7 @@ $(SPAWN_FCGI_SOURCE):
 #
 # autoconf
 #
-SPAWN_FCGI_CONF_TOOL	:= autoconf
+SPAWN_FCGI_CONF_TOOL	:= meson
 #SPAWN_FCGI_CONF_OPT	:= $(CROSS_AUTOCONF_USR)
 
 #$(STATEDIR)/spawn_fcgi.prepare:
@@ -85,7 +85,7 @@ $(STATEDIR)/spawn_fcgi.targetinstall:
 	@$(call install_fixup, spawn_fcgi,AUTHOR,"<AGa>")
 	@$(call install_fixup, spawn_fcgi,DESCRIPTION,missing)
 
-	@$(call install_copy, spawn_fcgi, 0, 0, 0755, $(SPAWN_FCGI_DIR)/src/spawn-fcgi, \
+	@$(call install_copy, spawn_fcgi, 0, 0, 0755, $(SPAWN_FCGI_DIR)-build/src/spawn-fcgi, \
 		/usr/bin/spawn-fcgi)
 
 	@$(call install_finish, spawn_fcgi)

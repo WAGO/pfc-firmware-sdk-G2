@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -87,8 +87,8 @@ inline void rename_thread(std::thread &thread, char const *name) noexcept
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
 uint32_t          const shutdown_cleanup_timeout_ms = 1000U;
-#if LEGACY_DAEMON
 constexpr char    const daemon_user[]               = "paramd";
+#if LEGACY_DAEMON
 constexpr char    const daemon_group[]              = "paramd";
 #endif // LEGACY_DAEMON
 constexpr char    const frontend_socket_group[]     = "wdaadm";
@@ -209,12 +209,22 @@ int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handl
                 break;
 
             case tracer::ktrace:
-                wago::wtrace::set_tracer(wago::wtrace::get_kernel_tracer());
-                break;
-
+                WC_FALLTHROUGH;
             case tracer::ktrace_passive:
-                wago::wtrace::set_tracer(wago::wtrace::get_passive_kernel_tracer());
+            {
+                auto * const kt = (args.get_tracer() == tracer::ktrace)
+                    ? wago::wtrace::get_kernel_tracer()
+                    : wago::wtrace::get_passive_kernel_tracer();
+                if(kt != nullptr)
+                {
+                    wago::wtrace::set_tracer(kt);
+                }
+                else
+                {
+                    wc_log(warning, "Kernel tracing not available (insufficient permissions or debugfs not mounted). Tracing disabled.");
+                }
                 break;
+            }
 
             default:
                 WC_FAIL(("Tracer " + std::to_string(static_cast<unsigned>(args.get_tracer())) + " not supported").c_str());
@@ -236,36 +246,38 @@ int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handl
         bool single_threaded_mode = args.get_single_thread_mode();
 
         // Setup parameter service
-        uid_t const frontend_socket_uid = 0U;
+        uid_t const frontend_socket_uid = wago::privileges::get_uid_for_user(daemon_user);
         gid_t const frontend_socket_gid = wago::privileges::get_gid_for_group(frontend_socket_group);
         uid_t const file_api_socket_uid = frontend_socket_uid;
         gid_t const file_api_socket_gid = frontend_socket_gid;
-        uid_t const backend_socket_uid  = 0U;
+        uid_t const backend_socket_uid  = wago::privileges::get_uid_for_user(daemon_user);
         gid_t const backend_socket_gid  = wago::privileges::get_gid_for_group(backend_socket_group);
-        parameter_service service(args.get_ordernumber(), args.get_firmware_version(),
-                                  args.get_rest_api_base_path(), args.get_rest_api_socket(),
-                                  args.get_file_api_base_path(), args.get_file_api_socket(),
-                                  args.get_doc_base_path());
+        parameter_service service(args.get_ordernumber(), args.get_firmware_version(), daemon_user,
+                                  args.get_rest_api_base(), args.get_rest_api_socket(),
+                                  args.get_file_api_base(), args.get_file_api_socket(),
+                                  args.get_doc_base(),
+                                  args.get_asset_bundle_directory(), args.get_asset_bundle_base());
         service_instance = &service;
         auto &rest_api   = service.get_rest_api_server();
         auto &file_api   = service.get_file_api_server();
 
         // Create frontend stub which uses the original service frontend
         parameter_service_frontend_stub frontend_stub("paramd frontend", service.get_unauthorized_frontend(),
-                                                    args.get_frontend_socket(), frontend_socket_uid, frontend_socket_gid,
-                                                    for_route(trace_route::ipc_frontend_call));
+                                                      args.get_frontend_socket(), frontend_socket_uid, frontend_socket_gid,
+                                                      for_route(trace_route::ipc_frontend_call));
         frontend_driver = &frontend_stub;
 
         // Create file api stub which uses the original service file api
         parameter_service_file_api_stub file_api_stub("paramd file api", service.get_unauthorized_file_api(),
-                                                    args.get_file_api_ipc_socket(), file_api_socket_uid, file_api_socket_gid,
-                                                    for_route(trace_route::ipc_file_api_call));
+                                                      args.get_file_api_ipc_socket(), file_api_socket_uid, file_api_socket_gid,
+                                                      for_route(trace_route::ipc_file_api_call));
         file_api_driver = &file_api_stub;
 
         // Create backend stub which uses the original service backend
         parameter_service_backend_stub backend_stub("paramd backend", service.get_backend(),
                                                     args.get_backend_socket(), backend_socket_uid, backend_socket_gid,
-                                                    for_route(trace_route::ipc_backend_call));
+                                                    for_route(trace_route::ipc_backend_call),
+                                                    args.get_asset_bundle_directory(), args.get_asset_bundle_base());
         backend_driver = &backend_stub;
 
 #if LEGACY_DAEMON
@@ -379,7 +391,7 @@ int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handl
 
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
-void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a-3 "Intentionally replacing other as weak marked functions"
+void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a-3 CERT_CPP-DCL60-a "Intentionally replacing other as weak marked functions"
              char const * const szFile,
              char const * const szFunction,
              int const line)

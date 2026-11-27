@@ -1,0 +1,12 @@
+## SECTION=wago_specific_examples
+
+config CT_BUILD_EXAMPLE
+	bool
+  default n
+  select HOST_CT_BUILD
+  select GOOGLETEST
+  select LIBCOMMONHEADER
+  select ZLIB
+	prompt "ct-build-example"
+	help
+	  An example project showing some features of ct-build.

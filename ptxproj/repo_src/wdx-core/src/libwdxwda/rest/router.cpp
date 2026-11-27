@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -139,10 +139,8 @@ router::route_result::route_result(rest::request                  request,
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-router::router(service_identity_i     const &service_identity,
-               std::string            const &service_base_url)
-: service_identity_m(service_identity)
-, service_base_url_m(service_base_url)
+router::router(std::string service_base_url)
+: service_base_url_m(std::move(service_base_url))
 { }
 
 router::~router() noexcept = default;
@@ -183,7 +181,8 @@ void router::add_route(http_method         const  method,
     route_entry *entry;
     std::string url_pattern = http::build_url_regex_pattern(url_template, allow_trailing_slash, match_following);
     auto found = std::find_if(routes_m.begin(), routes_m.end(), [&](route_entry &existing_entry) {
-        if (existing_entry.url_pattern == url_pattern) {
+        if (existing_entry.url_pattern == url_pattern)
+        {
             // if this assertion fails, two routes have the same resulting pattern and are 
             // going to be confused!
             WC_ASSERT(existing_entry.url_template == url_template);
@@ -241,17 +240,28 @@ std::vector<http_method> router::find_route(http_method                         
                         doc_link =  route.get_doc_link(method);
                     }
                 }
-                else if(method == http_method::head)
-                {   
-                    // fallback to HEAD operation, if not configured
-                    handler = &operation::get_head;
+                else if(method == http_method::head && route.has_handler(http_method::get))
+                {
+                    // Use GET handler for HEAD requests
+                    auto get_handler = route.get_handler(http_method::get);
+                    // Create a lambda that captures the GET handler and delegates to get_head_from_get
+                    handler = [get_handler](operation_i *op, std::shared_ptr<request> req) -> future<unique_ptr<response_i>> {
+                        return operation::get_head_from_get(get_handler, op, req);
+                    };
+                    if (route.has_doc_link(http_method::get))
+                    {
+                        doc_link = route.get_doc_link(http_method::get);
+                    }
                 }
                 else
                 {
                     handler = &operation::method_not_allowed;
                 }
                 route_methods = route.get_methods();
-                route_methods.push_back(http_method::head);
+                if(route.has_handler(http_method::get))
+                {
+                    route_methods.push_back(http_method::head);
+                }
                 extract_path_parameters(path_parameters, route.parameter_names, parameter_result);
                 break;
             }
@@ -279,15 +289,15 @@ router::route_result router::route(std::unique_ptr<request_i> request) noexcept
     serializer_i   const * serializer;
     deserializer_i const * deserializer;
 
-    try {
-        serializer = &select_serializer(*request);
-    } catch(...) {
+    try { serializer = &select_serializer(*request); }
+    catch(...)
+    {
         operation_handler = &operation::not_acceptable;
         serializer = &json_api_serializer_m;
     }
-    try {
-        deserializer = &select_deserializer(*request);
-    } catch(...) {
+    try { deserializer = &select_deserializer(*request); }
+    catch(...)
+    {
         operation_handler = &operation::not_supported_content_type;
         deserializer = &json_api_serializer_m;
     }

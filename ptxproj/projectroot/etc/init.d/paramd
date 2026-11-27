@@ -41,14 +41,24 @@ readonly WAGO_SYSTEM_MODULE="WAGO Parameter Service"
 readonly SERVICE_BIN="/usr/sbin/paramd"
 readonly REST_API_BASE_PATH="/wda"
 readonly FILE_API_BASE_PATH="/files"
-readonly REST_API_SOCKET="/tmp/paramserv.fcgi.socket"
-readonly FILE_API_SOCKET="/tmp/paramserv.files.fcgi.socket"
-readonly PARAMD_FRONTEND_SOCKET_DIR="/var/run/paramd/wdaadm"
+readonly PARAMD_RUN_DIR="/var/run/paramd"
+readonly PARAMD_RUN_MODE="0755"
+readonly WWW_SOCKET_DIR="${PARAMD_RUN_DIR}/www"
+readonly WWW_SOCKET_OWNER="paramd"
+readonly WWW_SOCKET_GROUP="www"
+readonly WWW_SOCKET_MODE="0750"
+readonly REST_API_SOCKET="${WWW_SOCKET_DIR}/json.fcgi.socket"
+readonly FILE_API_SOCKET="${WWW_SOCKET_DIR}/file.fcgi.socket"
+readonly PARAMD_FRONTEND_SOCKET_DIR="${PARAMD_RUN_DIR}/wdaadm"
 readonly PARAMD_FRONTEND_SOCKET_PATH="${PARAMD_FRONTEND_SOCKET_DIR}/frontend.socket"
+readonly PARAMD_FRONTEND_SOCKET_OWNER="paramd"
 readonly PARAMD_FRONTEND_SOCKET_GROUP="wdaadm"
-readonly PARAMD_BACKEND_SOCKET_DIR="/var/run/paramd/wdxprov"
+readonly PARAMD_FRONTEND_SOCKET_MODE="0750"
+readonly PARAMD_BACKEND_SOCKET_DIR="${PARAMD_RUN_DIR}/wdxprov"
 readonly PARAMD_BACKEND_SOCKET_PATH="${PARAMD_BACKEND_SOCKET_DIR}/backend.socket"
+readonly PARAMD_BACKEND_SOCKET_OWNER="paramd"
 readonly PARAMD_BACKEND_SOCKET_GROUP="wdxprov"
+readonly PARAMD_BACKEND_SOCKET_MODE="0750"
 readonly NAMEPLATE_ORDER="$(get_order_number)"
 readonly VERSION_ID="$(grep 'FIRMWARE=' /etc/REVISIONS | grep -oe '[0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]' | tr -d '\n')"
 
@@ -79,18 +89,42 @@ parameter_service_start()
 
     if [[ "$LOG_LEVEL" != "" ]]; then
         log_option="--log-level $LOG_LEVEL"
+    else
+        log_option="--log-level notice"
     fi
 
+    # Create run directory
+    if   ! /usr/bin/mkdir -p "${PARAMD_RUN_DIR}"; then
+        result=$FAILEXIT
+    elif ! /usr/bin/chown "paramd" "${PARAMD_RUN_DIR}"; then                                    
+        result=$FAILEXIT
+    elif ! /usr/bin/chmod "${PARAMD_RUN_MODE}" "${PARAMD_RUN_DIR}"; then                                                         
+        result=$FAILEXIT
+
     # Create socket directories
-    if   ! /usr/bin/mkdir -p "${PARAMD_FRONTEND_SOCKET_DIR}"; then
+    elif ! /usr/bin/mkdir -p "${PARAMD_FRONTEND_SOCKET_DIR}"; then
         result=$FAILEXIT
     elif ! /usr/bin/mkdir -p "${PARAMD_BACKEND_SOCKET_DIR}"; then
         result=$FAILEXIT
-    # Set groups for socket directories
-    elif ! /usr/bin/chgrp "${PARAMD_FRONTEND_SOCKET_GROUP}" "${PARAMD_FRONTEND_SOCKET_DIR}"; then
+    elif ! /usr/bin/mkdir -p "${WWW_SOCKET_DIR}"; then
         result=$FAILEXIT
-    elif ! /usr/bin/chgrp "${PARAMD_BACKEND_SOCKET_GROUP}" "${PARAMD_BACKEND_SOCKET_DIR}"; then
+
+    # Set owner and groups for socket directories
+    elif ! /usr/bin/chown "${WWW_SOCKET_OWNER}:${WWW_SOCKET_GROUP}" "${WWW_SOCKET_DIR}"; then
         result=$FAILEXIT
+    elif ! /usr/bin/chown "${PARAMD_FRONTEND_SOCKET_OWNER}:${PARAMD_FRONTEND_SOCKET_GROUP}" "${PARAMD_FRONTEND_SOCKET_DIR}"; then
+        result=$FAILEXIT
+    elif ! /usr/bin/chown "${PARAMD_BACKEND_SOCKET_OWNER}:${PARAMD_BACKEND_SOCKET_GROUP}" "${PARAMD_BACKEND_SOCKET_DIR}"; then
+        result=$FAILEXIT
+
+    # Set permissions for socket directories
+    elif ! /usr/bin/chmod "${WWW_SOCKET_MODE}" "${WWW_SOCKET_DIR}"; then
+        result=$FAILEXIT
+    elif ! /usr/bin/chmod "${PARAMD_FRONTEND_SOCKET_MODE}" "${PARAMD_FRONTEND_SOCKET_DIR}"; then
+        result=$FAILEXIT
+    elif ! /usr/bin/chmod "${PARAMD_BACKEND_SOCKET_MODE}" "${PARAMD_BACKEND_SOCKET_DIR}"; then
+        result=$FAILEXIT
+
     # Start daemon process
     elif ! /sbin/start-stop-daemon --start --background --quiet --oknodo --exec "${SERVICE_BIN}" -- \
             ${log_option} \

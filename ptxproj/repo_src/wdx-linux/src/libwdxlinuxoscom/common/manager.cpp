@@ -152,6 +152,11 @@ void manager::receive(message_data message)
     }
 }
 
+void manager::on_disconnected()
+{
+    object_store_m->notify_connection_lost();
+}
+
 
 } // Namespace com
 } // Namespace linuxos

@@ -6,7 +6,6 @@
 #include <string_view>
 #include <utility>
 #include <map>
-#include <boost/optional.hpp>
 #include <boost/variant.hpp>
 
 #include "MacAddress.hpp"

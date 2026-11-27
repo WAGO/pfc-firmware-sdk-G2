@@ -1,0 +1,18 @@
+## SECTION=wago_specific_paramprovider
+
+config PP_MODBUS
+	bool
+	select HOST_CT_BUILD
+	select GOOGLETEST
+	select WDX_WDM
+	select WDX_WDM_CPP_HEADERS
+	select WDX_CORE
+	select WDX_CORE_TEST_LIB
+	select WDX_LINUX
+	select WDX_LINUX_CLIENT_LIB
+	select GLIB
+	select WAGO_DBUS
+	select LIBMODBUSCONFIG
+	prompt "pp_modbus"
+	help
+	  Enable Modbus parameter provider

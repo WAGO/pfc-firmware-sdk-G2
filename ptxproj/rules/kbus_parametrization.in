@@ -1,0 +1,69 @@
+## SECTION=wago_specific_paramprovider
+
+config KBUS_PARAMETRIZATION
+	bool
+	select HOST_CT_BUILD
+	select WDX_FILE
+	select GOOGLETEST
+	select BUSYBOX_START_STOP_DAEMON            if PP_KBUS_STARTSCRIPT
+	select LIBCOMMONHEADER                      if PP_KBUS_DAEMON
+	select WDX_CORE
+	select WDX_CORE_TEST_LIB
+	select WDX_WDM
+	select WDX_WDM_CPP_HEADERS
+	select WDX_LINUX
+	select WDX_LINUX_CLIENT_LIB    if PP_KBUS_DAEMON
+	select WAGO_PARIOM750
+
+	prompt "kbus_parametrization"
+	help
+	  This packet is need in case of wdx kbus parametrization.
+
+config KBUS_PARAMETRIZATION_DEV
+	bool
+	depends on KBUS_PARAMETRIZATION
+	prompt "Use development version."
+	help
+	  Instead of released version use source code directly checked-out from repository.
+	  Use only for development!
+
+config KBUS_PARAMETRIZATION_DEV_BRANCH
+	string
+	depends on KBUS_PARAMETRIZATION
+	depends on KBUS_PARAMETRIZATION_DEV
+	prompt "Branch to be checked-out."
+	default "main"
+	help
+	  Name of branch which should be checked out or empty for default.
+
+config KBUS_PARAMETRIZATION_URL_TEMPLATE
+	string
+	depends on KBUS_PARAMETRIZATION
+	depends on !KBUS_PARAMETRIZATION_DEV
+	prompt "URL template"
+	default "%ARTIFACTORY_BASE_URL%/artifactory/pl_controller-generic-prod-local/wago_intern/wdx-kbus_parametrization-Source/kbus_parametrization_%VERSION%.tgz"
+	help
+	  Encodes the desired artifact version. Can be configured to a specific version or to a latest compatible version of an artifact.
+	  See Confluence for further details.
+
+
+
+
+
+
+#------------------------------------------------
+# For futher featuers
+#
+#config PP_KBUS_DAEMON
+#        bool
+#        default n
+#        prompt "kbus_parametrization daemon"
+#        depends on KBUS_PARAMETRIZATION
+#        help
+#          WAGO Parameter Service client daemon for kbus_parametrization.
+#
+#config PP_KBUS_STARTSCRIPT
+#        bool
+#        default n
+#        depends on PP_KBUS_DAEMON
+#        prompt "install /etc/init.d/kbus_parametrization"

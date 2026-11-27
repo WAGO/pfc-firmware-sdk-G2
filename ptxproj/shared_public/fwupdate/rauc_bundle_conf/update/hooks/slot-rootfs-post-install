@@ -105,6 +105,19 @@ function hook_routine
         fwupdate_abort 600 "Failed to disable finalize_root" $WAGO_FW_UPDATE_NOT_SUCCESSFUL
     fi
     
+    # Install one-shot sshlogin migration script into new rootfs rc.d.
+    # Runs on second boot (after accounts are restored), then self-removes.
+    # Present only in bundles that include migrate_sshlogin; skip silently if absent.
+    if [ -e "${RAUC_MOUNT_PREFIX}/bundle/migrate_sshlogin" ]; then
+        fwupdate_report_info "Installing sshlogin migration script into new firmware"
+        cp "${RAUC_MOUNT_PREFIX}/bundle/migrate_sshlogin" \
+            "${RAUC_SLOT_MOUNT_POINT}/etc/init.d/migrate_sshlogin"
+        chmod +x "${RAUC_SLOT_MOUNT_POINT}/etc/init.d/migrate_sshlogin"
+        ln -s "../init.d/migrate_sshlogin" \
+            "${RAUC_SLOT_MOUNT_POINT}/etc/rc.d/S16_migrate_sshlogin"
+        sync
+    fi
+
     # Copy active runtime version file to new system
     fwupdate_report_info "Synchronize active runtime version"
     cp "/etc/specific/rtsversion" "${RAUC_SLOT_MOUNT_POINT}/etc/specific/rtsversion"

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -128,25 +128,21 @@ device_id from_string<device_id>(std::string const &s)
     {
         throw std::runtime_error("Malformed string representing a device_id.");
     }
-    int coll = 0;
-    int slot = 0;
-    if(!convert_to_int(fragments[0], coll))
+    uint32_t coll = 0;
+    uint32_t slot = 0;
+    if(!convert_to_uint32(fragments[0], coll))
     {
         throw std::runtime_error("Malformed string representing a device_id.");
     }
-    if(!convert_to_int(fragments[1], slot))
+    if(!convert_to_uint32(fragments[1], slot))
     {
         throw std::runtime_error("Malformed string representing a device_id.");
-    }
-    if(slot < 0 || coll < 0)
-    {
-        throw std::runtime_error("String representing a device_id has parts outside of range.");
     }
     if(slot >= (1<<16) || coll >= (1<<8))
     {
         throw std::runtime_error("String representing a device_id has parts outside of range.");
     }
-    return device_id(slot, coll);
+    return device_id(static_cast<wago::wdx::slot_index_t>(slot), static_cast<wago::wdx::device_collection_id_t>(coll));
 }
 
 wago::wdx::status_codes parse_device_collection_and_slot(std::string                       const &collectionStr,
@@ -158,26 +154,26 @@ wago::wdx::status_codes parse_device_collection_and_slot(std::string            
     {
         return wago::wdx::status_codes::invalid_device_collection;
     }
-    int c = 0;
-    if(!convert_to_int(collectionStr, c))
+    uint32_t c = 0;
+    if(!convert_to_uint32(collectionStr, c))
     {
         return wago::wdx::status_codes::invalid_device_collection;
     }
-    if(c < 0 || c > std::numeric_limits<wago::wdx::device_collection_id_t>::max())
+    if(c > std::numeric_limits<wago::wdx::device_collection_id_t>::max())
     {
         return wago::wdx::status_codes::invalid_device_collection;
     }
-    coll = c;
-    int s = 0;
-    if(!convert_to_int(slotStr, s))
+    coll = static_cast<wago::wdx::device_collection_id_t>(c);
+    uint32_t s = 0;
+    if(!convert_to_uint32(slotStr, s))
     {
         return wago::wdx::status_codes::invalid_device_slot;
     }
-    if(s < 0 || s > std::numeric_limits<wago::wdx::slot_index_t>::max())
+    if(s > std::numeric_limits<wago::wdx::slot_index_t>::max())
     {
         return wago::wdx::status_codes::invalid_device_slot;
     }
-    slot = s;
+    slot = static_cast<wago::wdx::slot_index_t>(s);
     return wago::wdx::status_codes::success;
 }
 
@@ -245,31 +241,31 @@ wago::wdx::parameter_id_t from_string<wago::wdx::parameter_id_t>(std::string con
 template <>
 wago::wdx::instance_id_t from_string<wago::wdx::instance_id_t>(std::string const &s)
 {
-    int inst = 0;
-    if(!convert_to_int(s, inst))
+    uint32_t inst = 0;
+    if(!convert_to_uint32(s, inst))
     {
         throw std::runtime_error("Malformed string representing an instance_id_t.");
     }
-    if(inst < 0 || inst >= (1<<16))
+    if(inst >= (1<<16))
     {
         throw std::runtime_error("String representing an instance_id_t is outside of range.");
     }
-    return inst;
+    return static_cast<wago::wdx::instance_id_t>(inst);
 }
 
 template <>
 wago::wdx::device_collection_id_t from_string<wago::wdx::device_collection_id_t>(std::string const &s)
 {
-    int coll = 0;
-    if(!convert_to_int(s, coll))
+    uint32_t coll = 0;
+    if(!convert_to_uint32(s, coll))
     {
         throw std::runtime_error("Malformed string representing a device_collection_id_t.");
     }
-    if(coll < 0 || coll >= (1<<8))
+    if(coll >= (1<<8))
     {
         throw std::runtime_error("String representing a device_collection_id_t is outside of range.");
     }
-    return coll;
+    return static_cast<wago::wdx::device_collection_id_t>(coll);
 }
 
 template <>

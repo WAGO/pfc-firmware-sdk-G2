@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -35,6 +35,8 @@
 //------------------------------------------------------------------------------
 #include "mocks/mock_system_clock.hpp"
 #include "mocks/mock_settings_store.hpp"
+#include <wago/tsr.hpp>
+
 #include "token_handler.hpp"
 
 #include <wc/assertion.h>
@@ -110,6 +112,14 @@ protected:
 
 TEST_F(token_handler_fixture, generate_and_validate_token)
 {
+    wago::test::tsr::build_tsr("91718b3a-ed7a-4ab2-8a53-4d0bdacd47ba")
+        .set_objective("Tests basic token generation and validation.")
+        .set_description(
+            "- Generate a token with a payload\n"
+            "- Validate the token and verify the payload matches")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     token_handler token_handler(settings_store_mock);
 
     auto token = token_handler.build_token(default_payload);
@@ -121,6 +131,14 @@ TEST_F(token_handler_fixture, generate_and_validate_token)
 
 TEST_F(token_handler_fixture, generate_and_validate_token_with_key_rotation)
 {
+    wago::test::tsr::build_tsr("97a11162-86e9-4859-bdc8-4cc62888c036")
+        .set_objective("Tests token validity with key rotations.")
+        .set_description(
+            "- Generate a token and advance time beyond key lifetime to trigger rotation; verify token remains valid\n"
+            "- Advance time again to trigger another rotation; verify token becomes invalid as only one previous key is retained")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     token_handler token_handler(settings_store_mock);
 
     // Without rotation token with same payload should be equal

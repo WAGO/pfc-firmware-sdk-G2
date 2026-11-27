@@ -16,8 +16,8 @@ enabled=`/etc/config-tools/firewall firewall --is-enabled`
 
 start()
 {
-    running=`/etc/config-tools/get_port_state snmp`
-
+    running='disabled'
+    test -h /etc/rc.d/*_netsnmpd && running='enabled'
     if [ "enabled" == "$running" ] ; then
         v1v2state=`/etc/config-tools/get_snmp_data v1-v2c-state`
         if [ "enabled" == "$v1v2state" ] ; then

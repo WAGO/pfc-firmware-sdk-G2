@@ -148,6 +148,18 @@ CC100_ARTICLES=$(cat << EOF
 EOF
 )
 
+#-------------------------------------------------------------------------------
+# elrest OEM
+#-------------------------------------------------------------------------------
+
+CP410_XTR_REFID="TP-Common"
+CP410_XTR_MIN_VERSION="3.0.0"
+CP410_XTR_ARTICLES=$(cat << EOF
+  8451-3006/0000-0001
+EOF
+)
+
+
 #===============================================================================
 
 case "$PLATFORM" in
@@ -175,6 +187,11 @@ case "$PLATFORM" in
     REFID=$CC100_REFID
     MIN_VERSION=$CC100_MIN_VERSION
     ARTICLES=$CC100_ARTICLES
+    ;;
+  CP410-XTR-Linux)
+    REFID=$CP410_XTR_REFID
+    MIN_VERSION=$CP410_XTR_MIN_VERSION
+    ARTICLES=$CP410_XTR_ARTICLES
     ;;
   *)
     echo "error: platfom not supported" >&2

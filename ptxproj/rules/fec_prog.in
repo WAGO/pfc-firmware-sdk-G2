@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config FEC_PROG
+	tristate
+	prompt "fec_prog"
+	help
+	  utility for reading and writing DALI-FEC

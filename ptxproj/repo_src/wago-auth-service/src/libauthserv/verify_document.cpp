@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -56,8 +56,6 @@ verify_document::verify_document(std::string const &username,
 {
     init_document_content_valid_token(content_m, content_length_m, username, scopes, expire);
 }
-
-verify_document::~verify_document() noexcept = default;
 
 http::http_status_code verify_document::get_status_code() const
 {

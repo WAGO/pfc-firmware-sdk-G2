@@ -1,0 +1,18 @@
+## SECTION=elrest_specific_tools
+
+config START_PROD_TEST
+	bool
+	prompt "start_prod_test"
+	select QT5
+	help
+	  FIXME
+
+if START_PROD_TEST
+
+config START_PROD_TEST_TRUNK
+	bool
+	prompt "use trunk"
+	help
+	  Build trunk instead of latest release.
+
+endif

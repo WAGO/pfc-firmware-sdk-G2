@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,6 +16,8 @@
 
 #include "wago/wdx/file_transfer/file_provider_i.hpp"
 #include "utils/job_queue.hpp"
+
+#include <wc/structuring.h>
 
 namespace wago {
 namespace wdx {
@@ -29,8 +31,7 @@ Wraps a `file_provider_i`-Implementation so that its methods are not called in p
 class serial_file_provider : public file_provider_i
 {
 public:
-    serial_file_provider(serial_file_provider const &) noexcept = default;
-    serial_file_provider &operator=(serial_file_provider const &) noexcept = default;
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(serial_file_provider)
 
     serial_file_provider(file_provider_i* wrapped_provider);
     ~serial_file_provider() noexcept override;

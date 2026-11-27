@@ -35,6 +35,14 @@ print_help()
 }
 
 
+# $1 = json object
+# $2 = json key
+get_value_from_json()
+{
+    echo "$1" | sed -En "s/.*\"$2\":\"?([^,\"}]*).*/\1/p"
+}
+
+
 firewall_get_service_state()
 {
     local active=0
@@ -172,17 +180,26 @@ firewall_get_service_state()
 
     bacnetip | bacnetsc)
         if [[ -x "/etc/config-tools/bacnet_config" ]]; then
-            running=$(/etc/config-tools/bacnet_config -g config-state)
+            running=$(/etc/config-tools/bacnet_config -j)
+            running=$(get_value_from_json "$running" config-state)
             if [[ "true" == "$running" ]] ; then
-                mode=$(/etc/config-tools/bacnet_config -g bacnet-mode)
+                local bacnet_mode_1
+                local bacnet_dl_count
+                local bacnet_mode_2
+                bacnet_mode_1=$(get_value_from_json "$(/etc/config-tools/bacnet_dl_config --dl 1 -j)" type)
+                bacnet_dl_count=$(get_value_from_json "$(/etc/config-tools/bacnet_dl_config --dl 0 -j)" cnt_data_link)
+                bacnet_mode_2=""
+                if [ '2' == "$bacnet_dl_count" ]; then
+                    bacnet_mode_2=$(get_value_from_json "$(/etc/config-tools/bacnet_dl_config --dl 2 -j)" type)
+                fi
                 case "$1" in
                     bacnetip)
-                        if [ "ip" == "$mode" ] || [ "both" == "$mode" ] ; then
+                        if [ "ip" == "$bacnet_mode_1" ] || [ "ip" == "$bacnet_mode_2" ] ; then
                             active=1
                         fi
                         ;;
                     bacnetsc)
-                        if [ "sc" == "$mode" ] || [ "both" == "$mode" ] ; then
+                        if [ "wssc" == "$bacnet_mode_1" ] || [ "wssc" == "$bacnet_mode_2" ] ; then
                             active=1
                         fi
                         ;;

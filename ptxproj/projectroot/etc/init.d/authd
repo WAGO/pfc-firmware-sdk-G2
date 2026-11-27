@@ -51,6 +51,8 @@ auth_service_start()
 
     if [[ "$LOG_LEVEL" != "" ]]; then
         log_option="--log-level $LOG_LEVEL"
+    else
+        log_option="--log-level info"
     fi
 
     # Start daemon process

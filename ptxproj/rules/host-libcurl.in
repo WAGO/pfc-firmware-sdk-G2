@@ -1,0 +1,6 @@
+## SECTION=hosttools_noprompt
+
+config HOST_LIBCURL
+	tristate
+	select HOST_OPENSSL
+	default y if ALLYES

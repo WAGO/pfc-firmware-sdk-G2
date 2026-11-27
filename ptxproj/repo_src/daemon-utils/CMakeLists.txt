@@ -1,13 +1,28 @@
 ﻿cmake_minimum_required(VERSION 3.20)
-file(STRINGS "VERSION" PROJECT_VERSION)
+# determine cmake project version from VERSION file
+file(STRINGS "VERSION" PROJECT_VERSION_FROM_FILE)
+if(PROJECT_VERSION_FROM_FILE MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)([-+](.+))?$")
+    set(PROJECT_VERSION_NUMBERS "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}") 
+    set(PROJECT_VERSION_REVISION "${CMAKE_MATCH_5}")
+    set(FULL_PROJECT_VERSION "${PROJECT_VERSION_FROM_FILE}") 
+else()
+    message(ERROR "`VERSION` does not match semver format")
+endif()
 project(daemon-utils
-    VERSION ${PROJECT_VERSION}
+    VERSION ${PROJECT_VERSION_NUMBERS}
     DESCRIPTION "Daemon Utils")
 
 # Default C/C++ options
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+# General compile options
+if (CMAKE_BUILD_TYPE STREQUAL "Debug")
+    add_compile_options(-O0)
+else()
+    add_compile_options(-DNDEBUG)
+endif()
 
 option(WITHOUT_TEST "Disable unit test" OFF)
 option(WITH_CPPTEST "Enable Parasoft C/C++test target" OFF)
@@ -23,9 +38,13 @@ endif(CCACHE_FOUND)
 
 # Enable C/C++test target
 if(WITH_CPPTEST)
-    set(CPPTEST_VERSION  "2024.2.0")
-    set(CPPTEST_COMPILER gcc_13-aarch64)
-    find_package(cpptest)
+    if(PROJECT_IS_TOP_LEVEL)
+        list(APPEND CPPTEST_ADDITIONAL_OPTS "-exclude" "/**/_deps/**")
+
+        include(tools/cmake/CppTestWrapperHelper.cmake)
+        # override target specified by library
+        add_custom_target(lint DEPENDS cpptest-wagoseicertcpp) # Run only a subset of all possible analysis rules, taken from `cmake-run-cpptests.bbclass`.
+    endif(PROJECT_IS_TOP_LEVEL)
 endif(WITH_CPPTEST)
 
 find_package(PkgConfig)
@@ -44,7 +63,7 @@ else()
     FetchContent_Declare(
         common-header
         GIT_REPOSITORY git@svgithub01001.wago.local:BU-Automation/common-header.git
-        GIT_TAG        4eebbd1d80c02d82318fb97c922b81600bf255d9 # v2.2.0
+        GIT_TAG        aee8a5718524f1e7ae32c4d25f5e62b23376d740 # 2.3.0-10-gaee8a57
     )
     FetchContent_MakeAvailable(common-header)
     set(common_header libcommonheader)
@@ -144,6 +163,7 @@ set(wtrace_obj_target wtrace_obj)
 file(GLOB_RECURSE sources src/libwtrace/**/*.cpp src/libwtrace/*.cpp)
 add_library(${wtrace_obj_target} OBJECT ${sources})
 target_link_libraries(${wtrace_obj_target} PUBLIC ${common_header} ${common_obj_target})
+target_link_libraries(${wtrace_obj_target} PRIVATE atomic)
 set_target_properties(${wtrace_obj_target} PROPERTIES 
     EXPORT_COMPILE_COMMANDS ON
     POSITION_INDEPENDENT_CODE ON
@@ -161,6 +181,7 @@ set(wtrace_lib_target wtrace)
 set(wtrace_lib_description "Library to build trace functionality into applications for debug and analysis.")
 add_library(${wtrace_lib_target} SHARED)
 target_link_libraries(${wtrace_lib_target} PUBLIC ${common_header} ${wtrace_obj_target})
+target_link_libraries(${wtrace_lib_target} PRIVATE atomic)
 set_target_properties(${wtrace_lib_target} PROPERTIES 
     EXPORT_COMPILE_COMMANDS ON
     VERSION ${PROJECT_VERSION}
@@ -181,6 +202,7 @@ set(wago_crypto_obj_target wagocrypto_obj)
 file(GLOB_RECURSE sources src/libwagocrypto/**/*.cpp src/libwagocrypto/*.cpp)
 add_library(${wago_crypto_obj_target} OBJECT ${sources})
 target_link_libraries(${wago_crypto_obj_target} PUBLIC ${common_header} OpenSSL::SSL OpenSSL::Crypto ${common_obj_target})
+target_link_libraries(${wago_crypto_obj_target} PRIVATE atomic)
 set_target_properties(${wago_crypto_obj_target} PROPERTIES 
     EXPORT_COMPILE_COMMANDS ON
     POSITION_INDEPENDENT_CODE ON
@@ -199,6 +221,7 @@ set(wago_crypto_lib_description "Library providing AES-256-GCM encryption for to
 set(wago_crypto_lib_target wagocrypto)
 add_library(${wago_crypto_lib_target} SHARED)
 target_link_libraries(${wago_crypto_lib_target} PUBLIC ${common_header} OpenSSL::SSL OpenSSL::Crypto ${wago_crypto_obj_target})
+target_link_libraries(${wago_crypto_lib_target} PRIVATE atomic)
 set_target_properties(${wago_crypto_lib_target} PROPERTIES 
     EXPORT_COMPILE_COMMANDS ON
     VERSION ${PROJECT_VERSION}
@@ -242,17 +265,69 @@ if(NOT(WITHOUT_TEST))
     gtest_discover_tests(${PROJECT_NAME}_test XML_OUTPUT_DIR "${CMAKE_BINARY_DIR}/test-results")
     target_include_directories(${PROJECT_NAME}_test PRIVATE inc test-inc src/common src/libwagologging src/libwagooptparsing src/libwtrace src/libwagocrypto)
 
-    if(WITH_COVERAGE)
+    if(PROJECT_IS_TOP_LEVEL)
+        add_custom_target(check DEPENDS ${PROJECT_NAME}_test COMMAND ${CMAKE_BINARY_DIR}/${PROJECT_NAME}_test --gtest_output=xml:${CMAKE_BINARY_DIR}/test-results.xml)
+    endif(PROJECT_IS_TOP_LEVEL)
+
+    if(WITH_COVERAGE AND PROJECT_IS_TOP_LEVEL)
         list(APPEND CMAKE_PREFIX_PATH "cmake")
         find_package(CodeCoverage)
         # Enable GCC code coverage
         append_coverage_compiler_flags()
         # Define target `coverage`.
-        setup_target_for_coverage_gcovr(
-            NAME coverage
-            EXECUTABLE ${wago_logging_lib_target}_test
-            EXCLUDE "test-*/*" "inc/*" # do not count test sources or headers towards coverage
+        if(PROJECT_IS_TOP_LEVEL)
+            setup_target_for_coverage_gcovr(
+                NAME coverage
+                EXECUTABLE ${PROJECT_NAME}_test
+                EXCLUDE "test-*/*" # do not count test sources towards coverage
+                )
+        endif()
+    endif()
+
+    # Add memcheck target to run valgrind on all test executables
+    find_program(VALGRIND_EXECUTABLE valgrind)
+    if(VALGRIND_EXECUTABLE)
+        # Define valgrind options as a variable to avoid repetition
+        set(VALGRIND_OPTIONS 
+            --tool=memcheck 
+            --leak-check=full 
+            --track-origins=yes 
+            --fullpath-after= 
+            --sigill-diagnostics=no 
+            --demangle=yes 
+            --num-callers=30 
+            --sim-hints=no-nptl-pthread-stackcache
+        )
+        
+        # List of all test targets
+        set(TEST_TARGETS 
+            daemon-utils_test
+        )
+        
+        # Create individual memcheck targets for each test using foreach loop
+        set(MEMCHECK_INDIVIDUAL_TARGETS "")
+        foreach(test_target ${TEST_TARGETS})
+            set(memcheck_target_name "memcheck_${test_target}")
+            add_custom_target(${memcheck_target_name}
+                COMMAND ${CMAKE_COMMAND} -E echo "Running memcheck on ${test_target}..."
+                COMMAND ${VALGRIND_EXECUTABLE} ${VALGRIND_OPTIONS} $<TARGET_FILE:${test_target}>
+                DEPENDS ${test_target}
+                WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
+                COMMENT "Running valgrind memcheck on ${test_target}"
+                EXCLUDE_FROM_ALL TRUE
             )
+            list(APPEND MEMCHECK_INDIVIDUAL_TARGETS ${memcheck_target_name})
+        endforeach()
+        
+        # Master memcheck target that depends on all individual memcheck targets
+        add_custom_target(memcheck_daemon_utils
+            COMMAND ${CMAKE_COMMAND} -E echo "All memcheck tasks completed successfully!"
+            DEPENDS ${MEMCHECK_INDIVIDUAL_TARGETS}
+            COMMENT "Running valgrind memcheck on all test executables"
+            EXCLUDE_FROM_ALL TRUE
+        )
+    else()
+        message(WARNING "valgrind not found, memcheck target will not be available")
     endif()
 
 endif()

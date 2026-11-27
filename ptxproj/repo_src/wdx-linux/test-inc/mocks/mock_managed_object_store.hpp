@@ -81,6 +81,7 @@ public:
     MOCK_METHOD1(add_object, managed_object &(std::unique_ptr<managed_object> &));
     MOCK_METHOD1(remove_object, void(managed_object_id id));
     MOCK_METHOD1(remove_objects, void(std::function<bool(managed_object const &obj)> predicate));
+    MOCK_METHOD0(notify_connection_lost, void());
 
     MOCK_CONST_METHOD0(get_connection_name, std::string const &());
     MOCK_CONST_METHOD0(get_sender, sender_i &());
@@ -104,6 +105,8 @@ public:
         EXPECT_CALL(*this, remove_object(::testing::_))
             .Times(0);
         EXPECT_CALL(*this, remove_objects(::testing::_))
+            .Times(0);
+        EXPECT_CALL(*this, notify_connection_lost())
             .Times(0);
         EXPECT_CALL(*this, get_connection_name())
             .Times(0);

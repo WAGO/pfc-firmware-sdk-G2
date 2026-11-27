@@ -19,6 +19,7 @@ config WBM_NG_PLUGIN_WDS_CA
 	default n
 	prompt "WDS-CA Plugin"
 
+	depends on WDS_CA
 	depends on WBM_NG
 
 	help

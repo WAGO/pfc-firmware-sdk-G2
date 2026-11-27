@@ -17,6 +17,13 @@ config WAGO_CUSTOM_INITRAMFS_FIRMWARE_INSTALL
 	  (used for production and factory reset setup).
 
 
+config WAGO_CUSTOM_RESIZE_RESERVED_BLOCKS_STARTSCRIPT
+	bool
+	default n
+	prompt "set reserved-blocks-percentage to 1%"
+	help
+	  This is only used for vtp-ctp as internal flash is too full.
+
 config WAGO_CUSTOM_INITRAMFS_INIT
 	bool
 	default n
@@ -96,6 +103,11 @@ config WAGO_CUSTOM_ROOTFS_MOUNTHD2_STARTSCRIPT
        bool
        default n
        prompt "install /etc/init.d/mounthd2"
+
+config WAGO_CUSTOM_PERSISTENT_LOGGING_STARTSCRIPT
+       bool
+       default n
+       prompt "install /etc/init.d/persistent_logging"
 
 config WAGO_CUSTOM_ROOTFS_PERMISSIONS_STARTSCRIPT
        bool

@@ -20,6 +20,7 @@
 #include "Status.hpp"
 #include "TypesHelper.hpp"
 #include "InterfaceValidator.hpp"
+#include "BackupFilePath.hpp"
 
 namespace netconf {
 
@@ -72,12 +73,24 @@ void ResetInvalidIPSource(IPConfigs &ip_configs, const Interfaces &interfaces) {
     auto ip_config = GetIpConfigByInterface(ip_configs, itf);
 
     if(ip_config != ip_configs.end() && !hasValidIPSourceForDeviceType(*ip_config, itf.GetType())) {
-      LogWarning("Found invalid IP source " + IPSourceToString(ip_config->source_) + " for interface: " 
+      LogWarning("Found invalid IP source " + IPSourceToString(ip_config->source_) + " for interface: "
         + ip_config->interface_ + ". Changing IP source to None.");
-      
+
       ip_config->source_ = IPSource::NONE;
     }
   }
+}
+
+/**
+ * PersistenceExecutor already reports everything that is derived from a caller provided backup
+ * file as BACKUP_FILE_INVALID and attaches the reason. That reason may contain the path and the
+ * content of the processed file, so it must only appear in the local log, never in the reply.
+ */
+Status WithoutBackupFileDetails(const Status &status) {
+  if (status.GetStatusCode() != StatusCode::BACKUP_FILE_INVALID) {
+    return status;
+  }
+  return Status { StatusCode::BACKUP_FILE_INVALID };
 }
 
 }  // namespace
@@ -469,26 +482,40 @@ Status NetworkConfigBrain::ContainOnlyInterfacesOfTypePort(const InterfaceConfig
 }
 
 ::std::string NetworkConfigBrain::Backup(const ::std::string &file_path, const ::std::string &targetversion) const {
-  Status status = persistence_provider_.Backup(file_path, targetversion);
+
+  BackupFile backup_file;
+  Status status = ResolveBackupFilePath(file_path, backup_file);
+  if (status.IsOk()) {
+    status = persistence_provider_.Backup(backup_file.GetFilePath(), targetversion);
+  }
 
   if (status.IsNotOk()) {
     LogError("Backup: " + status.ToString());
+    status = WithoutBackupFileDetails(status);
   }
 
   return jc.ToJsonString(status);
 }
 
-::std::string NetworkConfigBrain::Restore(const std::string &file_path) {
+::std::string NetworkConfigBrain::Restore(const std::string &raw_file_path) {
   BridgeConfig bridge_config;
   IPConfigs ip_configs;
   InterfaceConfigs interface_configs;
   DipSwitchIpConfig dip_switch_ip_config;
   Interfaces interfaces;
 
+  BackupFile backup_file;
+  Status status = ResolveBackupFilePath(raw_file_path, backup_file);
+  if (status.IsNotOk()) {
+    LogError("Restore configurations: " + status.ToString());
+    return jc.ToJsonString(WithoutBackupFileDetails(status));
+  }
+  const auto &file_path = backup_file.GetFilePath();
+
   BridgeConfig persisted_bridge_config;
   IPConfigs persisted_ip_configs;
   Interfaces persisted_interfaces;
-  Status status = persistence_provider_.Read(persisted_bridge_config, persisted_ip_configs, persisted_interfaces);
+  status = persistence_provider_.Read(persisted_bridge_config, persisted_ip_configs, persisted_interfaces);
   if (status.IsOk()) {
     status = persistence_provider_.Restore(file_path, bridge_config, ip_configs, interface_configs,
                                            dip_switch_ip_config, interfaces);
@@ -537,6 +564,7 @@ Status NetworkConfigBrain::ContainOnlyInterfacesOfTypePort(const InterfaceConfig
 
   if (status.IsNotOk()) {
     LogError("Restore configurations: " + status.ToString());
+    status = WithoutBackupFileDetails(status);
   }
 
   return jc.ToJsonString(status);

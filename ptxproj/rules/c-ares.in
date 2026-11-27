@@ -5,3 +5,15 @@ config C_ARES
 	prompt "c-ares"
 	help
 	  c-ares is a C library for asynchronous DNS requests (including name resolves)
+
+if C_ARES
+
+config C_ARES_SKIP_TARGETINSTALL
+	bool "skip c-ares targetinstall stage"
+	default y
+	help
+	  Skip c-ares targetinstall stage in order to save memory
+	  inside the target device. The install stage will create the package
+	  files into $(PTXDIST_PLATFORMDIR)/packages.
+
+endif

@@ -183,7 +183,8 @@ TEST_F(crypto_test, multiple_key_rotations)
     std::vector<std::vector<uint8_t>> ciphertexts;
     
     // Create multiple generations of keys and encrypt data with each
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 3; ++i)
+    {
         // Encrypt with current key
         auto ciphertext = wago::crypto::encrypt(test_plaintext_, current_key);
         ciphertexts.push_back(ciphertext);
@@ -195,13 +196,15 @@ TEST_F(crypto_test, multiple_key_rotations)
     }
     
     // Each old key should still decrypt its corresponding ciphertext
-    for (size_t i = 0; i < old_keys.size(); ++i) {
+    for (size_t i = 0; i < old_keys.size(); ++i)
+    {
         auto decrypted = wago::crypto::decrypt(ciphertexts[i], *old_keys[i]);
         EXPECT_EQ(decrypted, test_plaintext_) << "Failed for key generation " << i;
     }
     
     // Current key should not decrypt old ciphertexts
-    for (const auto& ciphertext : ciphertexts) {
+    for (const auto& ciphertext : ciphertexts)
+    {
         EXPECT_THROW(wago::crypto::decrypt(ciphertext, current_key), std::runtime_error);
     }
 }
@@ -257,27 +260,36 @@ TEST_F(crypto_test, multiple_keys_in_parallel)
     std::vector<std::thread> threads;
     std::atomic<int> success_count{0};
     
-    for (int t = 0; t < num_threads; ++t) {
+    for (int t = 0; t < num_threads; ++t)
+    {
         threads.emplace_back([&]() {
-            try {
-                for (int op = 0; op < operations_per_thread; ++op) {
+            try
+            {
+                for (int op = 0; op < operations_per_thread; ++op)
+                {
                     auto key = wago::crypto::create_key();
                     auto ciphertext = wago::crypto::encrypt(test_plaintext_, key);
                     auto decrypted = wago::crypto::decrypt(ciphertext, key);
-                    if (decrypted == test_plaintext_) {
+                    if (decrypted == test_plaintext_)
+                    {
                         // Success
-                    } else {
+                    }
+                    else
+                    {
                         return; // Failure
                     }
                 }
                 success_count.fetch_add(1);
-            } catch (...) {
+            }
+            catch (...)
+            {
                 // Thread failed
             }
         });
     }
     
-    for (auto& thread : threads) {
+    for (auto& thread : threads)
+    {
         thread.join();
     }
     
@@ -295,26 +307,35 @@ TEST_F(crypto_test, shared_key_operations)
     
     // Multiple threads using the same key for encryption/decryption
     // (Note: key regeneration is not thread-safe, so we don't test that here)
-    for (int t = 0; t < num_threads; ++t) {
+    for (int t = 0; t < num_threads; ++t)
+    {
         threads.emplace_back([&]() {
-            try {
-                for (int op = 0; op < operations_per_thread; ++op) {
+            try
+            {
+                for (int op = 0; op < operations_per_thread; ++op)
+                {
                     auto ciphertext = wago::crypto::encrypt(test_plaintext_, shared_key);
                     auto decrypted = wago::crypto::decrypt(ciphertext, shared_key);
-                    if (decrypted == test_plaintext_) {
+                    if (decrypted == test_plaintext_)
+                    {
                         // Success
-                    } else {
+                    }
+                    else
+                    {
                         return; // Failure
                     }
                 }
                 success_count.fetch_add(1);
-            } catch (...) {
+            }
+            catch (...)
+            {
                 // Thread failed
             }
         });
     }
     
-    for (auto& thread : threads) {
+    for (auto& thread : threads)
+    {
         thread.join();
     }
     

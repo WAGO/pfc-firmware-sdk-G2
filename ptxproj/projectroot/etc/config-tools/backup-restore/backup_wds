@@ -7,7 +7,7 @@
 #
 # This file is part of PTXdist package wago-custom-install.
 #
-# Copyright (c) 2021-2022 WAGO GmbH & Co. KG
+# Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 #-----------------------------------------------------------------------------#
 #-----------------------------------------------------------------------------#
 # Script:   settings_backup_wds
@@ -35,23 +35,123 @@ source /usr/sbin/settings_backup_lib
 RESULT=0
 OPERATION=${1:-}
 BACKUP_FILE=${2:-}
+
+Log() {
+    [[ $# -gt 0 ]] && logger -t "backup_wds" "$1"
+}
+
+validate_wds_member_path() {
+    local member="$1"
+
+    case "$member" in
+        ''|'.'|'./'*)
+            return 1
+            ;;
+        ..|../*|*/../*|*/..)
+            return 1
+            ;;
+        /*)
+            return 1
+            ;;
+        etc|etc/|etc/wds|etc/wds/|etc/wds/*)
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+
+    return 0
+}
+
+validate_wds_archive() {
+    local archive_path="$1"
+    local member
+
+    while IFS= read -r member; do
+        if ! validate_wds_member_path "$member"; then
+            return 1
+        fi
+    done < <(tar -tf "$archive_path" 2>/dev/null)
+
+    return 0
+}
+
+validate_wds_stage() {
+    local stage_dir="$1"
+    local path
+
+    while IFS= read -r -d '' path; do
+        local rel_path="${path#"$stage_dir"/}"
+
+        case "$rel_path" in
+            etc|etc/|etc/wds|etc/wds/|etc/wds/*)
+                ;;
+            *)
+                return 1
+                ;;
+        esac
+
+        if [[ -L "$path" || -c "$path" || -b "$path" || -p "$path" ]]; then
+            return 1
+        fi
+    done < <(find "$stage_dir" -mindepth 1 -print0)
+
+    [[ -d "$stage_dir/etc/wds" ]]
+}
+
+restore_wds_config() {
+    local archive_path="$1"
+    local stage_dir
+
+    if ! validate_wds_archive "$archive_path"; then
+        return 1
+    fi
+
+    stage_dir=$(mktemp -d /tmp/wds-restore.XXXXXX)
+
+    if ! tar -xf "$archive_path" -C "$stage_dir"; then
+        rm -rf "$stage_dir"
+        return 1
+    fi
+
+    if ! validate_wds_stage "$stage_dir"; then
+        rm -rf "$stage_dir"
+        return 1
+    fi
+
+    mkdir -p "$WDS_CONFIG_DIR"
+    cp -a "$stage_dir/etc/wds/." "$WDS_CONFIG_DIR/"
+    rm -rf "$stage_dir"
+    return 0
+}
+
 #-------------------------------------------------------------
 # restore of settings
 #-------------------------------------------------------------
 if [[ "$OPERATION" = "--restore" ]]; then
-    
+
     # read backup file from stdin
-    while IFS= read -r line; do
-        # get parameter key
+    : > "$WDS_CONFIG_TAR"
+    wds_conf_found=0
+    while IFS= read -r line || [[ -n "$line" ]]; do
         key=${line%%=*}
-        # get parameter value
         value=${line#*=}
+
         if [[ "$key" = wds-conf ]]; then
-            base64 -d <<< "$value" >> "$WDS_CONFIG_TAR"
+            if ! base64 -d <<< "$value" >> "$WDS_CONFIG_TAR"; then
+                RESULT=1
+                break
+            fi
+            wds_conf_found=1
         fi
     done <"$BACKUP_FILE"
-    tar -xf "$WDS_CONFIG_TAR" -C /
-    rm "$WDS_CONFIG_TAR"
+
+    if (( RESULT )) || (( !wds_conf_found )) || ! restore_wds_config "$WDS_CONFIG_TAR"; then
+        Log "restore failed: invalid WDS settings within backup file"
+        echo "Invalid WDS settings within backup file" >&2
+        RESULT=1
+    fi
+    rm -f "$WDS_CONFIG_TAR"
 #-------------------------------------------------------------
 # backup settings
 #-------------------------------------------------------------

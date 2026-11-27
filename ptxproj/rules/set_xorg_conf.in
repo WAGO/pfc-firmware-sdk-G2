@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config SET_XORG_CONF
+	tristate
+	prompt "set_xorg_conf"
+	help
+	  FIXME

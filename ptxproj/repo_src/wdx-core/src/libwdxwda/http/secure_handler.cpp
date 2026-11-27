@@ -64,7 +64,7 @@ void secure_handler::handle(std::unique_ptr<request_i> request) noexcept
     }
     catch(...)
     {
-        WC_DEBUG_LOG("Internal server error on secure request handling (exception caught)");
+        wc_log(log_level_t::debug, "Internal server error on secure request handling (exception caught)");
         request->respond(http::head_response(http::http_status_code::internal_server_error));
     }
 }

@@ -333,7 +333,7 @@ TEST(frontend, parameter_instance_path_string_validation)
             << "Invalid path: " << invalid_path;
     }
 
-    WC_STATIC_ASSERT(DYNAMIC_PLACEHOLDER_INSTANCE_ID == UINT16_MAX);
+    WC_STATIC_ASSERT(dynamic_placeholder_instance_id == UINT16_MAX);
     EXPECT_NO_THROW(wago::wda_ipc::from_string<wago::wdx::parameter_instance_path>("0-0-some-class-instance-" + std::to_string(UINT16_MAX - 1ULL) + "-path"));
     std::string const invalid_instances[] = {
         // FIXME: Core code should detect also these cases

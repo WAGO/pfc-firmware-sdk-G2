@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -32,7 +32,8 @@
 // ToDo: check why this include is necessary here. It should have been already included by the base class
 #include "wago/wdx/parameter_service_backend_i.hpp"
 
-parameter_selector_response rocket_headstation_provider::get_provided_parameters() {
+parameter_selector_response rocket_headstation_provider::get_provided_parameters()
+{
     return parameter_selector_response({
         parameter_selector::all_of_class("EthernetPort", device_selector::headstation()),
         parameter_selector::all_of_class("IPService", device_selector::headstation()),
@@ -47,7 +48,8 @@ wago::future<std::vector<value_response>> rocket_headstation_provider::get_param
 {
     std::vector<value_response> result(parameterIDs.size());
 
-    for (size_t idx = 0, e = parameterIDs.size(); idx < e; ++idx) {
+    for (size_t idx = 0, e = parameterIDs.size(); idx < e; ++idx)
+    {
         result[idx].status = status_codes::parameter_value_unavailable;
         auto& id = parameterIDs[idx];
 
@@ -113,7 +115,7 @@ wago::future<std::vector<value_response>> rocket_headstation_provider::get_param
         }
         else if(id.id == 100002)
         {
-            result[idx].set_value(parameter_value::create_instantiations({class_instantiation(1,"DynamicReadOnlyClass"),class_instantiation(1001,"DynamicReadOnlyClass"),class_instantiation(1002,"DynamicReadOnlyClass")}));
+            result[idx].set_value(parameter_value::create_instantiations({class_instantiation(1,"DynamicReadOnlyClass", {"DynamicReadOnlyDerivedClass"}),class_instantiation(1001,"DynamicReadOnlyClass"),class_instantiation(1002,"DynamicReadOnlyClass")}));
         }
         else if(id.id == 10015)
         {
@@ -129,7 +131,36 @@ wago::future<std::vector<value_response>> rocket_headstation_provider::get_param
             std::vector<std::pair<std::string,instance_id_t>> instances = {}; 
             result[idx].set_value(parameter_value::create_instance_identity_ref_array(instances));
             auto values = result[idx].value->get_items();
-        } 
+        }
+        else if(id.id == 20006) 
+        {
+            if(    (id.instance_id ==    1)
+                || (id.instance_id == 1001)
+                || (id.instance_id == 1002))
+            {
+                result[idx].set_value(parameter_value::create_string("DynamicReadOnlyClass"));
+            }
+            else
+            {
+                result[idx].set_error(status_codes::unknown_class_instance_path, "Unknown instance");
+            }
+        }
+        else if(id.id == 20009) 
+        {
+            if(id.instance_id == 1)
+            {
+                result[idx].set_value(parameter_value::create_string("DynamicReadOnlyClass with additional parameter"));
+            }
+            else if(    (id.instance_id == 1001)
+                     || (id.instance_id == 1002))
+            {
+                result[idx].set_error(status_codes::unknown_parameter_path, "Not provided by this instance");
+            }
+            else
+            {
+                result[idx].set_error(status_codes::unknown_class_instance_path, "Unknown instance");
+            }
+        }
 
         // add more test parameters here
     }
@@ -137,25 +168,30 @@ wago::future<std::vector<value_response>> rocket_headstation_provider::get_param
     return wago::resolved_future(std::move(result));
 }
 
-wago::future<std::vector<set_parameter_response>> rocket_headstation_provider::set_parameter_values(std::vector<value_request> value_requests) {
+wago::future<std::vector<set_parameter_response>> rocket_headstation_provider::set_parameter_values(std::vector<value_request> value_requests)
+{
     std::vector<set_parameter_response> result(value_requests.size());
 
     for (size_t idx = 0, e = value_requests.size(); idx < e; ++idx)
     {
         result[idx].status = status_codes::could_not_set_parameter;
         auto& id = value_requests[idx].param_id;
-        if(id.id == 10008) {
+        if(id.id == 10008)
+        {
             throw std::runtime_error("I exploded.");
         }
-        else if(id.id == 10001) {
+        else if(id.id == 10001)
+        {
             result[idx].set_domain_specific_error(43, "Mein Fehlertext");
         }
-        else if(id.id == 100001) {
+        else if(id.id == 100001)
+        {
             auto instantiations = value_requests[idx].value->get_instantiations();
             internal_instances.clear();
             internal_instance_types.clear();
             internal_infos.clear();
-            for(auto& inst : instantiations) {
+            for(auto& inst : instantiations)
+            {
                 // TODO: check inst id and classes
                 internal_instance_types.push_back(inst.classes);
                 internal_instances.push_back("");
@@ -163,13 +199,25 @@ wago::future<std::vector<set_parameter_response>> rocket_headstation_provider::s
             }
             result[idx].set_success();
         }
-        else if(id.id == 20003) {
+        else if(id.id == 20003)
+        {
             internal_instances[id.instance_id-1] = value_requests[idx].value->get_string();
             result[idx].set_success();
         }
-        else if(id.id == 20002 || id.id == 20004) {
+        else if(id.id == 20002 || id.id == 20004)
+        {
             internal_infos[id.instance_id-1] = value_requests[idx].value->get_string();
             result[idx].set_success();
+        }
+        else if(id.id == 10011)
+        {
+            // Simulate provider returning adjusted with null value (invalid)
+            result[idx].set_success_but_value_adjusted(nullptr);
+        }
+        else if(id.id == 10014)
+        {
+            // Simulate provider returning adjusted with wrong type (invalid)
+            result[idx].set_success_but_value_adjusted(parameter_value::create_uint16(123));
         }
     }
 
@@ -179,34 +227,40 @@ wago::future<std::vector<set_parameter_response>> rocket_headstation_provider::s
 wago::future<method_invocation_response> rocket_headstation_provider::invoke_method(const parameter_instance_id methodID, const std::vector<std::shared_ptr<parameter_value>> inArgs)
 {
     method_invocation_response response;
-    if (methodID.id == 4012) {
+    if (methodID.id == 4012)
+    {
         response.status = status_codes::success;
         response.domain_specific_status_code = 32945;
         auto b = inArgs[0]->get_bytes();
         b.push_back(255);
         response.out_args.push_back(parameter_value::create_bytes(b));
     }
-    else if (methodID.id == 10002) {
+    else if (methodID.id == 10002)
+    {
         response.set_out_args({parameter_value::create(true)}); // wrong data type
     }
-    else if (methodID.id == 10007) {
+    else if (methodID.id == 10007)
+    {
         response.set_out_args({parameter_value::create(inArgs[0]->get_string() + inArgs[1]->get_string())});
     }
-    else if (methodID.id == 10022) {
+    else if (methodID.id == 10022)
+    {
         auto ping = inArgs[0]->get_enum_value();
         if(ping != 100)
             response.set_out_args({parameter_value::create_enum_value_array({3}), parameter_value::create_uint16(ping)});
         else
             response.set_out_args({parameter_value::create_enum_value_array({4}), parameter_value::create_uint16(ping)}); // this will be rejected by validation
     }
-    else if (methodID.id == 10037) {
+    else if (methodID.id == 10037)
+    {
         auto ping = inArgs[0]->get_instance_ref();
         if(ping == 1)
             response.set_out_args({parameter_value::create_instance_ref_array({2}), parameter_value::create_uint16(ping)});
         else
             response.set_out_args({parameter_value::create_instance_ref_array({3}), parameter_value::create_uint16(ping)}); // this will be rejected by validation
     }
-    else if (methodID.id == 10023) {
+    else if (methodID.id == 10023)
+    {
         throw std::runtime_error("I exploded.");
     }
     return wago::resolved_future(std::move(response));
@@ -218,6 +272,41 @@ wago::future<method_invocation_response> rocket_headstation_provider::invoke_met
 parameter_selector_response ThatDeviceProvider::get_provided_parameters()
 {
     return parameter_selector_response({});
+}
+
+
+//****************************************************************************************************
+
+
+parameter_selector_response SecondBaseProvider::get_provided_parameters()
+{
+    return parameter_selector_response({ parameter_selector::all_of_feature("SimpleBaseFeature", device_selector::headstation()) });
+}
+
+wago::future<std::vector<value_response>> SecondBaseProvider::get_parameter_values(const std::vector<parameter_instance_id> parameterIDs)
+{
+    std::vector<value_response> result(parameterIDs.size());
+
+    for (size_t idx = 0, e = parameterIDs.size(); idx < e; ++idx) {
+        result[idx].status = status_codes::parameter_value_unavailable;
+        auto& id = parameterIDs[idx];
+
+        if (id.id == 10033) // Base/Param 
+        {
+            result[idx].set_value(parameter_value::create("base param"));
+        }
+        else if (id.id == 10036) // TestClass2/1/ClassParamC2
+        {
+            result[idx].set_value(parameter_value::create("class param C2"));
+        }
+        else 
+        {
+            std::cout << "ID: " << id.id << std::endl;
+        }
+        // add more test parameters here
+    }
+
+    return wago::resolved_future(std::move(result));
 }
 
 
@@ -237,7 +326,8 @@ wago::future<std::vector<value_response>> test_provider::get_parameter_values(co
 {
     std::vector<value_response> result(parameterIDs.size());
 
-    for (size_t idx = 0, e = parameterIDs.size(); idx < e; ++idx) {
+    for (size_t idx = 0, e = parameterIDs.size(); idx < e; ++idx)
+    {
         result[idx].status = status_codes::parameter_value_unavailable;
         auto& id = parameterIDs[idx];
 
@@ -260,7 +350,8 @@ wago::future<std::vector<value_response>> test_provider::get_parameter_values(co
 
 
 
-wago::future<wdm_response> model_provider1::get_model_information() {
+wago::future<wdm_response> model_provider1::get_model_information()
+{
     auto wdm = R"(
         {
     "WDMMVersion": "1.0.0",
@@ -309,11 +400,13 @@ wago::future<wdm_response> model_provider1::get_model_information() {
     return wago::resolved_future(wdm_response(std::move(wdm)));
 }
 
-device_selector_response model_provider1::get_provided_devices() {
+device_selector_response model_provider1::get_provided_devices()
+{
     return device_selector_response({device_selector::any});
 }
 
-wago::future<wdd_response> model_provider1::get_device_information(std::string order_number, std::string firmware_version) {
+wago::future<wdd_response> model_provider1::get_device_information(std::string order_number, std::string firmware_version)
+{
     auto wdd = R"(
 {
     "WDMMVersion": "1.0.0",
@@ -345,7 +438,8 @@ wago::future<wdd_response> model_provider1::get_device_information(std::string o
 //****************************************************************************************************
 
 
-wago::future<wdm_response> model_provider2::get_model_information() {
+wago::future<wdm_response> model_provider2::get_model_information()
+{
     auto wdm = R"(
         {
     "WDMMVersion": "1.0.0",
@@ -406,11 +500,13 @@ wago::future<wdm_response> model_provider2::get_model_information() {
     return wago::resolved_future(wdm_response(std::move(wdm)));
 }
 
-device_selector_response model_provider2::get_provided_devices() {
+device_selector_response model_provider2::get_provided_devices()
+{
     return device_selector_response({device_selector::any});
 }
 
-wago::future<wdd_response> model_provider2::get_device_information(std::string order_number, std::string firmware_version) {
+wago::future<wdd_response> model_provider2::get_device_information(std::string order_number, std::string firmware_version)
+{
     auto wdd = R"(
 {
     "WDMMVersion": "1.0.0",
@@ -466,19 +562,23 @@ wago::future<wdd_response> model_provider2::get_device_information(std::string o
     return wago::resolved_future(wdd_response::from_pure_wdd(std::move(wdd)));
 }
 
-wago::future<wdm_response> clueless_model_provider::get_model_information() {
+wago::future<wdm_response> clueless_model_provider::get_model_information()
+{
     return wago::resolved_future(wdm_response());
 }
 
-device_selector_response clueless_model_provider::get_provided_devices() {
+device_selector_response clueless_model_provider::get_provided_devices()
+{
     return device_selector_response({device_selector::any});
 }
 
-wago::future<wdd_response> clueless_model_provider::get_device_information(std::string order_number, std::string firmware_version) {
+wago::future<wdd_response> clueless_model_provider::get_device_information(std::string order_number, std::string firmware_version)
+{
     return wago::resolved_future(wdd_response());
 }
 
-wago::future<wdm_response> parameter_provider3::get_model_information() {
+wago::future<wdm_response> parameter_provider3::get_model_information()
+{
     auto wdm = R"(
         {
     "WDMMVersion": "1.0.0",
@@ -516,18 +616,22 @@ wago::future<wdm_response> parameter_provider3::get_model_information() {
     return wago::resolved_future(wdm_response(std::move(wdm)));
 }
 
-device_extension_response parameter_provider3::get_device_extensions() {
+device_extension_response parameter_provider3::get_device_extensions()
+{
     return device_extension_response(device_selector::any, {"Feature4"});
 }
 
-parameter_selector_response parameter_provider3::get_provided_parameters() {
+parameter_selector_response parameter_provider3::get_provided_parameters()
+{
     return parameter_selector_response({parameter_selector::all_of_feature("Feature4")});
 }
 
-wago::future<std::vector<value_response>> parameter_provider3::get_parameter_values(std::vector<parameter_instance_id> parameter_ids) {
+wago::future<std::vector<value_response>> parameter_provider3::get_parameter_values(std::vector<parameter_instance_id> parameter_ids)
+{
     std::vector<value_response> result(parameter_ids.size());
     
-    for (size_t idx = 0, e = parameter_ids.size(); idx < e; ++idx) {
+    for (size_t idx = 0, e = parameter_ids.size(); idx < e; ++idx)
+    {
         auto& id = parameter_ids[idx];
 
         if (id.id == 7)

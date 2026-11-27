@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2022 WAGO GmbH & Co. KG
+# Copyright (c) 2022-2026 WAGO GmbH & Co. KG
 #
 # Contributors:
 #   MaHe: WAGO GmbH & Co. KG
@@ -22,7 +22,7 @@ PACKAGES-$(PTXCONF_WDA_OPENAPI) += wda-openapi
 #
 # Paths and names
 #
-WDA_OPENAPI_VERSION        := 1.5.2
+WDA_OPENAPI_VERSION        := 1.11.0
 WDA_OPENAPI                := wda-openapi-$(WDA_OPENAPI_VERSION)
 WDA_OPENAPI_URL            := $(call jfrog_template_to_url, WDA_OPENAPI)
 WDA_OPENAPI_SUFFIX         := $(suffix $(WDA_OPENAPI_URL))

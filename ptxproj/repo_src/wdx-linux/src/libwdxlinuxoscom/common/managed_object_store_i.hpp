@@ -73,6 +73,10 @@ public:
     virtual void remove_objects(std::function<bool(managed_object const &obj)> predicate) = 0;
     virtual std::string const & get_connection_name() const = 0;
 
+    /// Notify all managed objects that the underlying connection has been lost,
+    /// e.g. to let proxies reject calls which will never receive a response.
+    virtual void notify_connection_lost() = 0;
+
 private:
     virtual sender_i & get_sender() const = 0;
     virtual driver_i & get_driver() const = 0;

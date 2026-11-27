@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -20,7 +20,12 @@
 //------------------------------------------------------------------------------
 #include "system_abstraction.hpp"
 
-#ifdef SYSTEMD_INTEGRATION
+// even though systemd integration is disabled, we still need to initialize the
+// instance pointer.
+#if not SYSTEMD_INTEGRATION
+wago::wdx::linuxos::sal::systemd *wago::wdx::linuxos::sal::systemd::instance = nullptr;
+#else
+
 #include <wc/log.h>
 
 #include <stdexcept>

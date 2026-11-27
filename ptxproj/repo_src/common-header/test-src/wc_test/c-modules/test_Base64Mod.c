@@ -36,7 +36,7 @@
 #include "test_Base64Mod.h"
 #include "wc/base64.h"
 
-#include <malloc.h>
+#include <stdlib.h>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -137,4 +137,3 @@ bool test_base64_endecode_url_c(uint8_t const *bytes,
 
 
 //---- End of source file ------------------------------------------------------
-

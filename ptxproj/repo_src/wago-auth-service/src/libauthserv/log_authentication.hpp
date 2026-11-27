@@ -48,11 +48,11 @@ static inline void log_authentication_event(log_level_t const &log_level,
     wc_log(log_level, message);
 }
 
-static inline void log_authentication_info(std::string const &event,
-                                           std::string const &user_name,
-                                           std::string const &client_id,
-                                           std::string const &scopes,
-                                           std::string const &grant_type) noexcept
+static inline void log_authentication_notice(std::string const &event,
+                                             std::string const &user_name,
+                                             std::string const &client_id,
+                                             std::string const &scopes,
+                                             std::string const &grant_type) noexcept
 {
     log_authentication_event(log_level_t::notice, event, user_name, client_id, scopes, grant_type);
 }

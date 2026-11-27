@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -26,7 +26,7 @@
 #include "errno_utils.hpp"
 
 #include <wago/wdx/wda/exception.hpp>
-#include <wago/wdx/wda/settings_store_i.hpp>
+#include <wago/wdx/linuxos/settings_store_i.hpp>
 #include <wc/preprocessing.h>
 #include <wc/std_includes.h>
 #include <wc/assertion.h>
@@ -66,7 +66,7 @@ std::string build_token_data(uint32_t    const  lifetime,
                              std::string const &access_token,
                              std::string const &refresh_token,
                              std::string const &user_name);
-uint32_t get_min_lifetime(uint32_t const access_token_expires_in);
+uint32_t convert_to_uint32(std::string const &value_str, uint32_t const default_value);
 }
 
 //------------------------------------------------------------------------------
@@ -87,9 +87,11 @@ public:
 public:
     oauth2_client                  client_m;
     oauth2_resource_provider       provider_m;
+    uint32_t                 const token_default_lifetime_m;
+    uint32_t                 const token_min_renewal_age_m;
     token_handler                  token_handler_m;
     size_t                   const broken_token_slowdown_m;
-    token_cache_map                token_cache_m;
+    token_cache_map                access_token_cache_m;
 
     explicit
     backend_impl(std::shared_ptr<wdx::wda::settings_store_i> settings_store, size_t broken_token_slowdown)
@@ -103,11 +105,15 @@ public:
                  settings_store->get_setting(wdx::wda::settings_store_i::oauth2_origin),
                  settings_store->get_setting(wdx::wda::settings_store_i::oauth2_verify_access_path),
                  settings_store->get_setting(wdx::wda::settings_store_i::oauth2_client_secret))
-    , token_handler_m(token_default_lifetime)
+    , token_default_lifetime_m(convert_to_uint32(settings_store->get_setting(settings_store_i::wdx_token_lifetime), 300))
+    , token_min_renewal_age_m(convert_to_uint32(settings_store->get_setting(settings_store_i::wdx_token_min_renewal_age), 60))
+    , token_handler_m(token_default_lifetime_m)
     , broken_token_slowdown_m(broken_token_slowdown)
     { }
 
-    void update_token_cache();
+    void update_access_token_cache();
+    auth_result verify_access_token(std::string   const &token,
+                                    uint32_t    * const  remaining_time);
     void add_wdx_token(auth_result       &result,
                        uint32_t    const  expires_in,
                        std::string const &access_token,
@@ -115,12 +121,13 @@ public:
                        std::string const &user_name);
     auth_result verify_wdx_token(std::string    const &token,
                                  uint32_t     * const  remaining_time);
+    uint32_t get_min_lifetime(uint32_t const access_token_expires_in);
 };
 
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-oauth2_backend::oauth2_backend(std::shared_ptr<wdx::wda::settings_store_i> settings_store, size_t const broken_token_slowdown)
+oauth2_backend::oauth2_backend(std::shared_ptr<wdx::linuxos::settings_store_i> settings_store, size_t const broken_token_slowdown)
 : impl(std::make_unique<backend_impl>(settings_store, broken_token_slowdown))
 { }
 
@@ -129,7 +136,7 @@ oauth2_backend::~oauth2_backend() noexcept = default;
 auth_result oauth2_backend::authenticate(std::string const &user,
                                          std::string const &password)
 {
-    impl->update_token_cache();
+    impl->update_access_token_cache();
     auth_result result;
     result.user_name = user;
 
@@ -151,7 +158,7 @@ auth_result oauth2_backend::authenticate(std::string const &user,
 auth_result oauth2_backend::authenticate(std::string   const &token,
                                          uint32_t    * const  remaining_time)
 {
-    impl->update_token_cache();
+    impl->update_access_token_cache();
     auth_result result;
 
     if(    (token.length() >= (WC_ARRAY_LENGTH(wdx_token_prefix) - 1))
@@ -165,43 +172,7 @@ auth_result oauth2_backend::authenticate(std::string   const &token,
     {
         // Check token as OAuth 2 access token
         WC_DEBUG_LOG("Try to authenticate via OAuth 2 access token");
-        uint32_t expires_in = 0;
-
-        // Try cache first to avoid frequent HTTP communication
-        auto cached_entry = impl->token_cache_m.find(token);
-        if(cached_entry != impl->token_cache_m.end())
-        {
-            wc_log(log_level_t::info, "Found valid token in cache: Grant access");
-            result.success   = true;
-            expires_in       = cached_entry->second.token_expires_in;
-            result.user_name = cached_entry->second.user_name;
-        }
-        else
-        {
-            WC_DEBUG_LOG("Verify token on OAuth service");
-            auto oauth_result = impl->provider_m.access_token_verification(token);
-            result.success = oauth_result.active;
-            if(result.success)
-            {
-                expires_in = oauth_result.expires_in;
-                result.user_name = oauth_result.username;
-                timespec mono_time;
-                sal::system_clock::get_instance().gettime(CLOCK_MONOTONIC, &mono_time);
-                auto const cache_time = (oauth_result.expires_in < oauth_token_cache_time) ?
-                                            oauth_result.expires_in : oauth_token_cache_time;
-                time_t const cache_expiration = mono_time.tv_sec + static_cast<time_t>(cache_time);
-                time_t const token_expiration = mono_time.tv_sec + static_cast<time_t>(oauth_result.expires_in);
-                if((cache_expiration > mono_time.tv_sec) && (token_expiration > mono_time.tv_sec))
-                {
-                    WC_DEBUG_LOG(("Add successfully verified token to cache for " + std::to_string(cache_time) + " s").c_str());
-                    impl->token_cache_m.emplace(token, backend_impl::cache_data({ cache_expiration, token_expiration, oauth_result.expires_in, oauth_result.username }));
-                }
-            }
-        }
-        if(remaining_time != nullptr)
-        {
-            *remaining_time = expires_in;
-        }
+        result = impl->verify_access_token(token, remaining_time);
     }
 
     // Slow down unauthenticated requests with wrong/broken tokens for security reasons if requested
@@ -213,20 +184,20 @@ auth_result oauth2_backend::authenticate(std::string   const &token,
     return result;
 }
 
-void oauth2_backend::backend_impl::update_token_cache()
+void oauth2_backend::backend_impl::update_access_token_cache()
 {
-    if(token_cache_m.size() > 0)
+    if(access_token_cache_m.size() > 0)
     {
         timespec mono_time;
         sal::system_clock::get_instance().gettime(CLOCK_MONOTONIC, &mono_time);
 
-        auto iter = token_cache_m.begin();
-        while(iter != token_cache_m.end())
+        auto iter = access_token_cache_m.begin();
+        while(iter != access_token_cache_m.end())
         {
             if(iter->second.entry_expiration < mono_time.tv_sec)
             {
                 WC_DEBUG_LOG(("Remove token from cache: " + iter->first).c_str());
-                iter = token_cache_m.erase(iter);
+                iter = access_token_cache_m.erase(iter);
             }
             else
             {
@@ -241,6 +212,50 @@ void oauth2_backend::backend_impl::update_token_cache()
             }
         }
     }
+}
+
+auth_result oauth2_backend::backend_impl::verify_access_token(std::string   const &token,
+                                                              uint32_t    * const  remaining_time)
+{
+    auth_result result;
+    uint32_t expires_in = 0;
+
+    // Try cache first to avoid frequent HTTP communication
+    auto cached_entry = access_token_cache_m.find(token);
+    if(cached_entry != access_token_cache_m.end())
+    {
+        wc_log(log_level_t::info, "Found valid token in cache: Grant access");
+        result.success   = true;
+        expires_in       = cached_entry->second.token_expires_in;
+        result.user_name = cached_entry->second.user_name;
+    }
+    else
+    {
+        wc_log(log_level_t::debug, "Verify token on OAuth service");
+        auto oauth_result = provider_m.access_token_verification(token);
+        result.success = oauth_result.active;
+        if(result.success)
+        {
+            expires_in = oauth_result.expires_in;
+            result.user_name = oauth_result.username;
+            timespec mono_time;
+            sal::system_clock::get_instance().gettime(CLOCK_MONOTONIC, &mono_time);
+            auto const cache_time = (oauth_result.expires_in < oauth_token_cache_time) ?
+                                        oauth_result.expires_in : oauth_token_cache_time;
+            time_t const cache_expiration = mono_time.tv_sec + static_cast<time_t>(cache_time);
+            time_t const token_expiration = mono_time.tv_sec + static_cast<time_t>(oauth_result.expires_in);
+            if((cache_expiration > mono_time.tv_sec) && (token_expiration > mono_time.tv_sec))
+            {
+                WC_DEBUG_LOG(("Add successfully verified token to cache for " + std::to_string(cache_time) + " s").c_str());
+                access_token_cache_m.emplace(token, backend_impl::cache_data({ cache_expiration, token_expiration, oauth_result.expires_in, oauth_result.username }));
+            }
+        }
+    }
+    if(remaining_time != nullptr)
+    {
+        *remaining_time = expires_in;
+    }
+    return result;
 }
 
 void oauth2_backend::backend_impl::add_wdx_token(auth_result       &result,
@@ -316,79 +331,120 @@ auth_result oauth2_backend::backend_impl::verify_wdx_token(std::string   const &
         if(mono_time.tv_sec < expiration)
         {
             WC_ASSERT(std::numeric_limits<uint32_t>::max() >= static_cast<uint64_t>(expiration - mono_time.tv_sec));
-            auto const expires_in = static_cast<uint32_t>(expiration - mono_time.tv_sec);
-            result.success            = true;
-            result.token              = token;
-            result.token_expires_in   = expires_in;
             result.user_name          = user_name;
-            if(remaining_time != nullptr)
+            
+            uint32_t access_token_expires_in;
+            auth_result access_result = verify_access_token(access_token, &access_token_expires_in);
+            WC_DEBUG_LOG("Contained Access-Token expires in " + std::to_string(access_token_expires_in) + " s");
+            // early succeed on valid access token
+            if(access_result.success && access_token_expires_in > token_default_lifetime_m)
             {
-                *remaining_time = expires_in;
-            }
-            wc_log(log_level_t::info, (std::string("Successfully authenticated via WDx token [...]") + token_end).c_str());
-        }
-        else
-        {
-            result.success = false;
-            result.expired = true;
-            if(remaining_time != nullptr)
-            {
-                *remaining_time = 0;
-            }
+                result.success            = true;
+                result.expired            = false;
 
-            // Try access token verification
-            auto const verify_result = provider_m.access_token_verification(access_token);
-            if(verify_result.active)
-            {
-                result.success = true;
-                result.expired = false;
-                if(remaining_time != nullptr)
+                auto wdx_token_expires_in = static_cast<uint32_t>(expiration - mono_time.tv_sec);
+                // don't refresh wdx token when it is still valid for more than token_default_lifetime - 60 seconds
+                // this prevents too frequent token recreation (time consuming operation)
+                if (wdx_token_expires_in < token_default_lifetime_m - token_min_renewal_age_m)
                 {
-                    *remaining_time = verify_result.expires_in;
+                    // generate new wdx token on successful access token validation
+                    add_wdx_token(result, access_token_expires_in, access_token, refresh_token, result.user_name);
+                    if(remaining_time != nullptr)
+                    {
+                        *remaining_time = get_min_lifetime(access_token_expires_in);
+                    }
                 }
-                add_wdx_token(result, verify_result.expires_in, access_token, refresh_token, verify_result.username);
-            }
+                else
+                {
+                    result.token              = token;
+                    result.token_expires_in   = wdx_token_expires_in;
+                    if(remaining_time != nullptr)
+                    {
+                        *remaining_time = wdx_token_expires_in;
+                    }
+                }
 
-            // Try to refresh if a refresh token is given
-            else if(!refresh_token.empty())
+                wc_log(log_level_t::info, (std::string("Successfully authenticated via WDx token [...]") + token_end).c_str());
+                return result;
+            }
+            
+            // try refresh when access token invalid or about to expire
+            wc_log(log_level_t::debug, "Try to refresh Access-Token in WDx token: refresh_token present: " + std::to_string(!refresh_token.empty()));
+            if (!refresh_token.empty())
             {
-                wc_log(log_level_t::info, (std::string("Try to refresh expired WDx token [...]") + token_end).c_str());
+                wc_log(log_level_t::info, (std::string("Try to refresh (almost) expired Access-Token in WDx token [...]") + token_end).c_str());
                 auto const grant_result = client_m.refresh_token_grant(refresh_token);
                 if(grant_result.success)
                 {
                     WC_ASSERT(grant_result.expired == false);
+                    result.success            = true;
+                    result.expired            = false;
 
-                    auto const second_verify_result = provider_m.access_token_verification(grant_result.access_token);
-                    result.success = second_verify_result.active;
-                    result.expired = false;
-
-                    add_wdx_token(result, second_verify_result.expires_in, grant_result.access_token , grant_result.refresh_token, second_verify_result.username);
+                    // generate new wdx token on successful access token generation
+                    add_wdx_token(result, grant_result.expires_in, grant_result.access_token, grant_result.refresh_token, result.user_name);
                     if(remaining_time != nullptr)
                     {
-                        *remaining_time = get_min_lifetime(second_verify_result.expires_in);
+                        *remaining_time = get_min_lifetime(grant_result.expires_in);
                     }
+
+                    wc_log(log_level_t::info, (std::string("Successfully authenticated via WDx token [...]") + token_end).c_str());
+                    return result;
                 }
             }
-            if(!result.success)
+            // when access_token valid but about to expire and unable to be refreshed
+            else if (access_result.success)
             {
-                WC_ASSERT(result.expired);
-                wc_log(log_level_t::info, (std::string("Failed to authenticate via expired WDx token [...]") + token_end).c_str());
+                auto const expires_in = static_cast<uint32_t>(expiration - mono_time.tv_sec);
+                result.success            = true;
+                result.expired            = false;
+                result.token              = token;
+                result.token_expires_in   = expires_in;
+                if(remaining_time != nullptr)
+                {
+                    *remaining_time = expires_in;
+                }
+
+                wc_log(log_level_t::info, (std::string("Successfully authenticated via WDx token [...]") + token_end).c_str());
+                return result;
             }
         }
+        result.success = false;
+        result.expired = true;
+        if(remaining_time != nullptr)
+        {
+            *remaining_time = 0;
+        }
+        wc_log(log_level_t::info, (std::string("Failed to authenticate via expired WDx token [...]") + token_end).c_str());
     }
-#ifndef NDEBUG
     catch(std::exception const &e)
     {
-        WC_DEBUG_LOG((std::string("Broken WDx token: ") + e.what()).c_str());
+        wc_log(log_level_t::debug, std::string("Broken WDx token: ") + e.what());
+        wc_log(log_level_t::error, "Failed to authenticate with broken WDx token");
     }
     catch(...)
     {
         WC_FAIL("Caught unexpected thing");
-#else
-    catch(...)
-    {
-#endif
         wc_log(log_level_t::error, "Failed to authenticate with broken WDx token");
+    }
+    return result;
+}
+
+
+
+uint32_t oauth2_backend::backend_impl::get_min_lifetime(uint32_t const access_token_expires_in)
+{
+    uint32_t result = 0;
+    if(access_token_expires_in > 0)
+    {
+        if(token_default_lifetime_m < access_token_expires_in)
+        {
+            result = token_default_lifetime_m;
+        }
+        else
+        {
+            // Sub one second from original token expiration to honor processing time
+            result = access_token_expires_in - 1U;
+        }
     }
 
     return result;
@@ -427,23 +483,28 @@ std::string build_token_data(uint32_t    const  lifetime,
            + "?";
 }
 
-uint32_t get_min_lifetime(uint32_t const access_token_expires_in)
-{
-    uint32_t result = 0;
-    if(access_token_expires_in > 0)
-    {
-        if(token_default_lifetime < access_token_expires_in)
-        {
-            result = token_default_lifetime;
-        }
-        else
-        {
-            // Sub one second from original token expiration to honor processing time
-            result = access_token_expires_in - 1U;
-        }
-    }
 
-    return result;
+uint32_t convert_to_uint32(std::string const &value_str, uint32_t const default_value)
+{
+    try
+    {
+        unsigned long const value = std::stoul(value_str);
+        if(value > static_cast<unsigned long>(std::numeric_limits<uint32_t>::max()))
+        {
+            throw std::out_of_range("Value out of range for uint32_t");
+        }
+        return static_cast<uint32_t>(value);
+    }
+    catch(const std::invalid_argument &)
+    {
+        wc_log(log_level_t::warning, "Invalid uint32_t value: " + value_str + ", use default: " + std::to_string(default_value));
+        return default_value;
+    }
+    catch(const std::out_of_range &)
+    {
+        wc_log(log_level_t::warning, "Invalid uint32_t value: " + value_str + ", use default: " + std::to_string(default_value));
+        return default_value;
+    }
 }
 
 

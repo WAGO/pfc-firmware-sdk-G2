@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -22,6 +22,7 @@
 #include <wago/wdx/parameter_service_frontend_i.hpp>
 
 #include <wc/log.h>
+#include <wc/structuring.h>
 #include <regex>
 
 #include <cstdlib>
@@ -46,11 +47,11 @@ class paramd_backend_impl
 {
 protected:
     wdx::parameter_service_frontend_i &frontend_m;
-public:
+    public:
+    WC_DEFAULT_FIVE_VIRTUAL(paramd_backend_impl);
     paramd_backend_impl(wdx::parameter_service_frontend_i &frontend)
     : frontend_m(frontend)
     { }
-    virtual ~paramd_backend_impl() = default;
 
     virtual wago::future<void> change_password(std::string                       const &user,
                                                std::string                       const &password,
@@ -124,11 +125,32 @@ wago::future<void> wdx_accountmanagement::change_password(std::string           
         WC_DEBUG_LOG("Got response on password change method call for user \"" + user + "\"");
         if (!response.is_success())
         {
-            wc_log(log_level_t::error, "Encountered error while changing user password for user " +
-                                       user + ": " +
-                                       std::to_string(static_cast<int>(response.status)) + " " +
-                                       wdx::to_string(response.status));
-            // TODO forward user input errors in password to frontend - currently not provided by paramd
+            // FIXME should be wdx::status_codes::invalid_value
+            if(response.status == wdx::status_codes::could_not_invoke_method)
+            {
+                switch(response.domain_specific_status_code)
+                {
+                    case 1: // user or password incorrect
+                        wc_log(log_level_t::notice, "Invalid username or password for password change of user \"" + user + "\": " + response.message);
+                        change_password_result->set_exception(std::make_exception_ptr(password_change_error("Invalid username or password.", true)));
+                        return;
+                    case 2: // new password doesn't meet criteria (message can be used in UI as noted in WDM)
+                        wc_log(log_level_t::info, "New password doesn't meet criteria for user \"" + user + "\": " + response.message);
+                        change_password_result->set_exception(std::make_exception_ptr(password_change_error(response.message, true)));
+                        return;
+                    case 3: // changing root password is not allowed
+                        wc_log(log_level_t::notice, "Changing root password is not allowed: " + response.message);
+                        change_password_result->set_exception(std::make_exception_ptr(password_change_error("Changing root password is not allowed on this service.", true)));
+                        return;
+                    default:
+                        wc_log(log_level_t::error, "Unknown domain specific error code while trying to change user password (domain code " + std::to_string(response.domain_specific_status_code) + ")");
+                        break; // fall back to generic error handling for unknown domain specific status code
+                }
+            }
+            wc_log(log_level_t::error, "Encountered error while changing user password for user \"" + user + "\": " +
+                std::to_string(static_cast<int>(response.status)) + " " +
+                wdx::to_string(response.status) + " " +
+                response.message);
             change_password_result->set_exception(std::make_exception_ptr(password_change_error("Can't change password at the moment. Please retry. If this is a permanent error contact your administrator.")));
             return;
         }
@@ -191,7 +213,7 @@ wago::future<wdx::instance_id_t> wdx_passwordmanagement::get_instance_id_from_us
         WC_DEBUG_LOG("Got response on all parameters request for path \"" + std::string(paramd_path_all_users) + "\"");
         if(!users_list.is_success())
         {
-            wc_log(log_level_t::error, "Can't change password: " + std::to_string(static_cast<int>(users_list.status)) + " " +
+            wc_log(log_level_t::error, "Can't change password (users list): "  + std::to_string(static_cast<int>(users_list.status)) + " " +
                                        wdx::to_string(users_list.status) + (users_list.get_message().empty() ? "" : ": ") +
                                        users_list.get_message());
             result->set_exception(std::make_exception_ptr(password_change_error("Can't change password at the moment. Please retry. If this is a permanent error contact your administrator.")));
@@ -200,9 +222,9 @@ wago::future<wdx::instance_id_t> wdx_passwordmanagement::get_instance_id_from_us
         auto instantiations_parameter = find_parameter_response_by_path(users_list, paramd_path_all_users);
         if (!instantiations_parameter.is_success())
         {
-            wc_log(log_level_t::error, "Can't change password: " + std::to_string(static_cast<int>(users_list.status)) + " " +
-                                       wdx::to_string(users_list.status) + ": \"" + instantiations_parameter.path.parameter_path + "\"" +
-                                       (users_list.get_message().empty() ? "" : ": ") + users_list.get_message());
+            wc_log(log_level_t::error, "Can't change password (instantiations parameter): " + std::to_string(static_cast<int>(instantiations_parameter.status)) + " " +
+                                       wdx::to_string(instantiations_parameter.status) + ": \"" + instantiations_parameter.path.parameter_path + "\"" +
+                                       (instantiations_parameter.get_message().empty() ? "" : ": ") + instantiations_parameter.get_message());
             result->set_exception(std::make_exception_ptr(password_change_error("Can't change password at the moment. Please retry. If this is a permanent error contact your administrator.")));
             return;
         }

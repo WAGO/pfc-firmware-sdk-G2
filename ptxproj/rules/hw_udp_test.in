@@ -1,0 +1,9 @@
+## SECTION=elrest_specific_tools
+
+config HW_UDP_TEST
+	bool
+	prompt "hw_udp_test"
+	select QT5
+	help
+	  FIXME
+

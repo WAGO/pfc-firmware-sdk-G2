@@ -62,6 +62,7 @@ using wago::wdx::linuxos::com::managed_object_id;
 using wago::wdx::linuxos::com::data_stream;
 using wago::wdx::linuxos::com::parameter_provider_stub;
 using wago::wdx::linuxos::com::file_provider_stub;
+using wago::wdx::linuxos::com::registered_device_store_i;
 
 using testing::Return;
 using testing::ReturnRef;
@@ -69,6 +70,8 @@ using testing::ByMove;
 using testing::Invoke;
 using testing::InvokeArgument;
 using testing::AnyNumber;
+using testing::WithArgs;
+using testing::DoAll;
 
 //------------------------------------------------------------------------------
 // function prototypes
@@ -257,12 +260,16 @@ TEST_F(backend_proxy_and_stub_fixture, reregister_devices)
         .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2)))))
         .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_3)))));
     EXPECT_CALL(device_store_mock, add_device(::testing::_)) // FIXME: should match against request contents
-        .Times(2);
+        .Times(3);
     EXPECT_CALL(device_store_mock, has_devices())
         .Times(AnyNumber())
         .WillRepeatedly(Return(true));
     EXPECT_CALL(device_store_mock, remove_devices(::testing::_)) // FIXME: should match against request contents
-        .Times(1);
+        .Times(1)
+        .WillRepeatedly(WithArgs<0>(Invoke([] (std::function<bool(registered_device_store_i::device_meta const &meta)> predicate) {
+            registered_device_store_i::device_meta meta({device_id::headstation, "0123-4567", "01.23.45"});
+            EXPECT_TRUE(predicate(meta));
+        })));
 
     auto roundtrip_1 = helper.expect_roundtrip(true);
 
@@ -527,8 +534,7 @@ TEST_F(backend_proxy_and_stub_fixture, reregister_providers_without_present_prov
     proxy.reregister_providers();
 }
 
-// FIXME: Why is this test disabled?
-TEST_F(backend_proxy_and_stub_fixture, DISABLED_reregister_providers_with_parameter_provider)
+TEST_F(backend_proxy_and_stub_fixture, reregister_providers_with_parameter_provider)
 {
     mock_parameter_provider test_provider_1;
     mock_parameter_provider test_provider_2;
@@ -537,79 +543,311 @@ TEST_F(backend_proxy_and_stub_fixture, DISABLED_reregister_providers_with_parame
         wago::wdx::status_codes::success
     };
 
-    // original backend must be called
+    EXPECT_CALL(test_provider_1, display_name())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return("Test provider name 1"));
+    EXPECT_CALL(test_provider_1, get_provided_parameters())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(wago::wdx::parameter_selector_response( { wago::wdx::parameter_selector::all_of_feature("SomeFeature1") } )));
+    EXPECT_CALL(test_provider_2, display_name())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return("Test provider name 2"));
+    EXPECT_CALL(test_provider_2, get_provided_parameters())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(wago::wdx::parameter_selector_response( { wago::wdx::parameter_selector::all_of_feature("SomeFeature2") } )));
+
+    // Calls provider 1
     managed_object_id provider_object_id_1 = 42;
     std::vector<managed_object_id> remote_create_ids_1        = { provider_object_id_1 };
     std::vector<managed_object_id> remote_create_response_1_1 = remote_create_ids_1;
-    std::vector<managed_object_id> remote_create_response_1_2 = remote_create_ids_1;
     EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::Eq(remote_create_ids_1.size())))
-        .Times(2)
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_1)))))
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_2)))));
-
-    managed_object_id provider_object_id_2 = 43;
-    std::vector<managed_object_id> remote_create_ids_2        = { provider_object_id_2 };
-    std::vector<managed_object_id> remote_create_response_2_1 = remote_create_ids_2;
-    std::vector<managed_object_id> remote_create_response_2_2 = remote_create_ids_2;
-    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::Eq(remote_create_ids_2.size())))
-        .Times(2)
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_1)))))
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_2)))));
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_1)))));
 
     std::vector<response> core_response_1_1 = { expected_response };
-    std::vector<response> core_response_1_2 = { expected_response };
     auto test_call_mode_1 = wago::wdx::parameter_provider_call_mode::concurrent;
     EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_1), test_call_mode_1))
-        .Times(2)
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_1)))))
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_2)))));
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_1)))));
 
-    std::vector<response> core_response_2_1 = { expected_response };
-    std::vector<response> core_response_2_2 = { expected_response };
-    auto test_call_mode_2 = wago::wdx::parameter_provider_call_mode::serialized;
-    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_2), test_call_mode_2))
-        .Times(2)
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_1)))))
-        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_2)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_1), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
 
     auto added_object_1 = object_store_mock.expect_object_to_be_added<parameter_provider_stub>(provider_object_id_1);
-    managed_object const &object_1 = *(added_object_1->at(0).get());
 
-    auto added_object_2 = object_store_mock.expect_object_to_be_added<parameter_provider_stub>(provider_object_id_1);
-    managed_object const &object_2 = *(added_object_2->at(0).get());
+    auto roundtrip_1 = helper.expect_roundtrip(true, 3);
 
-    EXPECT_CALL(object_store_mock, has_generated_objects())
-        .Times(AnyNumber())
-        .WillRepeatedly(Return(true));
-    EXPECT_CALL(object_store_mock, remove_objects(::testing::_))
-        .Times(1)
-        .WillRepeatedly(testing::IgnoreResult(InvokeArgument<0>(std::ref(object_1))));
-    EXPECT_CALL(object_store_mock, remove_objects(::testing::_))
-        .Times(1)
-        .WillRepeatedly(testing::IgnoreResult(InvokeArgument<0>(std::ref(object_2))));
-
-    auto roundtrip_1 = helper.expect_roundtrip(true, 2);
-
-    auto future_response_1 = proxy.register_parameter_provider(&test_provider_1);
+    auto future_response_1 = proxy.register_parameter_provider(&test_provider_1, test_call_mode_1);
     roundtrip_1();
 
     ASSERT_FUTURE_VALUE(future_response_1);
     auto response_1 = future_response_1.get();
     EXPECT_WDA_STATUS(expected_response.status, response_1.status);
 
-    auto roundtrip_2 = helper.expect_roundtrip(true, 2);
+    ASSERT_TRUE(::testing::Mock::VerifyAndClearExpectations(&backend_mock));
 
-    auto future_response_2 = proxy.register_parameter_provider(&test_provider_2);
+    // Calls provider 2
+    managed_object_id provider_object_id_2 = 43;
+    std::vector<managed_object_id> remote_create_ids_2        = { provider_object_id_2 };
+    std::vector<managed_object_id> remote_create_response_2_1 = remote_create_ids_2;
+    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::Eq(remote_create_ids_2.size())))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_1)))));
+
+    std::vector<response> core_response_2_1 = { expected_response };
+    auto test_call_mode_2 = wago::wdx::parameter_provider_call_mode::serialized;
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_2), test_call_mode_2))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_1)))));
+
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_2), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    auto added_object_2 = object_store_mock.expect_object_to_be_added<parameter_provider_stub>(provider_object_id_2);
+
+    auto roundtrip_2 = helper.expect_roundtrip(true, 3);
+
+    auto future_response_2 = proxy.register_parameter_provider(&test_provider_2, test_call_mode_2);
     roundtrip_2();
 
     ASSERT_FUTURE_VALUE(future_response_2);
     auto response_2 = future_response_2.get();
     EXPECT_WDA_STATUS(expected_response.status, response_2.status);
 
-    auto roundtrip_3 = helper.expect_roundtrip(true);
+    ASSERT_TRUE(::testing::Mock::VerifyAndClearExpectations(&backend_mock));
+
+    // Check re-registration of both providers
+    std::vector<managed_object_id> remote_create_ids_1_new    = { provider_object_id_1 + 2 };
+    std::vector<managed_object_id> remote_create_response_1_2 = remote_create_ids_1_new;
+    std::vector<response> core_response_1_2                   = { expected_response };
+
+    std::vector<managed_object_id> remote_create_ids_2_new    = { provider_object_id_2 + 2 };
+    std::vector<managed_object_id> remote_create_response_2_2 = remote_create_ids_2_new;
+    std::vector<response> core_response_2_2                   = { expected_response };
+
+    managed_object const &object_1 = *(added_object_1->at(0).get());
+    managed_object const &object_2 = *(added_object_2->at(0).get());
+ 
+    EXPECT_CALL(object_store_mock, has_generated_objects())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(true));
+    EXPECT_CALL(object_store_mock, remove_objects(::testing::_))
+        .Times(1)
+        .WillOnce(DoAll(testing::IgnoreResult(InvokeArgument<0>(std::ref(object_1))),
+                        testing::IgnoreResult(InvokeArgument<0>(std::ref(object_2)))));
+
+    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::_))
+        .Times(2)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_2)))))
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_2)))));
+
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_1_new), test_call_mode_1))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_2)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_1_new), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_2_new), test_call_mode_2))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_2)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_2_new), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    object_store_mock.expect_objects_to_be_added<parameter_provider_stub>(provider_object_id_1 + 2,
+                                                                          provider_object_id_2 + 2);
+
+    auto roundtrip_3 = helper.expect_roundtrip(true, 6);
 
     proxy.reregister_providers();
     roundtrip_3();
+}
+
+TEST_F(backend_proxy_and_stub_fixture, reregister_providers_with_parameter_provider_again_after_error)
+{
+    mock_parameter_provider test_provider_1;
+    mock_parameter_provider test_provider_2;
+
+    wago::wdx::response expected_response {
+        wago::wdx::status_codes::success
+    };
+
+    EXPECT_CALL(test_provider_1, display_name())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return("Test provider name 1"));
+    EXPECT_CALL(test_provider_1, get_provided_parameters())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(wago::wdx::parameter_selector_response( { wago::wdx::parameter_selector::all_of_feature("SomeFeature1") } )));
+    EXPECT_CALL(test_provider_2, display_name())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return("Test provider name 2"));
+    EXPECT_CALL(test_provider_2, get_provided_parameters())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(wago::wdx::parameter_selector_response( { wago::wdx::parameter_selector::all_of_feature("SomeFeature2") } )));
+
+    // Calls provider 1
+    managed_object_id provider_object_id_1 = 42;
+    std::vector<managed_object_id> remote_create_ids_1        = { provider_object_id_1 };
+    std::vector<managed_object_id> remote_create_response_1_1 = remote_create_ids_1;
+    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::Eq(remote_create_ids_1.size())))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_1)))));
+
+    std::vector<response> core_response_1_1 = { expected_response };
+    auto test_call_mode_1 = wago::wdx::parameter_provider_call_mode::concurrent;
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_1), test_call_mode_1))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_1)))));
+
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_1), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    auto added_object_1 = object_store_mock.expect_object_to_be_added<parameter_provider_stub>(provider_object_id_1);
+
+    auto roundtrip_1 = helper.expect_roundtrip(true, 3);
+
+    auto future_response_1 = proxy.register_parameter_provider(&test_provider_1, test_call_mode_1);
+    roundtrip_1();
+
+    ASSERT_FUTURE_VALUE(future_response_1);
+    auto response_1 = future_response_1.get();
+    EXPECT_WDA_STATUS(expected_response.status, response_1.status);
+
+    ASSERT_TRUE(::testing::Mock::VerifyAndClearExpectations(&backend_mock));
+
+    // Calls provider 2
+    managed_object_id provider_object_id_2 = 43;
+    std::vector<managed_object_id> remote_create_ids_2        = { provider_object_id_2 };
+    std::vector<managed_object_id> remote_create_response_2_1 = remote_create_ids_2;
+    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::Eq(remote_create_ids_2.size())))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_1)))));
+
+    std::vector<response> core_response_2_1 = { expected_response };
+    auto test_call_mode_2 = wago::wdx::parameter_provider_call_mode::serialized;
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_2), test_call_mode_2))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_1)))));
+
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_2), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    auto added_object_2 = object_store_mock.expect_object_to_be_added<parameter_provider_stub>(provider_object_id_2);
+
+    auto roundtrip_2 = helper.expect_roundtrip(true, 3);
+
+    auto future_response_2 = proxy.register_parameter_provider(&test_provider_2, test_call_mode_2);
+    roundtrip_2();
+
+    ASSERT_FUTURE_VALUE(future_response_2);
+    auto response_2 = future_response_2.get();
+    EXPECT_WDA_STATUS(expected_response.status, response_2.status);
+
+    ASSERT_TRUE(::testing::Mock::VerifyAndClearExpectations(&backend_mock));
+
+    managed_object const &object_1 = *(added_object_1->at(0).get());
+    managed_object const &object_2 = *(added_object_2->at(0).get());
+ 
+    // Try erroneous re-registration of both providers
+    wago::wdx::response error_response {
+        wago::wdx::status_codes::internal_error
+    };
+
+    std::vector<managed_object_id> remote_create_ids_1_new    = { provider_object_id_1 + 2 };
+    std::vector<managed_object_id> remote_create_response_1_2 = remote_create_ids_1_new;
+    std::vector<response> core_response_1_2                   = { error_response };
+
+    std::vector<managed_object_id> remote_create_ids_2_new    = { provider_object_id_2 + 2 };
+    std::vector<managed_object_id> remote_create_response_2_2 = remote_create_ids_2_new;
+    std::vector<response> core_response_2_2                   = { error_response };
+
+    EXPECT_CALL(object_store_mock, has_generated_objects())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(true));
+    EXPECT_CALL(object_store_mock, remove_objects(::testing::_))
+        .Times(1)
+        .WillOnce(DoAll(testing::IgnoreResult(InvokeArgument<0>(std::ref(object_1))),
+                        testing::IgnoreResult(InvokeArgument<0>(std::ref(object_2)))));
+
+    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::_))
+        .Times(2)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_2)))))
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_2)))));
+
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_1_new), test_call_mode_1))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_2)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_1_new), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_2_new), test_call_mode_2))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_2)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_2_new), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    object_store_mock.expect_objects_to_be_added<parameter_provider_stub>(provider_object_id_1 + 2,
+                                                                          provider_object_id_2 + 2);
+
+    EXPECT_CALL(object_store_mock, remove_object(provider_object_id_1 + 2))
+        .Times(1);
+
+    EXPECT_CALL(object_store_mock, remove_object(provider_object_id_2 + 2))
+        .Times(1);
+
+    auto roundtrip_3 = helper.expect_roundtrip(true, 6);
+
+    proxy.reregister_providers();
+    roundtrip_3();
+
+    ASSERT_TRUE(::testing::Mock::VerifyAndClearExpectations(&backend_mock));
+
+    // Check re-registration of both providers
+    std::vector<managed_object_id> remote_create_ids_1_again  = { provider_object_id_1 + 4 };
+    std::vector<managed_object_id> remote_create_response_1_3 = remote_create_ids_1_again;
+    std::vector<response> core_response_1_3                   = { expected_response };
+
+    std::vector<managed_object_id> remote_create_ids_2_again  = { provider_object_id_2 + 4 };
+    std::vector<managed_object_id> remote_create_response_2_3 = remote_create_ids_2_again;
+    std::vector<response> core_response_2_3                   = { expected_response };
+
+    EXPECT_CALL(object_store_mock, has_generated_objects())
+        .Times(AnyNumber())
+        .WillRepeatedly(Return(false));
+
+    EXPECT_CALL(backend_mock, remote_create_parameter_provider_proxies(::testing::_))
+        .Times(2)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_1_3)))))
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(remote_create_response_2_3)))));
+
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_1_again), test_call_mode_1))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_1_3)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_1_again), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    EXPECT_CALL(backend_mock, remote_register_parameter_providers(::testing::ContainerEq(remote_create_ids_2_again), test_call_mode_2))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(core_response_2_3)))));
+    EXPECT_CALL(backend_mock, remote_update_parameter_provider_proxies(::testing::ContainerEq(remote_create_ids_2_again), ::testing::_, ::testing::_))
+        .Times(1)
+        .WillOnce(Return(ByMove(wago::resolved_future(std::move(no_return())))));
+
+    object_store_mock.expect_objects_to_be_added<parameter_provider_stub>(provider_object_id_1 + 4,
+                                                                          provider_object_id_2 + 4);
+
+    auto roundtrip_4 = helper.expect_roundtrip(true, 6);
+
+    proxy.reregister_providers();
+    roundtrip_4();
 }
 
 

@@ -1,0 +1,12 @@
+## SECTION=multimedia_xorg_lib
+
+config XORG_LIB_XPRINTUTIL
+	tristate
+	prompt "libXprintUtil"
+	select XORG_LIB_X11
+	select XORG_LIB_XT
+	select XORG_LIB_XAU
+	select XORGPROTO
+	select XORG_LIB_XP
+	help
+	  Xprint printer utility client library

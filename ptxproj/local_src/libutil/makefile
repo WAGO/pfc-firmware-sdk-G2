@@ -87,6 +87,8 @@ SRC += $(SRC_DIR)/util_linked_list.c
 # Compiler flags
 #-----------------------------------------------------------------------------------------------------------------------
 
+CFLAGS += $(TARGET_EXTRA_ASFLAGS)
+
 # Debug
 ifeq ($(DEBUG),n)
 CFLAGS += -O3

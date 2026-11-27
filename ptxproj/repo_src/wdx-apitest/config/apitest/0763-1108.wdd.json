@@ -1,0 +1,5 @@
+{
+  "ModelReference": "APITest",
+  "WDMMVersion": "1.6.0",
+  "Features": ["APITestSubmodule"]
+}

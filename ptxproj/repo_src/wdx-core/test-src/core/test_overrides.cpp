@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -435,8 +435,8 @@ public:
 
     virtual void TearDown() override 
     {
-        test_device_model.release();
-        test_device.release();
+        test_device_model.reset();
+        test_device.reset();
     }
 
     void test_default_value_is_correct(std::string instance_path, std::string expected_value)
@@ -453,7 +453,7 @@ public:
         auto param_instance = test_device->parameter_instances.get_instance(instance_path);
         ASSERT_NE(param_instance, nullptr);
 
-        auto pattern  = param_instance->definition->overrideables.pattern;
+        auto pattern  = param_instance->definition->overrideables.validation.pattern;
         EXPECT_EQ(pattern, expected_value);
     }
 };

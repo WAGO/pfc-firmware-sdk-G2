@@ -33,6 +33,7 @@
 #include <wc/trace.h>
 #include <wc/log.h>
 #include <wc/assertion.h>
+#include <wc/structuring.h>
 
 #include <memory>
 
@@ -45,6 +46,7 @@ namespace wda {
 
 class core_janitor final : public auth::authenticated_request_handler_i
 {
+WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(core_janitor)
 private:
     std::shared_ptr<wdx::parameter_service_i>        core_m;
     std::shared_ptr<authenticated_request_handler_i> handler_m;
@@ -104,7 +106,7 @@ parameter_service::parameter_service(std::string                               c
 , rest_api_handler_m(create_rest_api_handler(core_m, service_identity_m, rest_api_base_path, doc_base_path, settings_store, password_backend, token_backend))
 , file_api_handler_m(create_file_api_handler(core_m, file_api_base_path, settings_store, password_backend, token_backend))
 , model_providers_m({std::make_shared<model_loader>(get_wdm)})
-, device_description_providers_m({std::make_shared<device_description_loader>(device_selector::headstation(), get_wdd)})
+, device_description_providers_m({std::make_shared<device_description_loader>(device_selector::any, get_wdd)})
 #if PARAMETER_PROVIDER
 , settings_provider_m(std::make_unique<settings_provider>(settings_store))
 #endif
@@ -234,6 +236,12 @@ static std::unique_ptr<http::request_handler_i> create_file_api_handler(std::sha
                                                                         std::shared_ptr<auth::password_backend_i>        password_backend,
                                                                         std::shared_ptr<auth::token_backend_i>           token_backend)
 {
+    auto unauthorized_file_api = unauthorized<parameter_service_file_api_i>(core);
+    auto files_frontend = std::make_shared<files::files_frontend>(base_path,
+                                                                   settings_store,
+                                                                   std::move(unauthorized_file_api));
+    auto janitor = std::make_unique<core_janitor>(core, files_frontend);
+
     return
 #if !ALLOW_HTTP
         std::make_unique<http::secure_handler>(
@@ -245,12 +253,7 @@ static std::unique_ptr<http::request_handler_i> create_file_api_handler(std::sha
                                                   base_path,
                                                   trace_route::file_api_call,
 #endif
-                                                  std::make_unique<core_janitor>(
-                                                      core,
-                                                      std::make_shared<files::files_frontend>(base_path,
-                                                                                              settings_store,
-                                                                                              unauthorized<parameter_service_file_api_i>(core))
-                                                  )
+                                                  std::move(janitor)
 #if !DISABLE_AUTH
             )
 #endif

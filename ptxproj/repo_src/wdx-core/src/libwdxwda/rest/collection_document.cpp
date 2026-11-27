@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -41,8 +41,8 @@ static void append_query_parameter_to_url(string       &url,
 
 static string const create_pagination_link_url(string   const &base_url,
                                                string   const &query_without_pagination,
-                                               unsigned const  limit_value,
-                                               unsigned const  offset_value);
+                                               size_t   const  limit_value,
+                                               size_t   const  offset_value);
 
 //------------------------------------------------------------------------------
 // function implementation
@@ -58,8 +58,8 @@ static void append_query_parameter_to_url(string       &url,
 
 static string const create_pagination_link_url(string   const &base_url,
                                                string   const &query_without_pagination,
-                                               unsigned const  limit_value,
-                                               unsigned const  offset_value)
+                                               size_t   const  limit_value,
+                                               size_t   const  offset_value)
 {
     string link = base_url + (query_without_pagination.empty() ? "" : query_without_pagination);
     append_query_parameter_to_url(link, page_limit_query_key, std::to_string(limit_value));
@@ -81,19 +81,6 @@ static vector<basic_resource<wrapped_type>> resources_from_wrapped_types(vector<
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-template class collection_document<generic_resource>;
-template class collection_document<device_resource>;
-template class collection_document<parameter_resource>;
-template class collection_document<set_parameter_resource>;
-template class collection_document<method_resource>;
-template class collection_document<method_invocation_resource>;
-template class collection_document<monitoring_list_resource>;
-template class collection_document<enum_definition_resource>;
-template class collection_document<feature_resource>;
-template class collection_document<method_definition_resource>;
-template class collection_document<method_arg_definition_resource>;
-template class collection_document<parameter_definition_resource>;
-template class collection_document<class_instance_resource>;
 
 template <class T>
 collection_document<T>::collection_document(map<string, string> const  &meta,
@@ -119,17 +106,17 @@ collection_document<T>::collection_document(map<string, string>  const  &meta,
 { }
 
 template <class T>
-collection_document<T>::collection_document(string              const  &base_path,
-                                            string              const  &query,
-                                            map<string, string> const  &meta,
-                                            vector<T>           const &&data,
-                                            unsigned            const   page_offset,
-                                            unsigned            const   page_limit,
-                                            unsigned            const   page_element_max)
-: base_path_m(base_path)
-, query_m(query)
-, data_m(data)
-, meta_m(meta)
+collection_document<T>::collection_document(string                     base_path,
+                                            string                     query,
+                                            map<string, string>        meta,
+                                            vector<T>                  data,
+                                            size_t              const  page_offset,
+                                            size_t              const  page_limit,
+                                            size_t              const  page_element_max)
+: base_path_m(std::move(base_path))
+, query_m(std::move(query))
+, data_m(std::move(data))
+, meta_m(std::move(meta))
 , page_offset_m(page_offset)
 , page_limit_m(page_limit)
 , page_element_max_m(page_element_max)
@@ -146,9 +133,9 @@ collection_document<T>::collection_document(string               const  &base_pa
                                             string               const  &query,
                                             map<string, string>  const  &meta,
                                             vector<wrapped_type> const &&data,
-                                            unsigned             const   page_offset,
-                                            unsigned             const   page_limit,
-                                            unsigned             const   page_element_max)
+                                            size_t               const   page_offset,
+                                            size_t               const   page_limit,
+                                            size_t               const   page_element_max)
 : collection_document(base_path, query, meta, resources_from_wrapped_types(data), page_offset, page_limit, page_element_max)
 { }
 
@@ -258,7 +245,7 @@ template <class T>
 string const collection_document<T>::get_next_page_link() const
 {
     string next_link; // empty by default
-    unsigned const next_page_offset = page_offset_m + page_limit_m;
+    size_t const next_page_offset = page_offset_m + page_limit_m;
     if(page_element_max_m > next_page_offset)
     {
         next_link = create_pagination_link_url(base_path_m, query_without_pagination_m, page_limit_m, next_page_offset);
@@ -273,7 +260,7 @@ string const collection_document<T>::get_previous_page_link() const
     if(page_offset_m > 0)
     {
         // offset of previous page is capped to 0
-        unsigned const prev_page_offset = (page_limit_m > page_offset_m)
+        size_t const prev_page_offset = (page_limit_m > page_offset_m)
             ? 0
             : page_offset_m - page_limit_m;
 
@@ -285,7 +272,7 @@ string const collection_document<T>::get_previous_page_link() const
 template <class T>
 string const collection_document<T>::get_last_page_link() const
 {
-    unsigned last_page_offset = (page_element_max_m > page_limit_m) ? page_offset_m : 0;
+    size_t last_page_offset = (page_element_max_m > page_limit_m) ? page_offset_m : 0;
     while( (page_limit_m > 0) && (page_element_max_m > (last_page_offset + page_limit_m)) )
     {
         last_page_offset += page_limit_m;
@@ -319,6 +306,19 @@ void parameter_collection_document::create_errors()
     }
 }
 
+template class collection_document<generic_resource>;
+template class collection_document<device_resource>;
+template class collection_document<parameter_resource>;
+template class collection_document<set_parameter_resource>;
+template class collection_document<method_resource>;
+template class collection_document<method_invocation_resource>;
+template class collection_document<monitoring_list_resource>;
+template class collection_document<enum_definition_resource>;
+template class collection_document<feature_resource>;
+template class collection_document<method_definition_resource>;
+template class collection_document<method_arg_definition_resource>;
+template class collection_document<parameter_definition_resource>;
+template class collection_document<class_instance_resource>;
 
 } // Namespace rest
 } // Namespace wda

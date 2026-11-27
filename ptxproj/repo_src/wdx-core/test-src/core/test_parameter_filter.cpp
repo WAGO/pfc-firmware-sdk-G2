@@ -35,6 +35,7 @@
 //------------------------------------------------------------------------------
 
 #include <gtest/gtest.h>
+#include <ostream>
 
 #include "wago/wdx/requests.hpp"
 #include "wda_ipc/ipc.hpp"
@@ -51,6 +52,8 @@ TEST_P(parameter_filter_fixture, ipc_serialization)
 
 INSTANTIATE_TEST_CASE_P(filters, parameter_filter_fixture, testing::Values(
     parameter_filter::only_device(device_selector::headstation()),
+    parameter_filter::only_device(device_selector::all_of(device_collections::kbus)),
+    parameter_filter::only_device(device_selector::all_subdevices()),
     parameter_filter::without_usersettings(),
     parameter_filter::only_usersettings(),
     parameter_filter::without_writeable(),
@@ -63,6 +66,8 @@ INSTANTIATE_TEST_CASE_P(filters, parameter_filter_fixture, testing::Values(
     parameter_filter::only_beta(),
     parameter_filter::without_deprecated(),
     parameter_filter::only_deprecated(),
+    parameter_filter::without_process_variables(),
+    parameter_filter::only_process_variables(),
     parameter_filter::only_feature("SomeFeature"),
     parameter_filter::only_subpath("some/path")
 ));

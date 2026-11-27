@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -39,6 +39,7 @@ private:
     std::string           content_length_m;
 
 public:
+    WC_DEFAULT_FIVE_VIRTUAL(verify_document);
     // Creates a minimal document for an invalid token
     verify_document();
 
@@ -46,7 +47,6 @@ public:
     verify_document(std::string const &username,
                     std::string const &scopes,
                     uint32_t           expire);
-    ~verify_document() noexcept override;
 
     http::http_status_code         get_status_code()     const override;
     http::headermap        const & get_response_header() const override;

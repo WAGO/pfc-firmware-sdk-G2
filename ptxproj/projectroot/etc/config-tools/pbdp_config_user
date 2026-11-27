@@ -1,0 +1,88 @@
+#!/bin/bash
+#-----------------------------------------------------------------------------#
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# This file is part of PTXdist package config-tools.
+#
+# Copyright (c) 2026 WAGO GmbH & Co. KG
+#-----------------------------------------------------------------------------#
+#-----------------------------------------------------------------------------#
+# Script:   pbdp_config_user
+#
+# Brief:    Low privileged facade for pbdp_config.
+#
+#           The authorization layer grants access per config-tool name only,
+#           not per argument. This facade therefore exposes the read-only and
+#           reset commands of pbdp_config while denying "set".
+#-----------------------------------------------------------------------------#
+
+# load general definitions and functions
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+  echo "config_tool_lib missing"
+  exit 255
+fi
+
+. /etc/config-tools/config_tool_lib
+
+PBDP_CONFIG="/etc/config-tools/pbdp_config"
+
+
+# Main tool/script function.
+#
+# Param 1..n: Script parameters
+#
+# Return: Exit code, 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+main()
+{
+  local command=${1:-}
+
+  case "$command" in
+    -h|--help|help)
+      print_help
+      return $SUCCESS
+      ;;
+
+    get|reset-ssa)
+      "$PBDP_CONFIG" "$@"
+      return $?
+      ;;
+
+    *)
+      SetLastError "Command not allowed"
+      return $INVALID_PARAMETER
+      ;;
+  esac
+}
+
+
+# Function to print tool/script help text.
+#
+# Return: 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+print_help()
+{
+  echo "* Get configuration values of dps.conf file and reset SSA values *"
+  echo
+  echo "Usage:"
+  echo "  pbdp_config_user [<script options>] <command> [<parameter-area> <parameter-name>]"
+  echo
+  echo "Script commands:"
+  echo "  help                  See script option \"--help\""
+  echo "  get                   Get parameter <parameter-name> from <parameter-area>"
+  echo "  reset-ssa             Reset SSA values"
+  echo
+  echo "Script options:"
+  echo "  --help           -h   Prints this help text"
+  echo
+  echo "Note: Writing parameters is not permitted here, use pbdp_config instead."
+
+  return 0
+}
+
+
+# Start main function
+main "$@"
+exit $?

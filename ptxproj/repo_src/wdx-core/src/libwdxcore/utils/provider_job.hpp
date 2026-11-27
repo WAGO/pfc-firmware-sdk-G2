@@ -14,10 +14,11 @@
 #define SRC_LIBWDXCORE_UTILS_PROVIDER_JOB_HPP_
 
 #include "job_queue.hpp"
-#include "wago/future.hpp"
 #include "wago/wdx/parameter_exception.hpp"
 
+#include <wago/future.hpp>
 #include <wc/structuring.h>
+
 #include <functional>
 
 namespace wago {

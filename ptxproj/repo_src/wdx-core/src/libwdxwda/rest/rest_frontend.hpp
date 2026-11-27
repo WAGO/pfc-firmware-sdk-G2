@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -53,7 +53,7 @@ private:
     shared_ptr<run_object_manager>                                  run_manager_m;
 
 private:
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(rest_frontend)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(rest_frontend)
     uint16_t read_run_result_timeout();
 
 public:

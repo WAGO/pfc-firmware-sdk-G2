@@ -4,49 +4,104 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2018-2024 WAGO GmbH & Co. KG
+# Copyright (c) 2018-2025 WAGO GmbH & Co. KG
 
 ###############################################################
 # Adds the localhost as first nameserver if dnsmasq is running.
-# This forces dnsmasq to resolve the names. If no result is 
+# This forces dnsmasq to resolve the names. If no result is
 # found the additional nameservers will be used.
 #
-# If dnsmasq is disabled the localhost will be removed as 
+# If dnsmasq is disabled the localhost will be removed as
 # nameserver.
 ###############################################################
 
+# Load config tool library.
+if [[ ! -f "/etc/config-tools/config_tool_lib" ]]; then
+    echo "Missing dependency config_tool_lib"
+    exit 64
+fi
+source /etc/config-tools/config_tool_lib
+
+RESOLV_CONF_TMP_FILE=/tmp/resolv.conf.tmp
+
+
 function AddLocalhostIfDnsmasqIsRunning ()
 {
+    CheckResolvConfFilePermissions "before updating"
+
     local LOCAL_NAMESERVER="nameserver 127.0.0.1"
-    local RESOLV_CONF=/etc/resolv.conf
-    local NET_PARAMS=""
+    local NET_PARAMS=()
+    local config_changed=false
 
     if [[ -n ${NETCONF_BRIDGE_CONFIG+x} && -n ${NETCONF_IP_CONFIG+x} && -n ${NETCONF_INTERFACE_CONFIG+x} && -n ${NETCONF_INTERFACE_STATUSES+x} ]]; then
-        NET_PARAMS="--bridge-config $NETCONF_BRIDGE_CONFIG --ip-config $NETCONF_IP_CONFIG --interface-config $NETCONF_INTERFACE_CONFIG --interface-statuses $NETCONF_INTERFACE_STATUSES"
+        NET_PARAMS=(--bridge-config "$NETCONF_BRIDGE_CONFIG" --ip-config "$NETCONF_IP_CONFIG" --interface-config "$NETCONF_INTERFACE_CONFIG" --interface-statuses "$NETCONF_INTERFACE_STATUSES")
     fi
-    
-    local state; state=$(/etc/config-tools/get_dns_service_config -g dns-state "$NET_PARAMS")
 
-    if [ "$state" == "disabled" ]; then
-        #remove LOCAL_NAMESERVER
-        if grep -q "^$LOCAL_NAMESERVER" $RESOLV_CONF; then
-            sed -i -e"/^$LOCAL_NAMESERVER/d" $RESOLV_CONF
-            sync
-            logger -t DNSMASQ-LOCALHOST "dns support of dnsmasq is disabled - \"$LOCAL_NAMESERVER\" will be removed"
-        fi
-    else # state == enabled
-        #add LOCAL_NAMESERVER before the first nameserver
-        if ! grep -q "^$LOCAL_NAMESERVER" $RESOLV_CONF; then
-            if grep -q "^nameserver" $RESOLV_CONF; then
-                sed -i -e "0,/^nameserver/s//$LOCAL_NAMESERVER\nnameserver/" $RESOLV_CONF
-            else
-                # no nameserver entries found
-                echo "$LOCAL_NAMESERVER" >> $RESOLV_CONF
+    local state; state=$(/etc/config-tools/get_dns_service_config -g dns-state "${NET_PARAMS[@]}")
+
+    if [[ -f "$RESOLV_CONF_FILENAME" ]]; then
+        if [[ "$state" == "disabled" ]]; then
+            #remove LOCAL_NAMESERVER
+            if grep -q "^$LOCAL_NAMESERVER" "$RESOLV_CONF_FILENAME"; then
+                config_changed=true
+                sed -e"/^$LOCAL_NAMESERVER/d" "$RESOLV_CONF_FILENAME" > $RESOLV_CONF_TMP_FILE
+                sync
+                logger -t DNSMASQ-LOCALHOST "dns support of dnsmasq is disabled - \"$LOCAL_NAMESERVER\" will be removed"
             fi
-            sync
+        else # state == enabled
+            #add LOCAL_NAMESERVER before the first nameserver
+            if ! grep -q "^$LOCAL_NAMESERVER" "$RESOLV_CONF_FILENAME"; then
+                config_changed=true
+
+                if grep -q "^nameserver" "$RESOLV_CONF_FILENAME"; then
+                    sed -e "0,/^nameserver/s//$LOCAL_NAMESERVER\nnameserver/" "$RESOLV_CONF_FILENAME" > $RESOLV_CONF_TMP_FILE
+                else
+                    # no nameserver entries found
+                    cp "$RESOLV_CONF_FILENAME" $RESOLV_CONF_TMP_FILE
+                    echo "$LOCAL_NAMESERVER" >> $RESOLV_CONF_TMP_FILE
+                fi
+
+                sync
+                logger -t DNSMASQ-LOCALHOST "dns support of dnsmasq is enabled - \"$LOCAL_NAMESERVER\" will be added"
+            fi
+        fi
+    else # resolv.conf does not exist. This is not expected to happen but we handle it to be more robust.
+        config_changed=true
+
+        if [[ "$state" == "disabled" ]]; then
+            #create empty resolv.conf
+            touch $RESOLV_CONF_TMP_FILE
+            logger -t DNSMASQ-LOCALHOST "dns support of dnsmasq is disabled."
+        else # state == enabled
+            echo "$LOCAL_NAMESERVER" > $RESOLV_CONF_TMP_FILE
             logger -t DNSMASQ-LOCALHOST "dns support of dnsmasq is enabled - \"$LOCAL_NAMESERVER\" will be added"
         fi
+        sync
+    fi
+
+    if [[ "$config_changed" == true ]]; then
+        WriteResolvConfFile "$RESOLV_CONF_TMP_FILE"
+    fi
+
+    CheckResolvConfFilePermissions "after updating"
+    if [[ $? -ne $SUCCESS ]]; then
+        chmod 644 "$RESOLV_CONF_FILENAME"
+        chown root:root "$RESOLV_CONF_FILENAME"
+        sync
+        report_info "Corrected file permissions of $RESOLV_CONF_FILENAME"
     fi
 }
 
-AddLocalhostIfDnsmasqIsRunning
+# shellcheck disable=SC2329
+CleanUpOnExit() {
+    ResolvConfReleaseLock
+    rm -f "$RESOLV_CONF_TMP_FILE"
+}
+
+# Lock
+if ! ResolvConfExclusiveLock; then # Lock is released in CleanUpOnExit()
+    report_error "Unable to acquire exclusive lock to update resolv.conf"
+else
+    trap 'CleanUpOnExit' EXIT
+    AddLocalhostIfDnsmasqIsRunning
+fi

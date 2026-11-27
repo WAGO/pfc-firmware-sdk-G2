@@ -1,0 +1,13 @@
+## SECTION=wago_specific_demo
+
+config BACNETDEMO
+  bool
+  default n
+  depends on BACNET
+  select DAL
+  select DBUS_GLIB
+  select LIBLIBLOADER
+  select LIBBACNET
+  prompt "BACnet Server application demonstration program"
+  help
+    Build the BACnet Server application demonstration program.

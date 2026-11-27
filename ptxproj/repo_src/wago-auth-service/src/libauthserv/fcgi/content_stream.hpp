@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -55,6 +55,7 @@ public:
 
 class content_stream : public std::istream
 {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(content_stream)
 private:
     content_buffer buffer_m;
 public:

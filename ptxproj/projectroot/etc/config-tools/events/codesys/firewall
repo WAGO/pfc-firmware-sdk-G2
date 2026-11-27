@@ -14,6 +14,13 @@ if [[ 'enabled' != "$(/etc/config-tools/firewall firewall --is-enabled)" ]]; the
   exit 0
 fi
 
+# $1 = json object
+# $2 = json key
+get_value_from_json()
+{
+    echo "$1" | sed -En "s/.*\"$2\":\"?([^,\"}]*).*/\1/p"
+}
+
 start()
 {
     local action_runtime;       action_runtime='down'
@@ -37,14 +44,21 @@ start()
         fi
 
         if [[ -x '/etc/config-tools/bacnet_config' ]]; then
-            if [[ 'true' == "$(/etc/config-tools/bacnet_config -g config-state)" ]]; then
-                local mode_bacnet; mode_bacnet=$(/etc/config-tools/bacnet_config -g bacnet-mode)
-                if [ "ip" == "$mode_bacnet" ] ; then
+            local bacnet_ct_json; bacnet_ct_json="$(/etc/config-tools/bacnet_config -j)"
+            local bacnet_state; bacnet_state=$(get_value_from_json "$bacnet_ct_json" config-state)
+            if [[ 'true' == "$bacnet_state" ]]; then
+                local bacnet_mode_1; bacnet_mode_1=$(get_value_from_json "$(/etc/config-tools/bacnet_dl_config --dl 1 -j)" type)
+                local bacnet_dl_count; bacnet_dl_count=$(get_value_from_json "$(/etc/config-tools/bacnet_dl_config --dl 0 -j)" cnt_data_link)
+                local bacnet_mode_2
+                bacnet_mode_2=""
+                if [ '2' == "$bacnet_dl_count" ]; then
+                    bacnet_mode_2=$(get_value_from_json "$(/etc/config-tools/bacnet_dl_config --dl 2 -j)" type)
+                fi
+
+                if [ "ip" == "$bacnet_mode_1" ] || [ "ip" == "$bacnet_mode_2" ] ; then
                     action_bacnetip='up'
-                elif [ "sc" == "$mode_bacnet" ] ; then
-                    action_bacnetsc='up'
-                elif [ "both" == "$mode_bacnet" ] ; then
-                    action_bacnetip='up'
+                fi
+                if [ "wssc" == "$bacnet_mode_1" ] || [ "wssc" == "$bacnet_mode_2" ] ; then
                     action_bacnetsc='up'
                 fi
             fi

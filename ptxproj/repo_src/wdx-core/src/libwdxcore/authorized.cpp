@@ -19,6 +19,8 @@
 
 #include <wc/log.h>
 
+#include <iterator>
+#include <queue>
 
 namespace wago {
 namespace wdx {
@@ -28,6 +30,9 @@ namespace wdx {
 //------------------------------------------------------------------------------
 namespace {
 using shared_instances = std::shared_ptr<std::vector<parameter_instance*>>;
+
+constexpr char const required_feature_for_subdevices[]        = "LocalbusMaster";
+constexpr char const required_feature_for_process_variables[] = "IOCheckAccess";
 
 //------------------------------------------------------------------------------
 // internal function declaration
@@ -39,6 +44,19 @@ bool has_permission(std::string          const &feature_name,
 bool create_parameter_filter_for_permissions(user_permissions const &permissions, 
                                              permissions_i::types permission_type, 
                                              parameter_filter &filter);
+
+using parameter_list_method_type = wago::future<parameter_response_list_response>(parameter_filter, size_t, size_t);
+void get_response_portions(std::shared_ptr<parameter_service_i> service,
+                           parameter_list_method_type parameter_service_i::* method,
+                           std::shared_ptr<wago::promise<parameter_response_list_response>> all_promise,
+                           parameter_response_list_response all_response,
+                           std::queue<parameter_filter> filters,
+                           size_t paging_offset, size_t paging_limit,
+                           wago::future<parameter_response_list_response> last_portion = wago::future<parameter_response_list_response>());
+
+std::queue<parameter_filter> build_filter_queue(parameter_filter     const &filter,
+                                                user_permissions     const &permissions,
+                                                permissions_i::types        required_permission_type = permissions_i::types::readonly);
 
 template <class ResponseType>
 void determine_unauthorized_instances(wago::wdx::parameter_service_i   const &service,
@@ -58,8 +76,10 @@ wago::future<ResponseType> add_change_log_trigger_vector(shared_instances       
                                                          wago::future<ResponseType>       &&response_future,
                                                          std::string                const  &user_name,
                                                          std::string                const  &change);
-}
+template <typename T>
+void add_responses_by_move(std::vector<T> &destination, std::vector<T> &source, size_t paging_limit);
 
+}
 
 //------------------------------------------------------------------------------
 // frontend implementation
@@ -71,12 +91,10 @@ wago::future<device_collection_response> authorized::get_all_devices()
 
 wago::future<parameter_response_list_response> authorized::get_all_parameters(parameter_filter filter, size_t paging_offset, size_t paging_limit)
 {
-    parameter_filter filter_by_permissions;
-    if (!create_parameter_filter_for_permissions(permissions_m, permissions_i::types::readonly, filter_by_permissions)) 
-    {
-        return resolved_future(parameter_response_list_response(status_codes::success));
-    }
-    return service_m->get_all_parameters(filter | filter_by_permissions, paging_offset, paging_limit);
+    auto filter_queue = build_filter_queue(filter, permissions_m);
+    auto all_promise  = std::make_shared<wago::promise<parameter_response_list_response>>();
+    get_response_portions(service_m, &parameter_service_i::get_all_parameters, all_promise, parameter_response_list_response(status_codes::success), filter_queue, paging_offset, paging_limit);
+    return all_promise->get_future();
 }
 
 template<typename T>
@@ -122,7 +140,12 @@ wago::future<method_invocation_named_response> invoke_method_impl(parameter_serv
 
     determine_unauthorized_instances(service, *instances, permissions, permissions_i::types::readwrite, result);
     auto future = service.invoke_method_internal(instances->at(0), std::move(in_args), result.at(0));
-    return add_change_log_trigger_single(instances->at(0)->definition->path, std::move(future), user.name, "invoked method");
+
+    auto const class_def = instances->at(0)->definition->class_def.lock();
+    std::string const affected_resource = (class_def != nullptr) 
+                                        ? (class_def->base_path + "/" + std::to_string(instances->at(0)->id.instance_id) + "/" + instances->at(0)->definition->path) 
+                                        : instances->at(0)->definition->path;
+    return add_change_log_trigger_single(affected_resource, std::move(future), user.name, "invoked method");
 }
 
 wago::future<method_invocation_named_response> authorized::invoke_method(parameter_instance_id method_id, in_arg_map in_args)
@@ -226,22 +249,18 @@ wago::future<std::vector<parameter_response>> authorized::get_parameter_definiti
 
 wago::future<parameter_response_list_response> authorized::get_all_parameter_definitions(parameter_filter filter, size_t paging_offset, size_t paging_limit)
 {
-    parameter_filter filter_by_permissions;
-    if (!create_parameter_filter_for_permissions(permissions_m, permissions_i::types::readonly, filter_by_permissions)) 
-    {
-        return resolved_future(parameter_response_list_response(status_codes::success));
-    }
-    return service_m->get_all_parameter_definitions(filter | filter_by_permissions, paging_offset, paging_limit); 
+    auto filter_queue = build_filter_queue(filter, permissions_m);
+    auto all_promise  = std::make_shared<wago::promise<parameter_response_list_response>>();
+    get_response_portions(service_m, &parameter_service_i::get_all_parameter_definitions, all_promise, parameter_response_list_response(status_codes::success), filter_queue, paging_offset, paging_limit);
+    return all_promise->get_future();
 }
 
 wago::future<parameter_response_list_response> authorized::get_all_method_definitions(parameter_filter filter, size_t paging_offset, size_t paging_limit)
 {
-    parameter_filter filter_by_permissions;
-    if (!create_parameter_filter_for_permissions(permissions_m, permissions_i::types::readwrite, filter_by_permissions)) 
-    {
-        return resolved_future(parameter_response_list_response(status_codes::success));
-    }
-    return service_m->get_all_method_definitions(filter | filter_by_permissions, paging_offset, paging_limit); 
+    auto filter_queue = build_filter_queue(filter, permissions_m, permissions_i::types::readwrite);
+    auto all_promise  = std::make_shared<wago::promise<parameter_response_list_response>>();
+    get_response_portions(service_m, &parameter_service_i::get_all_method_definitions, all_promise, parameter_response_list_response(status_codes::success), filter_queue, paging_offset, paging_limit);
+    return all_promise->get_future();
 }
 
 wago::future<std::vector<feature_list_response>> authorized::get_features(std::vector<device_path_t> device_paths)
@@ -271,7 +290,6 @@ wago::future<monitoring_list_response> authorized::create_monitoring_list_with_p
 
 wago::future<monitoring_list_values_response> authorized::get_values_for_monitoring_list(monitoring_list_id_t id)
 {
-    std::lock_guard<std::mutex> guard(service_m->get_internal_param_mutex_that_should_not_be_used_outside());
     status_codes status = status_codes::internal_error;
     auto monitoring_list = service_m->get_monitoring_list_internal(id, status);
     if(status == status_codes::success)
@@ -280,6 +298,7 @@ wago::future<monitoring_list_values_response> authorized::get_values_for_monitor
         auto result = monitoring_list->results;
         for(size_t idx=0, e=result.size(); idx < e; idx++)
         {
+            // FIXME: No garantee that the instance is still present in system!!!
             if(monitoring_list->parameter_instances->at(idx) != nullptr)
             {
                 result[idx].status = status_codes::no_error_yet;
@@ -527,6 +546,102 @@ bool create_parameter_filter_for_permissions(user_permissions const &permissions
     return true;
 }
 
+void get_response_portions(std::shared_ptr<parameter_service_i> service,
+                           parameter_list_method_type parameter_service_i::* method,
+                           std::shared_ptr<wago::promise<parameter_response_list_response>> all_promise,
+                           parameter_response_list_response all_response,
+                           std::queue<parameter_filter> filters,
+                           size_t paging_offset, size_t paging_limit,
+                           wago::future<parameter_response_list_response> last_portion)
+{
+    WC_DEBUG_LOG("Portion: " + std::to_string(filters.size()) + " parts remaining.");
+    auto next_step = [service, method, filters = std::move(filters), all_promise, all_response = std::move(all_response), paging_offset, paging_limit](parameter_response_list_response portion_response) mutable {
+        add_responses_by_move(all_response.param_responses, portion_response.param_responses, paging_limit);
+        all_response.total_entries += portion_response.total_entries;
+
+        if(filters.empty())
+        {
+            WC_DEBUG_LOG("Portion: All portions retrieved. Returning " + std::to_string(all_response.param_responses.size()) + " parameters.");
+            all_promise->set_value(std::move(all_response));
+        }
+        else
+        {
+            // Next portion
+            WC_DEBUG_LOG("Portion: Retrieving next portion. Currently collected " + std::to_string(all_response.param_responses.size()) + " parameters.");
+            auto filter_portion        = filters.front(); filters.pop();
+            auto paging_offset_portion = (all_response.total_entries          < paging_offset) ? (paging_offset - all_response.total_entries)          : 0;
+            auto paging_limit_portion  = (all_response.param_responses.size() < paging_limit)  ? (paging_limit  - all_response.param_responses.size()) : 0;
+            auto next_portion          = (service.get()->*method)(filter_portion, paging_offset_portion, paging_limit_portion);
+            get_response_portions(service, method, all_promise, std::move(all_response), std::move(filters), paging_offset, paging_limit, std::move(next_portion));
+        }
+    };
+
+    // First step of chain: Invalid future
+    if(last_portion.valid() == false)
+    {
+        WC_DEBUG_LOG("Begin to collect portions of parameters.");
+        next_step(parameter_response_list_response(status_codes::success));
+        return;
+    }
+
+    next_async(all_promise, std::move(last_portion), std::move(next_step));
+}
+
+std::queue<parameter_filter> build_filter_queue(parameter_filter     const &filter,
+                                                user_permissions     const &permissions,
+                                                permissions_i::types        required_permission_type)
+{
+    std::queue<parameter_filter> filter_queue;
+    log_level_t filter_log_level = log_level_t::debug;
+
+    bool has_submodule_permission         = has_permission(required_feature_for_subdevices,        permissions, required_permission_type);
+    bool has_process_variables_permission = has_permission(required_feature_for_process_variables, permissions, required_permission_type);
+
+    // Headstation parameters
+    if(    (filter._device == device_selector::any)
+        || (filter._device == device_selector::headstation()))
+    {
+        wc_log(filter_log_level, "Authorization: Headstation parameters requested");
+        parameter_filter filter_by_permissions;
+        if(create_parameter_filter_for_permissions(permissions, required_permission_type, filter_by_permissions)) 
+        {
+            wc_log(filter_log_level, "Authorization: Adding headstation parameters to filter queue (permissions available)");
+            auto headstation_filter = filter; // Copy original filter to keep it unchanged for later use
+                 headstation_filter = headstation_filter | filter_by_permissions | parameter_filter::only_device(device_selector::headstation()) | parameter_filter::without_process_variables();
+            filter_queue.push(headstation_filter);
+        }
+    }
+
+    // Subdevice parameters
+    if(    (filter._device == device_selector::any)
+        || (filter._device != device_selector::headstation()))
+    {
+        wc_log(filter_log_level, "Authorization: Subdevice parameters requested");
+        if(has_submodule_permission)
+        {
+            wc_log(filter_log_level, "Authorization: Adding subdevice parameters to filter queue (permissions available)");
+            auto subdevice_filter = filter; // Copy original filter to keep it unchanged for later use
+                 subdevice_filter = subdevice_filter | parameter_filter::only_device(device_selector::all_subdevices()) | parameter_filter::without_process_variables();
+            filter_queue.push(subdevice_filter);
+        }
+    }
+
+    // Process variable parameters
+    if(!filter._without_process_variables)
+    {
+        wc_log(filter_log_level, "Authorization: Process variables requested");
+        if(has_process_variables_permission)
+        {
+            wc_log(filter_log_level, "Authorization: Adding process variables to filter queue (permissions available)");
+            auto process_variables_filter = filter; // Copy original filter to keep it unchanged for later use
+                 process_variables_filter = process_variables_filter | parameter_filter::only_process_variables();
+            filter_queue.push(process_variables_filter);
+        }
+    }
+
+    return filter_queue;
+}
+
 template <class ResponseType>
 void determine_unauthorized_instances(wago::wdx::parameter_service_i   const &service,
                                       std::vector<parameter_instance*> const &instances,
@@ -545,7 +660,6 @@ void determine_unauthorized_instances(wago::wdx::parameter_service_i   const &se
         return; // root user has all permissions, no need to check
     }
 
-    std::set<std::string> affected_features;
     for (size_t i = 0; i < result.size(); ++i)
     {
         auto &response = result[i];
@@ -563,36 +677,58 @@ void determine_unauthorized_instances(wago::wdx::parameter_service_i   const &se
         auto instance_permission_type = instance->definition->value_type == parameter_value_types::method
                                         ? permissions_i::types::readwrite
                                         : permission_type;
-        auto instance_feature = instance->definition->feature_def.lock();
-        if (instance_feature == nullptr)
+        // determine the name of the required permission
+        std::string required_feature_permission;
+        if (instance->definition->is_process_variable)
         {
-            auto instance_class = instance->definition->class_def.lock();
-            if (instance_class != nullptr)
-            {
-                instance_feature = instance_class->feature_def.lock();
-            }
+            required_feature_permission = required_feature_for_process_variables;
         }
-        if (instance_feature == nullptr)
+        else if (instance->id.device == device_id::headstation)
         {
-            // override original response, as this might contain
-            // data which must not be passed to the client
-            response = ResponseType(status_codes::internal_error,  "Undeterminable permission.");
-            continue;
+            auto instance_feature = instance->definition->feature_def.lock();
+            if (instance_feature == nullptr)
+            {
+                auto instance_class = instance->definition->class_def.lock();
+                if (instance_class != nullptr)
+                {
+                    instance_feature = instance_class->feature_def.lock();
+                }
+            }
+            if (instance_feature == nullptr)
+            {
+                // override original response, as this might contain
+                // data which must not be passed to the client
+                response = ResponseType(status_codes::internal_error,  "Undeterminable permission.");
+                continue;
+            }
+            required_feature_permission = instance_feature->name;
+        }
+        // for any subdevice parametrization, permissions for feature "LocalbusMaster" is required
+        else
+        {
+            WC_ASSERT(!instance->definition->is_process_variable);
+            WC_ASSERT(instance->id.device != device_id::headstation);
+            required_feature_permission = required_feature_for_subdevices;
         }
 
         // no permission
-        if (!has_permission(instance_feature->name, permissions, instance_permission_type))
+        if (!has_permission(required_feature_permission, permissions, instance_permission_type))
         {
-            std::string permission_name = service.get_permission_name(instance_feature->name, instance_permission_type);
+            std::string permission_name = service.get_permission_name(required_feature_permission, instance_permission_type);
             response = ResponseType(status_codes::unauthorized,  "Permission \"" + permission_name + "\" is missing.");
 
             // look again at all other instances to mark those with the same provider
             // for write operations also as unauthorized (should not occur for methods)
             if (permission_type == permissions_i::types::readwrite)
             {
-                for (size_t j = 0; j < result.size(); ++j) {
+                for (size_t j = 0; j < result.size(); ++j)
+                {
                     auto &other_response = result[j];
                     auto &other_instance = instances[j];
+                    if (other_instance == nullptr)
+                    {
+                        continue;
+                    }
                     if ((other_response.status != status_codes::unauthorized) &&
                         (other_instance->provider == instance->provider))
                     {
@@ -660,7 +796,7 @@ wago::future<ResponseType> add_change_log_trigger_vector(shared_instances       
                 WC_ASSERT(instances->at(i)->definition != nullptr);
                 auto const class_def = instances->at(i)->definition->class_def.lock();
                 std::string const affected_resource = (class_def != nullptr) 
-                                                    ? (class_def->base_path + "/*/" + instances->at(i)->definition->path) 
+                                                    ? (class_def->base_path + "/" + std::to_string(instances->at(i)->id.instance_id) + "/" + instances->at(i)->definition->path) 
                                                     : instances->at(i)->definition->path;
                 wc_log(log_level_t::notice, change_prefix + affected_resource);
             }
@@ -670,6 +806,20 @@ wago::future<ResponseType> add_change_log_trigger_vector(shared_instances       
     });
     
     return chained_promise->get_future();
+}
+
+template <typename T>
+void add_responses_by_move(std::vector<T> &destination, std::vector<T> &source, size_t paging_limit)
+{
+    if(    (source.size()      > 0)
+        && (destination.size() < paging_limit))
+    {
+        auto additional_responses = std::min(paging_limit - destination.size(), source.size());
+        WC_DEBUG_LOG("Portion: Integrate " + std::to_string(additional_responses) + " results.");
+        destination.reserve(destination.size() + additional_responses);
+        destination.insert(destination.end(), std::make_move_iterator(source.begin()), std::make_move_iterator(source.begin() + additional_responses));
+    }
+    WC_ASSERT(destination.size() <= paging_limit);
 }
 
 }

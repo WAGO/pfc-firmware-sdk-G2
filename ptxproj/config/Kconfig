@@ -28,4 +28,7 @@ menu "Wago Specific                 "
 source "generated/wago_specific.in"
 endmenu
 
+menu "Elrest Specific               "
+source "generated/elrest_specific.in"
+endmenu
 

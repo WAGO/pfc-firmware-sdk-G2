@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -35,6 +35,7 @@
 //------------------------------------------------------------------------------
 #include "settings_store.hpp"
 #include "mocks/mock_filesystem.hpp"
+#include <wago/tsr.hpp>
 
 #include <gtest/gtest.h>
 
@@ -52,18 +53,21 @@ using testing::Return;
 // test implementation
 //------------------------------------------------------------------------------
 
-TEST(settings_store_i, test_for_valid_grant_type) {
+TEST(settings_store_i, test_for_valid_grant_type)
+{
     settings_store_i::oauth_client client = {"myId", "myLabel", "myRedirect", {"myGrantType"}};
     EXPECT_TRUE(client.supports_grant_type("myGrantType"));
 }
 
-TEST(settings_store_i, test_for_mutliple_grant_types) {
+TEST(settings_store_i, test_for_mutliple_grant_types)
+{
     settings_store_i::oauth_client client = {"myId", "myLabel", "myRedirect", {"myGrantType", "myGrantType2"}};
     EXPECT_TRUE(client.supports_grant_type("myGrantType"));
     EXPECT_TRUE(client.supports_grant_type("myGrantType2"));
 }
 
-TEST(settings_store_i, test_for_invalid_grant_types) {
+TEST(settings_store_i, test_for_invalid_grant_types)
+{
     settings_store_i::oauth_client client = {"myId", "myLabel", "myRedirect", {"myGrantType"}};
     EXPECT_FALSE(client.supports_grant_type("invalidGrantType"));
 }
@@ -364,6 +368,83 @@ TEST_F(settings_store_fixture, reject_config_with_lifetime_0)
               settings_store_i::global_setting_defaults[settings_store_i::auth_code_lifetime]);
     EXPECT_EQ(settings_store_obj.get_global_setting(settings_store_i::access_token_lifetime),
               settings_store_i::global_setting_defaults[settings_store_i::access_token_lifetime]);
+}
+
+TEST_F(settings_store_fixture, reject_client_with_authorization_code_grant_but_missing_redirect_uri)
+{
+    wago::test::tsr::build_tsr("505b14ad-65ba-4105-b87c-e70f65057ae2")
+        .set_objective("Tests rejection of client with authorization_code grant but missing redirect_uri.")
+        .set_description(
+            "- Configure a client with grant_type authorization_code but no redirect_uri\n"
+            "- Verify that the client is not loaded into the settings store")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
+    set_doesnt_exists_as_default();
+    filesystem_mock.expect_file_read("/etc/authd/authd.conf", "");
+    filesystem_mock.expect_directory_list("/etc/authd/clients", { "invalidClient.conf" });
+    filesystem_mock.expect_file_read("/etc/authd/clients/invalidClient.conf",
+        "label = Invalid Client\n"
+        "grant_types = authorization_code\n"
+        "");
+
+    settings_store settings_store_obj;
+    EXPECT_FALSE(settings_store_obj.client_exists("invalidClient"));
+}
+
+TEST_F(settings_store_fixture, skip_invalid_client_but_load_valid_client)
+{
+    wago::test::tsr::build_tsr("92a2e8c5-d06e-42e2-8d27-311c51af799d")
+        .set_objective("Tests that invalid clients are skipped while valid clients are still loaded.")
+        .set_description(
+            "- Configure one invalid client and one valid client\n"
+            "- Verify the invalid client is skipped and the valid client is loaded correctly")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
+    set_doesnt_exists_as_default();
+    filesystem_mock.expect_file_read("/etc/authd/authd.conf", "");
+    filesystem_mock.expect_directory_list("/etc/authd/clients", { "invalidClient.conf", "validClient.conf" });
+    filesystem_mock.expect_file_read("/etc/authd/clients/invalidClient.conf",
+        "label = Invalid Client\n"
+        "grant_types = authorization_code\n"
+        "");
+    filesystem_mock.expect_file_read("/etc/authd/clients/validClient.conf",
+        "label = Valid Client\n"
+        "redirect_uri = host.td/redirect\n"
+        "grant_types = authorization_code\n"
+        "");
+
+    settings_store settings_store_obj;
+    EXPECT_FALSE(settings_store_obj.client_exists("invalidClient"));
+    EXPECT_TRUE(settings_store_obj.client_exists("validClient"));
+    EXPECT_EQ(settings_store_obj.get_client("validClient").label, "Valid Client");
+}
+
+TEST_F(settings_store_fixture, skip_inaccessible_client_file_but_load_valid_client)
+{
+    wago::test::tsr::build_tsr("7b078494-76f6-4466-a7fa-a9c43ee2e963")
+        .set_objective("Tests that inaccessible client files are skipped while valid clients are still loaded.")
+        .set_description(
+            "- Configure one inaccessible client file and one valid client\n"
+            "- Verify the inaccessible client is skipped and the valid client is loaded correctly")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
+    set_doesnt_exists_as_default();
+    filesystem_mock.expect_file_read("/etc/authd/authd.conf", "");
+    filesystem_mock.expect_directory_list("/etc/authd/clients", { "brokenClient.conf", "validClient.conf" });
+    EXPECT_CALL(filesystem_mock, is_regular_file("/etc/authd/clients/brokenClient.conf"))
+        .WillRepeatedly(testing::Return(true));
+    EXPECT_CALL(filesystem_mock, open_stream("/etc/authd/clients/brokenClient.conf", std::ios_base::in))
+        .WillRepeatedly(Throw(std::runtime_error("TEST: Failed to open file.")));
+    filesystem_mock.expect_file_read("/etc/authd/clients/validClient.conf",
+        "label = Valid Client\n"
+        "");
+
+    settings_store settings_store_obj;
+    EXPECT_FALSE(settings_store_obj.client_exists("brokenClient"));
+    EXPECT_TRUE(settings_store_obj.client_exists("validClient"));
 }
 
 //---- End of source file ------------------------------------------------------

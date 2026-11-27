@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -229,6 +229,60 @@ TEST_F(parameter_service_test_fixture, register_single_RLBT)
     }
 }
 
+TEST_F(parameter_service_test_fixture, register_device_with_asset_bundle_url)
+{
+    register_device_request request;
+    request.device_id = device_id(4, device_collections::rlb);
+    request.order_number = "0763-1508";  // Use supported order number
+    request.firmware_version = "01.00.01";
+    request.asset_bundle_url = "/device-assets/test-bundle.json";
+    
+    // Register device with asset bundle URL
+    auto response = service->register_devices({ request }).get();
+    EXPECT_FALSE(response[0].has_error()) << "Register device with asset bundle URL failed!";
+    
+    // Verify asset bundle URL is stored and returned in get_device response
+    auto device_response = service->get_device(request.device_id).get();
+    EXPECT_EQ(device_response.status, status_codes::success);
+    EXPECT_EQ(device_response.asset_bundle_url, "/device-assets/test-bundle.json");
+    EXPECT_EQ(device_response.order_number, "0763-1508");
+    EXPECT_EQ(device_response.firmware_version, "01.00.01");
+    
+    // Verify asset bundle URL is also returned in get_subdevices response
+    auto subdevices_response = service->get_subdevices(device_collections::rlb).get();
+    EXPECT_EQ(subdevices_response.status, status_codes::success);
+    
+    // Find our device in the list
+    bool found_device = false;
+    for (const auto& device : subdevices_response.devices) {
+        if (device.id == request.device_id) {
+            found_device = true;
+            EXPECT_EQ(device.asset_bundle_url, "/device-assets/test-bundle.json");
+            EXPECT_EQ(device.order_number, "0763-1508");
+            EXPECT_EQ(device.firmware_version, "01.00.01");
+            break;
+        }
+    }
+    EXPECT_TRUE(found_device) << "Device not found in subdevices response";
+    
+    // Test with empty asset bundle URL
+    register_device_request request_empty;
+    request_empty.device_id = device_id(5, device_collections::rlb);
+    request_empty.order_number = "0999-0999";  // Use supported order number
+    request_empty.firmware_version = "01.00.02";
+    request_empty.asset_bundle_url = "";  // explicitly empty
+    
+    auto response_empty = service->register_devices({ request_empty }).get();
+    EXPECT_FALSE(response_empty[0].has_error());
+    
+    auto device_response_empty = service->get_device(request_empty.device_id).get();
+    EXPECT_EQ(device_response_empty.status, status_codes::success);
+    EXPECT_EQ(device_response_empty.asset_bundle_url, "");  // should be empty
+    
+    // Clean up
+    service->unregister_devices({request.device_id, request_empty.device_id}).get();
+}
+
 TEST_F(parameter_service_test_fixture, register_parameter_providers)
 {
     auto prov1 = ThatDeviceProvider();
@@ -315,7 +369,8 @@ TEST_F(parameter_service_test_fixture, register_parameter_providers)
     }
 }
 
-TEST_F(parameter_service_test_fixture, get_subdevices) {
+TEST_F(parameter_service_test_fixture, get_subdevices)
+{
     {
         auto r = service->get_all_devices().get();
         EXPECT_EQ(r.status, status_codes::success);
@@ -376,7 +431,8 @@ TEST_F(parameter_service_test_fixture, get_subdevices) {
     }
 }
 
-TEST_F(parameter_service_test_fixture, get_parameter_values) {
+TEST_F(parameter_service_test_fixture, get_parameter_values)
+{
     {
         auto result = service->get_parameters({ parameter_instance_id(1), parameter_instance_id(2001, 2), parameter_instance_id(1110, 2, {1,2}), parameter_instance_id(1040, 1) }).get();
         EXPECT_EQ(result[0].value->get_string(), "0768-3301");
@@ -438,15 +494,43 @@ TEST_F(parameter_service_test_fixture, get_parameter_values) {
 
     { 
         auto result = service->get_parameter_definitions_by_path({
-            parameter_instance_path("Channels/2/Value/IoValue", "2-1"),
-            parameter_instance_path("Network/EthernetPorts/1/MacAddresses"),
-            parameter_instance_path("Test/IpParam")
-            }).get();
-        EXPECT_EQ(result[0].status, status_codes::success); // noone has provided for it, but the definition is known
-        EXPECT_EQ(result[1].status, status_codes::success); // rocket_headstation_provider won't be asked
+        /* 0*/    parameter_instance_path("Channels/2/Value/IoValue", "2-1"),
+        /* 1*/    parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParam"),
+        /* 2*/    parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParam2"),
+        /* 3*/    parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParamX"),
+        /* 4*/    parameter_instance_path("DynamicStuff/DynamicReadonlyX/1/SomeLevel/StatusParam"),
+        /* 5*/    parameter_instance_path("Network/EthernetPorts/1/MacAddresses"),
+        /* 6*/    parameter_instance_path("Test/IpParam"),
+        /* 7*/    parameter_instance_path("Channels/9/Value/IoValue", "2-1"),
+        /* 8*/    parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParam"),
+        /* 9*/    parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParam2"),
+        /*10*/    parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParamX"),
+        /*11*/    parameter_instance_path("DynamicStuff/DynamicReadonlyX/2/SomeLevel/StatusParam"),
+        /*12*/    parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/StatusParam"),
+        /*13*/    parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/StatusParam2"),
+        }).get();
+        EXPECT_EQ(result[0].status, status_codes::success); // noone has provided for parameter, but the definition is known
+        EXPECT_EQ(result[1].status, status_codes::success);
         EXPECT_EQ(result[2].status, status_codes::success);
-        EXPECT_FALSE(result[2].value);
-        EXPECT_EQ(result[2].definition->overrideables.default_value->get_ipv4address(), "1.2.3.4");
+        EXPECT_EQ(result[3].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(result[4].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(result[5].status, status_codes::success); // rocket_headstation_provider won't be asked
+        EXPECT_EQ(result[6].status, status_codes::success);
+        EXPECT_EQ(result[7].status, status_codes::unknown_parameter_path); // Static instance is invalid
+        EXPECT_EQ(result[8].status, status_codes::unknown_parameter_path); // Dynamic instance is invalid
+        EXPECT_EQ(result[9].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(result[10].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(result[11].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(result[12].status, status_codes::success);
+        EXPECT_EQ(result[13].status, status_codes::unknown_parameter_path);
+
+        // Successful answers should not contain the values
+        EXPECT_FALSE(result[0].value);
+        EXPECT_FALSE(result[1].value);
+        EXPECT_FALSE(result[5].value);
+        EXPECT_FALSE(result[12].value);
+
+        EXPECT_EQ(result[6].definition->overrideables.default_value->get_ipv4address(), "1.2.3.4");
     }
 
     {
@@ -505,7 +589,8 @@ TEST_F(parameter_service_test_fixture, get_parameter_values) {
     }
 }
 
-TEST_F(parameter_service_test_fixture, set_parameter_values) {
+TEST_F(parameter_service_test_fixture, set_parameter_values)
+{
 
     EXPECT_EQ(service->job_count, 0);
 
@@ -661,11 +746,26 @@ TEST_F(parameter_service_test_fixture, set_parameter_values) {
             }).get();
         EXPECT_EQ(r[0].status, status_codes::internal_error); // parameter provider throws an exception
     }
+    {
+        // Regression: provider returns success_but_value_adjusted with null value
+        auto r = service->set_parameter_values_by_path({
+            {{"Test/IpParam"}, parameter_value::create_ipv4address("192.168.1.1")}
+            }).get();
+        EXPECT_EQ(r[0].status, status_codes::internal_error); // adjusted value is null -> must be internal error
+    }
+    {
+        // Regression: provider returns success_but_value_adjusted with wrong type
+        auto r = service->set_parameter_values_by_path({
+            {{"Test/UserParam"}, parameter_value::create_string("Hallo")}
+            }).get();
+        EXPECT_EQ(r[0].status, status_codes::internal_error); // adjusted value has wrong type -> must be internal error
+    }
 
     EXPECT_EQ(service->job_count, 0);
 }
 
-TEST_F(parameter_service_test_fixture, overrides) {
+TEST_F(parameter_service_test_fixture, overrides)
+{
 
     {
         auto r = service->get_parameters_by_path({ parameter_instance_path("Test/OverriddenByFeature") }).get();
@@ -682,7 +782,30 @@ TEST_F(parameter_service_test_fixture, overrides) {
 
 }
 
-TEST_F(parameter_service_test_fixture, invoke_method) {
+TEST_F(parameter_service_test_fixture, provider_replacement)
+{
+    current_log_mode = lax; // Lax logger necessary because the parameters from SecondBaseProvider are already provided
+
+    auto prov = SecondBaseProvider(); // also provided by rocket_headstation_provider
+    service->register_parameter_provider(&prov);
+
+    {
+        auto r = service->get_parameters_by_path({ parameter_instance_path("Base/Param") }).get();
+        EXPECT_EQ(r[0].status, status_codes::success);
+        EXPECT_EQ(r[0].value->get_string(), "base param"); // Expect response from SecondBaseProvider
+    }
+
+    {
+        auto r = service->get_parameters_by_path({ parameter_instance_path("TestClass2/1/ClassParamC2") }).get();
+        EXPECT_EQ(r[0].status, status_codes::success);
+        EXPECT_EQ(r[0].value->get_string(), "class param C2"); // Expect response from SecondBaseProvider
+    }
+
+    service->unregister_parameter_provider(&prov);
+}
+
+TEST_F(parameter_service_test_fixture, invoke_method)
+{
     {
         auto r = service->invoke_method(parameter_instance_id(4012), {}).get();
         EXPECT_EQ(r.status, status_codes::missing_argument);
@@ -787,12 +910,14 @@ TEST_F(parameter_service_test_fixture, invoke_method_with_bytes)
     }
 }
 
-TEST_F(parameter_service_test_fixture, get_all_parameters) {
+TEST_F(parameter_service_test_fixture, get_all_parameters)
+{
     // not treating warnings as errors for the following part, because we expect there to be warnings
     current_log_mode = lax;
     {
         auto r = service->get_all_parameters(device_selector::headstation()).get();
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_FALSE(p.definition->value_type == parameter_value_types::method);
         }
@@ -804,7 +929,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_usersettings() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_TRUE(p.definition->user_setting && !p.definition->overrideables.inactive);
         }
@@ -812,7 +938,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::without_usersettings() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_FALSE(p.definition->user_setting && !p.definition->overrideables.inactive);
         }
@@ -820,7 +947,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_writeable() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_TRUE(p.definition->writeable && !p.definition->overrideables.inactive);
         }
@@ -828,7 +956,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::without_writeable() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_FALSE(p.definition->writeable && !p.definition->overrideables.inactive);
         }
@@ -836,7 +965,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         bool found_dev1, found_dev2;
         auto r = service->get_all_parameters(parameter_filter::any).get();
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             if(p.id.device == device_id::headstation)
                 found_dev1 = true;
             else if(p.id.device == device_id(1, device_collections::rlb))
@@ -851,7 +981,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::without_beta() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_FALSE(p.definition->is_beta);
         }
@@ -859,7 +990,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_beta() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_TRUE(p.definition->is_beta);
         }
@@ -867,7 +999,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::without_deprecated() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_FALSE(p.definition->is_deprecated);
         }
@@ -875,7 +1008,8 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_deprecated() | device_selector::headstation()).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.id.device, device_id::headstation);
             EXPECT_TRUE(p.definition->is_deprecated);
         }
@@ -883,14 +1017,16 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_feature("hasipv4")).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.definition->feature_def.lock()->name, "HasIPv4");
         }
     }
     {
         auto r = service->get_all_parameter_definitions(parameter_filter::only_feature("hasipv4")).get();
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_EQ(p.value, nullptr);
             EXPECT_EQ(p.definition->feature_def.lock()->name, "HasIPv4");
         }
@@ -898,14 +1034,16 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("identity/orderNumber")).get();
         EXPECT_EQ(r.param_responses.size(), 2);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "Identity/OrderNumber"));
         }
     }
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("dynamics/1/param0")).get();
         EXPECT_EQ(r.param_responses.size(), 1);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "Dynamics/1/Param0"));
         }
     }
@@ -916,42 +1054,68 @@ TEST_F(parameter_service_test_fixture, get_all_parameters) {
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("identity") | device_selector::headstation()).get();
         EXPECT_EQ(r.param_responses.size(), 3);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "Identity"));
         }
     }
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("dynamics")).get();
         EXPECT_GT(r.param_responses.size(), 1);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "Dynamics"));
+        }
+    }
+    {
+        auto r_all = service->get_all_parameters(parameter_filter::only_subpath("dynamics")).get();
+        auto r = service->get_all_parameters(parameter_filter::only_subpath("dynamics/1")).get();
+        EXPECT_GT(r.param_responses.size(), 0);
+        EXPECT_LT(r.param_responses.size(), r_all.param_responses.size());
+        for(auto& p : r.param_responses)
+        {
+            EXPECT_TRUE(starts_with(p.path.parameter_path, "Dynamics/1/"));
+        }
+    }
+    {
+        auto r_all = service->get_all_parameters(parameter_filter::only_subpath("testclasses")).get();
+        auto r = service->get_all_parameters(parameter_filter::only_subpath("testclasses/1")).get();
+        EXPECT_GT(r.param_responses.size(), 0);
+        EXPECT_LT(r.param_responses.size(), r_all.param_responses.size());
+        for(auto& p : r.param_responses)
+        {
+            EXPECT_TRUE(starts_with(p.path.parameter_path, "TestClasses/1/"));
         }
     }
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("dynamics")).get();
         EXPECT_GT(r.param_responses.size(), 1);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "Dynamics"));
         }
     }
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("dynamicstuff/DynamicReadonly/1001")).get();
         EXPECT_EQ(r.param_responses.size(), 1);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "DynamicStuff/DynamicReadonly/1001"));
         }
     }
     {
         auto r = service->get_all_method_definitions(parameter_filter::only_subpath("dynamicstuff/DynamicReadonly/1001")).get();
         EXPECT_EQ(r.param_responses.size(), 1);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+{
             EXPECT_TRUE(starts_with(p.path.parameter_path, "DynamicStuff/DynamicReadonly/1001"));
         }
     }
     {
         auto r = service->get_all_parameters(parameter_filter::only_subpath("dynamicstuff/DynamicReadonly/1001")).get();
         EXPECT_EQ(r.param_responses.size(), 1);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             EXPECT_TRUE(starts_with(p.path.parameter_path, "DynamicStuff/DynamicReadonly/1001"));
             EXPECT_TRUE(p.definition->value_type != parameter_value_types::method);
         }
@@ -1173,8 +1337,8 @@ TEST_F(parameter_service_test_fixture, ipc_representation)
         EXPECT_EQ(to_ipc_string<size_t>(o), R"(4)");
     }
     {
-        auto o = from_ipc_string<parameter_selector_response>(R"({"Status": "SUCCESS", "Selectors": [{"Type": 2, "Name": "Hallo", "ParameterId": 123, "Device": {"Any": false, "WholeCollection": true, "Device": {"Slot": 1, "Collection": 3}}}]})");
-        EXPECT_EQ(to_ipc_string<parameter_selector_response>(o), R"({"Selectors":[{"Device":{"Any":false,"Device":{"Collection":3,"Slot":1},"WholeCollection":true},"Name":"Hallo","ParameterId":123,"Type":2}],"Status":"SUCCESS"})");
+        auto o = from_ipc_string<parameter_selector_response>(R"({"Status": "SUCCESS", "Selectors": [{"Type": 2, "Name": "Hallo", "ParameterId": 123, "Device": {"Unspecific": false, "Collection": true, "Device": {"Slot": 1, "Collection": 2}}}]})");
+        EXPECT_EQ(to_ipc_string<parameter_selector_response>(o), R"({"Selectors":[{"Device":{"Collection":true,"Device":{"Collection":2,"Slot":65535},"Unspecific":false},"Name":"Hallo","ParameterId":123,"Type":2}],"Status":"SUCCESS"})");
     }
     {
         auto o = from_ipc_string<parameter_selector_response>(R"({"Status": "INTERNAL_ERROR"})");
@@ -1310,8 +1474,8 @@ TEST_F(parameter_service_test_fixture, ipc_representation)
         EXPECT_EQ(to_ipc_string<set_parameter_response>(o), R"({"Code":34,"Message":"Schlecht","Status":"INVALID_VALUE"})");
     }
     {
-        auto o = from_ipc_string<device_selector_response>(R"({"Status": "SUCCESS", "Selectors": [{"Any": true, "WholeCollection": true, "Device": {"Slot": 1, "Collection": 3}}]})");
-        EXPECT_EQ(to_ipc_string<device_selector_response>(o), R"({"Selectors":[{"Any":true,"Device":{"Collection":3,"Slot":1},"WholeCollection":true}],"Status":"SUCCESS"})");
+        auto o = from_ipc_string<device_selector_response>(R"({"Status": "SUCCESS", "Selectors": [{"Unspecific": true, "Collection": true, "Device": {"Slot": 1, "Collection": 3}}]})");
+        EXPECT_EQ(to_ipc_string<device_selector_response>(o), R"({"Selectors":[{"Collection":true,"Device":{"Collection":255,"Slot":65535},"Unspecific":true}],"Status":"SUCCESS"})");
     }
     {
         auto o = from_ipc_string<wdd_response>(R"({"Status": "SUCCESS", "Content": "Hallo"})");
@@ -1322,8 +1486,8 @@ TEST_F(parameter_service_test_fixture, ipc_representation)
         EXPECT_EQ(to_ipc_string<wdm_response>(o), R"({"Content":"Hallo","Status":"SUCCESS"})");
     }
     {
-        auto o = from_ipc_string<device_extension_response>(R"({"Status": "SUCCESS", "Selector": {"Any":true,"Device":{"Collection":2,"Slot":4},"WholeCollection":true}, "Features": ["Test"]})");
-        EXPECT_EQ(to_ipc_string<device_extension_response>(o), R"({"Features":["Test"],"Selector":{"Any":true,"Device":{"Collection":2,"Slot":4},"WholeCollection":true},"Status":"SUCCESS"})");
+        auto o = from_ipc_string<device_extension_response>(R"({"Status": "SUCCESS", "Selector": {"Unspecific":true,"Device":{"Collection":2,"Slot":4},"Collection":true}, "Features": ["Test"]})");
+        EXPECT_EQ(to_ipc_string<device_extension_response>(o), R"({"Features":["Test"],"Selector":{"Collection":true,"Device":{"Collection":255,"Slot":65535},"Unspecific":true},"Status":"SUCCESS"})");
     }
     {
         auto o = from_ipc_string<file_read_response>(R"({"Status": "SUCCESS", "Data": [1,2,3]})");
@@ -1338,7 +1502,7 @@ TEST_F(parameter_service_test_fixture, ipc_representation)
         EXPECT_EQ(to_ipc_string<device_collection_response>(o), R"({"Devices":[{"FirmwareVersion":"01.01.01","Id":{"Collection":2,"Slot":1},"OrderNumber":"Hallo","Status":"SUCCESS"}],"Status":"SUCCESS"})");
     }
     {
-        auto o = from_ipc_string<device_extension_response>(R"({"Status": "SUCCESS", "Selector": {"Any":true,"Device":{"Collection":2,"Slot":4},"WholeCollection":true}, "Features": ["Test"]})");
+        auto o = from_ipc_string<device_extension_response>(R"({"Status": "SUCCESS", "Selector": {"Unspecific":true,"Device":{"Collection":2,"Slot":4},"Collection":true}, "Features": ["Test"]})");
         auto s = to_bytes<device_extension_response>(o, serialization_method::BINARY);
         auto o2 = from_bytes<device_extension_response>(s, serialization_method::BINARY);
         EXPECT_EQ(o.status, o2.status);
@@ -1351,11 +1515,12 @@ TEST_F(parameter_service_test_fixture, ipc_representation)
         EXPECT_EQ(o2._only_usersettings, true);
         EXPECT_EQ(o2._without_methods, true);
         EXPECT_EQ(o2._device.is_collection_selector(), true);
-        EXPECT_EQ(o2._device.get_selected_device().device_collection_id, device_collections::rlb);
+        EXPECT_EQ(o2._device.get_selected_collection(), device_collections::rlb);
     }
 }
 
-TEST_F(parameter_service_test_fixture, enums) {
+TEST_F(parameter_service_test_fixture, enums)
+{
     {
         auto r = service->get_all_enum_definitions().get();
         EXPECT_EQ(r.size(), 2);
@@ -1368,7 +1533,8 @@ TEST_F(parameter_service_test_fixture, enums) {
     }
 }
 
-TEST_F(parameter_service_test_fixture, features) {
+TEST_F(parameter_service_test_fixture, features)
+{
     {
         auto r = service->get_features_of_all_devices().get();
         EXPECT_EQ(r.size(), 2);
@@ -1376,7 +1542,8 @@ TEST_F(parameter_service_test_fixture, features) {
         EXPECT_EQ(r0.device_path, "0-0");
         EXPECT_EQ(r0.status, status_codes::success);
         EXPECT_EQ(r0.features.size(), 16);
-        EXPECT_TRUE(contains<device_feature_information>(r0.features, [](auto& el) {
+        EXPECT_TRUE(contains<device_feature_information>(r0.features, [](auto& el)
+{
             if(el.name != "BetaFeature")
                 return false;
             EXPECT_TRUE(el.is_beta);
@@ -1458,7 +1625,8 @@ public:
     }
 };
 
-TEST_F(fragments_test_fixture, unavailable_values) {
+TEST_F(fragments_test_fixture, unavailable_values)
+{
     autarc_parameter_provider app;
     {
         auto r = service->register_model_provider(&app).get();
@@ -1716,7 +1884,8 @@ TEST_F(fragments_test_fixture, model_providers)
     delete p4;
 }
 
-TEST_F(fragments_test_fixture, partial_model_providers) {
+TEST_F(fragments_test_fixture, partial_model_providers)
+{
     partial_model_provider1 p1;
     partial_model_provider2 p2;
     partial_description_provider p3;
@@ -1843,7 +2012,8 @@ TEST_F(fragments_test_fixture, configfiles)
     }
 }
 
-TEST_F(fragments_test_fixture, dynamic_providers) {
+TEST_F(fragments_test_fixture, dynamic_providers)
+{
     dynamic_provider dp;
     {
         auto r = service->register_model_provider(&dp).get();
@@ -1871,23 +2041,28 @@ TEST_F(fragments_test_fixture, dynamic_providers) {
         bool found1 = false;
         bool found2 = false;
         bool found3 = false;
-        for(auto& p : r.param_responses) {
-            if(p.path.parameter_path == "FeatureParam") {
+        for(auto& p : r.param_responses)
+        {
+            if(p.path.parameter_path == "FeatureParam")
+            {
                 EXPECT_EQ(p.status, status_codes::success);
                 EXPECT_EQ(p.value->get_string(), "Huhu");
                 found0 = true;
             }
-            else if(p.path.parameter_path == "Dynamics/1/ClassParam0") {
+            else if(p.path.parameter_path == "Dynamics/1/ClassParam0")
+            {
                 EXPECT_EQ(p.status, status_codes::success);
                 EXPECT_EQ(p.value->get_string(), "Haha1");
                 found1 = true;
             }
-            else if(p.path.parameter_path == "Dynamics/2/ClassParam0") {
+            else if(p.path.parameter_path == "Dynamics/2/ClassParam0")
+            {
                 EXPECT_EQ(p.status, status_codes::success);
                 EXPECT_EQ(p.value->get_string(), "Haha2");
                 found2 = true;
             }
-            else if(p.path.parameter_path == "Dynamics/2/ClassParam1") {
+            else if(p.path.parameter_path == "Dynamics/2/ClassParam1")
+            {
                 EXPECT_EQ(p.status, status_codes::success);
                 EXPECT_EQ(p.value->get_string(), "Hoho2");
                 found3 = true;
@@ -1900,7 +2075,8 @@ TEST_F(fragments_test_fixture, dynamic_providers) {
     }
 }
 
-TEST_F(fragments_test_fixture, delayed_providers) {
+TEST_F(fragments_test_fixture, delayed_providers)
+{
     delayed_provider dp;
     current_log_mode = lax;
     {
@@ -1928,7 +2104,8 @@ TEST_F(fragments_test_fixture, delayed_providers) {
     }
 }
 
-TEST_F(fragments_test_fixture, connection_aware_providers) {
+TEST_F(fragments_test_fixture, connection_aware_providers)
+{
     connection_aware_parameter_provider pp;
     autarc_parameter_provider ap;
     {
@@ -1983,6 +2160,7 @@ TEST_F(fragments_test_fixture, connection_aware_providers) {
             value_path_request(parameter_instance_path("WriteableParam1"), parameter_value::create("Hallo"))
             }, true).get();
         EXPECT_EQ(r[0].status, status_codes::wda_connection_changes_deferred);
+        EXPECT_EQ(r[0].message.find("not handled"), std::string::npos); // WAT-39012
         EXPECT_EQ(r[1].status, status_codes::success);
         EXPECT_EQ(r[2].status, status_codes::success);
         EXPECT_FALSE(r[0].has_error());
@@ -2207,13 +2385,21 @@ TEST_F(parameter_service_test_fixture, instances_parameter)
     }
     {
         auto r = service->get_parameters_by_path({
-            parameter_instance_path("DynamicStuff/DynamicReadonly"),
-            parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParam"),
-            parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/Action"),
-            parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParam"),
-            parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/Action"),
-            parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/StatusParam"),
-            parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/Action"),
+        /* 0*/   parameter_instance_path("DynamicStuff/DynamicReadonly"),
+        /* 1*/   parameter_instance_path("DynamicStuff/DynamicReadonlyX"),
+        /* 2*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParam"),
+        /* 3*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParam2"),
+        /* 4*/   parameter_instance_path("DynamicStuff/DynamicReadonlyX/1/SomeLevel/StatusParam"),
+        /* 5*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/StatusParamX"),
+        /* 6*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1/SomeLevel/Action"),
+        /* 7*/   parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParam"),
+        /* 8*/   parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParam2"),
+        /* 9*/   parameter_instance_path("DynamicStuff/DynamicReadonlyX/2/SomeLevel/StatusParam"),
+        /*10*/   parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/StatusParamX"),
+        /*11*/   parameter_instance_path("DynamicStuff/DynamicReadonly/2/SomeLevel/Action"),
+        /*12*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/StatusParam"),
+        /*13*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/StatusParam2"),
+        /*14*/   parameter_instance_path("DynamicStuff/DynamicReadonly/1001/SomeLevel/Action"),
         }).get();
         EXPECT_EQ(r[0].status, status_codes::success);
         EXPECT_EQ(r[0].definition->id, 100002);
@@ -2224,13 +2410,24 @@ TEST_F(parameter_service_test_fixture, instances_parameter)
         EXPECT_EQ(r[0].value->get_instantiations()[1].id, 1001);
         EXPECT_EQ(r[0].value->get_instantiations()[2].id, 1002);
         EXPECT_TRUE(r[0].value->get_instantiations()[0].has_class("DynamicReadOnlyClass"));
-        EXPECT_EQ(r[1].status, status_codes::parameter_value_unavailable);
-        EXPECT_EQ(r[2].status, status_codes::methods_do_not_have_value);
-        EXPECT_EQ(r[2].definition->value_type, parameter_value_types::method);
-        EXPECT_EQ(r[3].status, status_codes::parameter_value_unavailable);
-        EXPECT_EQ(r[4].status, status_codes::methods_do_not_have_value);
-        EXPECT_EQ(r[5].status, status_codes::parameter_value_unavailable);
+        EXPECT_TRUE(r[0].value->get_instantiations()[0].has_class("DynamicReadOnlyDerivedClass"));
+        EXPECT_TRUE(r[0].value->get_instantiations()[1].has_class("DynamicReadOnlyClass"));
+        EXPECT_TRUE(r[0].value->get_instantiations()[2].has_class("DynamicReadOnlyClass"));
+        EXPECT_EQ(r[1].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[2].status, status_codes::success);
+        EXPECT_EQ(r[3].status, status_codes::success);
+        EXPECT_EQ(r[4].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[5].status, status_codes::unknown_parameter_path);
         EXPECT_EQ(r[6].status, status_codes::methods_do_not_have_value);
+        EXPECT_EQ(r[6].definition->value_type, parameter_value_types::method);
+        EXPECT_EQ(r[7].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[8].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[9].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[10].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[11].status, status_codes::methods_do_not_have_value);
+        EXPECT_EQ(r[12].status, status_codes::success);
+        EXPECT_EQ(r[13].status, status_codes::unknown_parameter_path);
+        EXPECT_EQ(r[14].status, status_codes::methods_do_not_have_value);
     }
 
     current_log_mode = lax;
@@ -2250,7 +2447,8 @@ TEST_F(parameter_service_test_fixture, instances_parameter)
         parameter_response roinst1param1;
         parameter_response roinst2param0;
         parameter_response roinst2param1;
-        for(auto& r : r.param_responses) {
+        for(auto& r : r.param_responses)
+        {
             if(r.path.parameter_path == "Dynamics")
                 inst_param = r;
             else if(r.path.parameter_path == "Dynamics/1/Param0")
@@ -2314,9 +2512,18 @@ TEST_F(parameter_service_test_fixture, instances_parameter)
     }
 }
 
-TEST_F(parameter_service_test_fixture, beta_flag) {
+TEST_F(parameter_service_test_fixture, beta_flag)
+{
     {
-        auto r = service->get_parameter_definitions_by_path({{parameter_instance_path("Test/BetaParam"), parameter_instance_path("BetaClasses/1/BetaClassParam"), parameter_instance_path("Test/ProvidedParam")}}).get();
+        auto r = service->get_parameter_definitions_by_path({
+            {
+                parameter_instance_path("Test/BetaParam"), 
+                parameter_instance_path("BetaClasses/1/BetaClassParam"), 
+                parameter_instance_path("Test/ProvidedParam"),
+                parameter_instance_path("BetaClasses"),
+                parameter_instance_path("NonBetaClasses")
+            }
+        }).get();
         EXPECT_EQ(r[0].status, status_codes::success);
         EXPECT_EQ(r[0].definition->is_beta, true);
 
@@ -2325,6 +2532,14 @@ TEST_F(parameter_service_test_fixture, beta_flag) {
 
         EXPECT_EQ(r[2].status, status_codes::success);
         EXPECT_EQ(r[2].definition->is_beta, false);
+
+        EXPECT_EQ(r[3].status, status_codes::success);
+        EXPECT_EQ(r[3].definition->value_type, parameter_value_types::instantiations);
+        EXPECT_EQ(r[3].definition->is_beta, true);
+
+        EXPECT_EQ(r[4].status, status_codes::success);
+        EXPECT_EQ(r[4].definition->value_type, parameter_value_types::instantiations);
+        EXPECT_EQ(r[4].definition->is_beta, false);
     }
     {
         auto r = service->get_device(device_id::headstation).get();
@@ -2338,7 +2553,8 @@ TEST_F(parameter_service_test_fixture, beta_flag) {
     }
 }
 
-TEST_F(parameter_service_test_fixture, deprecated_flag) {
+TEST_F(parameter_service_test_fixture, deprecated_flag)
+{
     {
         auto r = service->get_parameter_definitions_by_path({{parameter_instance_path("Test/DeprecatedParam"),
                                                               parameter_instance_path("DeprecatedClasses/1/DeprecatedClassParam"),
@@ -2470,14 +2686,16 @@ TEST_F(parameter_service_test_fixture, file_api)
         auto r = service->get_all_parameters(parameter_filter::without_file_ids()).get();
         EXPECT_EQ(r.status, status_codes::success);
         EXPECT_GT(r.param_responses.size(), 0);
-        for(auto& p : r.param_responses) {
+        for(auto& p : r.param_responses)
+        {
             if(p.has_error()) continue;
             EXPECT_NE(p.value->get_type(), parameter_value_types::file_id);
         }
     }
 }
 
-TEST_F(parameter_service_test_fixture, asynch) {
+TEST_F(parameter_service_test_fixture, asynch)
+{
     auto pp = make_shared<async_pp>();
     {
         auto r = service->register_model_providers({ pp.get() }).get();
@@ -2491,23 +2709,30 @@ TEST_F(parameter_service_test_fixture, asynch) {
         auto r = service->register_parameter_providers({ pp.get() }).get();
         EXPECT_EQ(r[0].status, status_codes::success);
     }
-    bool passed = false;
+    std::atomic<bool> setup_done{false};
+    std::mutex m; std::condition_variable cv;
+    auto wait_for_setup = [&] {
+        std::unique_lock lk(m);
+        cv.wait_for(lk, std::chrono::seconds(1), [&]{ return setup_done.load(); });
+    };
     int notifications = 0;
     {
         auto f = service->get_parameters_by_path({ parameter_instance_path("AsyncParam") });
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r[0].status, status_codes::success);
             EXPECT_EQ(r[0].value->get_string(), "EsGeht");
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
     {
         auto f = service->get_parameters_by_path({ parameter_instance_path("AsyncParam"), parameter_instance_path("AsyncErrorParam") });
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r[0].status, status_codes::internal_error);
             EXPECT_EQ(r[1].status, status_codes::internal_error);
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
@@ -2516,8 +2741,9 @@ TEST_F(parameter_service_test_fixture, asynch) {
     {
         auto f = service->set_parameter_values_by_path({ value_path_request(parameter_instance_path("AsyncParam"), parameter_value::create("Hallo")) });
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r[0].status, status_codes::success);
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
@@ -2532,9 +2758,10 @@ TEST_F(parameter_service_test_fixture, asynch) {
     {
         auto f = service->get_values_for_monitoring_list(mlid);
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r.status, status_codes::success);
             EXPECT_EQ(r.parameter_values[0].value->get_string(), "EsGeht");
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
@@ -2543,9 +2770,10 @@ TEST_F(parameter_service_test_fixture, asynch) {
     {
         auto f = service->invoke_method_by_path(parameter_instance_path("AsyncMethod"), {{"In", parameter_value::create_uint8(24)}});
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r.status, status_codes::success);
             EXPECT_EQ(r.out_args["Out"]->get_uint16(), 48);
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
@@ -2557,9 +2785,10 @@ TEST_F(parameter_service_test_fixture, asynch) {
     {
         auto f = service->get_all_parameters(parameter_filter::any);
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r.status, status_codes::success);
             EXPECT_GT(r.param_responses.size(), 5);
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
@@ -2567,19 +2796,25 @@ TEST_F(parameter_service_test_fixture, asynch) {
     {
         auto f = service->invoke_method_by_path(parameter_instance_path("AsyncMethodWithException"), {});
         f.set_notifier([&](auto r) {
+            wait_for_setup();
             EXPECT_EQ(r.status, status_codes::internal_error);
-            EXPECT_EQ(passed, true); // makes sure the notifier is really called after the service caller returns
+            EXPECT_EQ(setup_done, true); // makes sure the notifier is really called after the service caller returns
             notifications++;
         });
     }
 
-    passed = true;
+    {
+        std::lock_guard lk(m);
+        setup_done = true;
+    }
+    cv.notify_all();
     std::this_thread::sleep_for(std::chrono::milliseconds(2000)); // give the service time to collect results without being destroyed
     EXPECT_EQ(notifications, 7);
     EXPECT_EQ(service->job_count, 0);
 }
 
-TEST_F(parameter_service_test_fixture, serial_pp) {
+TEST_F(parameter_service_test_fixture, serial_pp)
+{
     auto sensitive_pp = make_shared<serial_sensitive_parameter_provider>();
     {
         auto r = service->register_model_providers({ sensitive_pp.get() }).get();
@@ -2680,7 +2915,8 @@ TEST_F(parameter_service_test_fixture, serial_pp) {
     }
 }
 
-TEST_F(parameter_service_test_fixture, nonserial_pp) {
+TEST_F(parameter_service_test_fixture, nonserial_pp)
+{
     auto sensitive_pp = make_shared<serial_sensitive_parameter_provider>();
 
     {
@@ -2745,7 +2981,8 @@ TEST_F(parameter_service_test_fixture, nonserial_pp) {
     EXPECT_EQ(service->job_count, 0);
 }
 
-TEST_F(fragments_test_fixture, method_instances) {
+TEST_F(fragments_test_fixture, method_instances)
+{
     auto pp = make_shared<method_parameter_provider>();
     {
         auto r = service->register_model_providers({ pp.get() }).get();
@@ -2773,7 +3010,8 @@ TEST_F(fragments_test_fixture, method_instances) {
     }
 }
 
-TEST_F(fragments_test_fixture, unavailable_via_wdd) {
+TEST_F(fragments_test_fixture, unavailable_via_wdd)
+{
     auto pp = dynamic_provider();
     {
         auto r = service->register_model_provider(&pp).get();

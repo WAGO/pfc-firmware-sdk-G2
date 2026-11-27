@@ -136,7 +136,8 @@ public:
                 Return(type == PASSWORD_CHANGE_SUBMIT)
             );
 
-        if(type == INITIAL_REQUEST) {
+        if(type == INITIAL_REQUEST)
+        {
             request_mock->expect_request_query_checked("username", test_request_username, true);
         }
 
@@ -193,7 +194,8 @@ public:
                                                                      expected_info_message));
     }
 
-    void expect_success_page() {
+    void expect_success_page()
+    {
         request_mock->expect_request_form_checked("username", test_request_username);
         EXPECT_CALL(*response_helper_mock, send_success_confirmation(Ref(*request_mock),
                                                                      expected_redirect_uri,
@@ -201,7 +203,8 @@ public:
                                                                      expected_success_message));
     }
 
-    void expect_error_page() {
+    void expect_error_page()
+    {
         EXPECT_CALL(*response_helper_mock, send_error_confirmation(Ref(*request_mock),
                                                                    expected_redirect_uri,
                                                                    expected_http_status,

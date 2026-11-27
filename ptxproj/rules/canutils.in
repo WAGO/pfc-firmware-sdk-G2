@@ -1,0 +1,50 @@
+## SECTION=staging
+## old section:
+### SECTION=communication
+
+menuconfig CANUTILS
+	tristate
+	prompt "canutils                      "
+	select LIBSOCKETCAN
+	help
+	  The canutils package contains tools to configure
+	  and test the Socket CAN framework.
+
+	  STAGING: remove in ptxdist-2020.10.0
+	  Outdated version that is no longer maintained, and has been superseded
+	  by berlios-can-utils.
+
+if CANUTILS
+
+config CANUTILS_CANCONFIG
+	bool
+	prompt "canconfig"
+	help
+	  Configuration Tool for socket can.
+
+config CANUTILS_CANDUMP
+	bool
+	prompt "candump"
+	help
+	  A little utility to dump canbus messages
+
+config CANUTILS_CANECHO
+	bool
+	prompt "canecho"
+	help
+	  A little utility to echo canbus messages
+
+config CANUTILS_CANSEND
+	bool
+	prompt "cansend"
+	help
+	  A little utility to send canbus messages from command line
+
+config CANUTILS_CANSEQUENCE
+	bool
+	prompt "cansequence"
+	help
+	  A little utility to send and verify canbus messages
+	  from command line with sequence numbers inside
+
+endif

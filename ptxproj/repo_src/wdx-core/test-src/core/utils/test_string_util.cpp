@@ -35,23 +35,125 @@
 //------------------------------------------------------------------------------
 
 #include <gtest/gtest.h>
+#include <limits>
 
 #include "utils/string_util.hpp"
 
-TEST(test_string_util, convert_to_int_ok)  
+TEST(test_string_util, convert_to_int32_ok)  
 {
     std::string test_string = "-42";
-    int result;
-    bool conv_ok = wago::convert_to_int(test_string, result);
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
     EXPECT_TRUE(conv_ok);
     EXPECT_EQ(std::to_string(result), test_string);
 }
 
-TEST(test_string_util, convert_to_int_not_ok)  
+TEST(test_string_util, convert_to_int32_not_ok)  
 {
     std::string test_string = "two";
-    int result;
-    bool conv_ok = wago::convert_to_int(test_string, result);
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_int32_string_added)  
+{
+    std::string test_string = "-42 test";
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_int32_max_value)  
+{
+    std::string test_string = "2147483647";  // INT32_MAX
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
+    EXPECT_TRUE(conv_ok);
+    EXPECT_EQ(result, std::numeric_limits<int32_t>::max());
+}
+
+TEST(test_string_util, convert_to_int32_min_value)  
+{
+    std::string test_string = "-2147483648";  // INT32_MIN
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
+    EXPECT_TRUE(conv_ok);
+    EXPECT_EQ(result, std::numeric_limits<int32_t>::min());
+}
+
+TEST(test_string_util, convert_to_int32_value_too_large)  
+{
+    std::string test_string = "2147483648";  // INT32_MAX + 1
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_int32_value_too_small)  
+{
+    std::string test_string = "-2147483649";  // INT32_MIN - 1
+    int32_t result;
+    bool conv_ok = wago::convert_to_int32(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_uint16_ok)  
+{
+    std::string test_string = "65535";
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
+    EXPECT_TRUE(conv_ok);
+    EXPECT_EQ(std::to_string(result), test_string);
+}
+
+TEST(test_string_util, convert_to_uint16_string_added)  
+{
+    std::string test_string = "65535 test";
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_uint16_negative_value)  
+{
+    std::string test_string = "-1";
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_uint16_value_too_large)  
+{
+    std::string test_string = "65536";  // UINT16_MAX + 1
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
+    EXPECT_FALSE(conv_ok);
+}
+
+TEST(test_string_util, convert_to_uint16_max_value)  
+{
+    std::string test_string = "65535";  // UINT16_MAX
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
+    EXPECT_TRUE(conv_ok);
+    EXPECT_EQ(result, std::numeric_limits<uint16_t>::max());
+}
+
+TEST(test_string_util, convert_to_uint16_zero_value)  
+{
+    std::string test_string = "0";
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
+    EXPECT_TRUE(conv_ok);
+    EXPECT_EQ(result, 0);
+}
+
+TEST(test_string_util, convert_to_uint16_not_ok)  
+{
+    std::string test_string = "abc";
+    uint16_t result;
+    bool conv_ok = wago::convert_to_uint16(test_string, result);
     EXPECT_FALSE(conv_ok);
 }
 

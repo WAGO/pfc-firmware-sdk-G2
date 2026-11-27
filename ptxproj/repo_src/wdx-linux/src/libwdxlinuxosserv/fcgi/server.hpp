@@ -55,6 +55,7 @@ private:
 
 public:
     server(std::string       const &fcgi_socket,
+           std::string       const &socket_owner,
            trace_route       const  route,
            request_handler_i       &handler);
     ~server() noexcept override;

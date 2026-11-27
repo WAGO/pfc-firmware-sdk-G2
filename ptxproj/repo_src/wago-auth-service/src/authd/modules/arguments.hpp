@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -58,6 +58,7 @@ private:
     std::string web_api_socket_m;
 
 public:
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(arguments)
     arguments(int    argc,
               char **argv);
     ~arguments() noexcept;

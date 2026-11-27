@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -63,9 +63,9 @@ wdx::instance_id_t instance_no_from_instance_path(wdx::parameter_instance_path i
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-class_instance_data::class_instance_data(wdx::parameter_instance_path const &class_param_id, 
-                                         wdx::instance_id_t                  instance_no)
-: class_param_id_m(class_param_id)
+class_instance_data::class_instance_data(wdx::parameter_instance_path class_param_id, 
+                                         wdx::instance_id_t           instance_no)
+: class_param_id_m(std::move(class_param_id))
 , instance_no_m(instance_no)
 {
     WC_ASSERT(instance_no > 0);

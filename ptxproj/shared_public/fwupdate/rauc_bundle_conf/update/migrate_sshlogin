@@ -1,0 +1,110 @@
+#!/bin/bash
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) 2026 WAGO GmbH & Co. KG
+
+#-----------------------------------------------------------------------------#
+# Script:   /etc/init.d/migrate_sshlogin
+#
+# Brief:    One-shot migration: add qualifying pre-existing users to the
+#           'sshlogin' group after a firmware update that introduces the group.
+#
+#           Execution timing: second boot after firmware update.
+#           fwupdate_service (S15) restores accounts on first boot and reboots;
+#           this script (S16) runs on the second boot when accounts are live.
+#           Removes its own rc.d symlink on completion (never runs again).
+#
+# Author:   WAGO GmbH & Co. KG
+#-----------------------------------------------------------------------------#
+
+readonly SCRIPT_NAME="migrate_sshlogin"
+readonly RC_LINK="/etc/rc.d/S16_${SCRIPT_NAME}"
+
+log_info()  { logger -t "${SCRIPT_NAME}" -p daemon.info    -- "$*"; }
+log_warn()  { logger -t "${SCRIPT_NAME}" -p daemon.warning -- "$*"; }
+log_error() { logger -t "${SCRIPT_NAME}" -p daemon.error   -- "$*"; }
+
+
+# Filter function — return 0 to add the user to 'sshlogin', 1 to skip.
+# Edit this function to implement the desired migration policy.
+#
+# Param 1: username
+# Param 2: numeric UID
+# Param 3: login shell (7th field of /etc/passwd)
+#
+# The function is called once per /etc/passwd entry.
+# Returning 1 for every user (the default below) disables migration entirely.
+#-----------------------------------------------------------------------------#
+user_should_migrate()
+{
+    # parameters used by the filter examples below
+    local _user;
+    # shellcheck disable=SC2034
+    _user="${1}"
+    local _uid;
+    # shellcheck disable=SC2034
+    _uid="${2}"
+    local _shell; _shell="${3}"
+
+    [[ "${_shell}" != "/sbin/nologin" && "${_shell}" != "/bin/false" ]] && return 0
+
+    return 1
+}
+
+
+do_migrate()
+{
+    # Guard: sshlogin group absent means we are running on old firmware after a
+    # rollback — nothing to do.
+    if ! grep -q '^sshlogin:' /etc/group; then
+        log_info "sshlogin group not present — skipping migration"
+        return 0
+    fi
+
+    log_info "Starting sshlogin group migration"
+
+    # /etc/passwd fields: username:password:uid:gid:gecos:home:shell
+    local username
+    local uid
+    local shell
+    local migrated; migrated=0
+    local skipped;  skipped=0
+    local failed;   failed=0
+
+    while IFS=: read -r username _ uid _ _ _ shell; do
+        if user_should_migrate "${username}" "${uid}" "${shell}"; then
+            if gpasswd -a "${username}" sshlogin >/dev/null 2>&1; then  # --add
+                log_info "added ${username} to sshlogin"
+                migrated=$(( migrated + 1 ))
+            else
+                log_error "failed to add ${username} to sshlogin"
+                failed=$(( failed + 1 ))
+            fi
+        else
+            skipped=$(( skipped + 1 ))
+        fi
+    done < /etc/passwd
+
+    log_info "Migration complete: ${migrated} added, ${skipped} skipped, ${failed} failed"
+    return 0
+}
+
+
+case "${1}" in
+    start)
+        do_migrate
+        # Self-remove: this is a one-shot script; delete the rc.d symlink so it
+        # is never executed again after this boot.
+        rm -f "${RC_LINK}"
+        ;;
+    stop)
+        ;;
+    *)
+        echo "Usage: ${SCRIPT_NAME} {start|stop}"
+        exit 1
+        ;;
+esac
+
+exit 0

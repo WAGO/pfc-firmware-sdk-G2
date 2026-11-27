@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -23,6 +23,7 @@
 //------------------------------------------------------------------------------
 #include "asio_context.hpp"
 #include "protected_adapter.hpp"
+#include "socket_connector_i.hpp"
 #include "common/client_i.hpp"
 
 #include <wc/structuring.h>
@@ -48,14 +49,16 @@ using boost::system::error_code;
 class asio_client final : public client_i, public asio_context
 {
 private:
-    std::string                    const connection_name_m;
-    protocol::endpoint                   endpoint_m;
-    std::shared_ptr<asio_adapter>        connection_m;
-    std::unique_ptr<file_notifier>       socket_notifier_m;
-    std::atomic<bool>                    is_connected_m;
-    std::shared_ptr<receiver_i>          receiver_m;
-    std::shared_ptr<std::mutex>          mutex_m;
-    connect_notifier                     on_connect_m;
+    std::string                            const connection_name_m;
+    protocol::endpoint                           endpoint_m;
+    std::shared_ptr<asio_adapter>                connection_m;
+    std::unique_ptr<file_notifier>               socket_notifier_m;
+    std::atomic<bool>                            is_connected_m;
+    std::shared_ptr<receiver_i>                  receiver_m;
+    std::shared_ptr<std::mutex>                  mutex_m;
+    connect_notifier                             on_connect_m;
+    std::shared_ptr<socket_connector_i>          socket_connector_m;
+    uint32_t                                     retry_timeout_ms_m;
 
     WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(asio_client)
 
@@ -65,6 +68,12 @@ public:
     asio_client(std::string                 const &connection_name,
                 std::string                 const &socket_path,
                 std::shared_ptr<io_context>        context);
+    // Constructor for testing with mockable connector
+    asio_client(std::string                          const &connection_name,
+                std::string                          const &socket_path,
+                std::shared_ptr<io_context>                 context,
+                std::shared_ptr<socket_connector_i>         connector,
+                uint32_t                                    retry_timeout_ms);
     ~asio_client() noexcept override;
 
     std::shared_ptr<io_context> &get_context();

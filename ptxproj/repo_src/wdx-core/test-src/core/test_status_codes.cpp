@@ -35,6 +35,7 @@
 //------------------------------------------------------------------------------
 
 #include <gtest/gtest.h>
+#include <ostream>
 
 #include "wago/wdx/status_codes.hpp"
 
@@ -49,6 +50,20 @@ struct status_code_test_data {
     bool considered_error_on_read     = true;
     bool considered_error_on_write    = true;
 };
+
+void PrintTo(status_code_test_data const& value, std::ostream* os)
+{
+    *os << "status_code_test_data{" 
+        << "status_code=" << static_cast<int>(value.status_code) << ", "
+        << "considered_determined=" << (value.considered_determined ? "true" : "false") << ", "
+        << "considered_success_generally=" << (value.considered_success_generally ? "true" : "false") << ", "
+        << "considered_success_on_read=" << (value.considered_success_on_read ? "true" : "false") << ", "
+        << "considered_success_on_write=" << (value.considered_success_on_write ? "true" : "false") << ", "
+        << "considered_error_generally=" << (value.considered_error_generally ? "true" : "false") << ", "
+        << "considered_error_on_read=" << (value.considered_error_on_read ? "true" : "false") << ", "
+        << "considered_error_on_write=" << (value.considered_error_on_write ? "true" : "false")
+        << "}";
+}
 
 class status_code_fixture: public testing::TestWithParam<status_code_test_data> {
 protected:

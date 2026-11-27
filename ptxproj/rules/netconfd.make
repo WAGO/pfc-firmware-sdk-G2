@@ -111,6 +111,7 @@ $(STATEDIR)/netconfd.targetinstall:
 
 	@$(call install_copy, netconfd, 0, 0, 0750, $(NETCONFD_DIR)/root/etc/init.d/netconfd, /etc/init.d/netconfd)
 	@$(call install_link, netconfd, ../init.d/netconfd, /etc/rc.d/S13_netconfd)
+	@$(call install_copy, netconfd, 0, 0, 0644, $(NETCONFD_DIR)/root/usr/share/dbus-1/system.d/de.wago.netconfd.conf, /usr/share/dbus-1/system.d/de.wago.netconfd.conf)
 	@$(call install_lib, netconfd, 0, 0, 0644, libnetconf)
 
 	# BUWA-5304

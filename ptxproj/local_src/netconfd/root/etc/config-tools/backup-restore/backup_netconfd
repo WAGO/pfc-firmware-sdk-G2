@@ -22,12 +22,14 @@ CONFIG_TOOL=/etc/config-tools/network_config
 # load common backup/restore functions
 if [ ! -f "/usr/sbin/settings_backup_lib" ]; then
   echo "settings_backup_lib missing"
-  exit 64	
+  exit 64
 fi
 
-BACKUP_TARGET_VERSION_PARAM=
+BACKUP_TARGET_VERSION_PARAM=()
 if [ -n "${WAGO_BACKUP_TARGET_VERSION:-}" ]; then
-	BACKUP_TARGET_VERSION_PARAM="--backup-targetversion ${WAGO_BACKUP_TARGET_VERSION:-}"
+	# An array prevents the version, which is read from a file in /tmp, from being
+	# split into additional arguments by word splitting or globbing.
+	BACKUP_TARGET_VERSION_PARAM=(--backup-targetversion "${WAGO_BACKUP_TARGET_VERSION}")
 fi
 
 source /usr/sbin/settings_backup_lib
@@ -36,11 +38,11 @@ GetParameterCount()
 {
     local status=0
     local dbus_out=""
-    
-    out=$($CONFIG_TOOL --get-backup-parameter-count)
+
+    out=$("$CONFIG_TOOL" --get-backup-parameter-count)
     status=$?
     echo "$out"
-    
+
     return $status
 }
 
@@ -49,8 +51,8 @@ Save()
     local status=0
     if IsNetworkSettingsV2 ; then
 	    local file_path="$1"
-	
-	    out=$($CONFIG_TOOL --backup "${file_path}" $BACKUP_TARGET_VERSION_PARAM )
+
+	    out=$("$CONFIG_TOOL" --backup "${file_path}" "${BACKUP_TARGET_VERSION_PARAM[@]}")
 	    status=$?
 	    echo "$out"
     fi
@@ -62,7 +64,7 @@ Restore()
     local file_path="$1"
     local status=0
 
-    out=$($CONFIG_TOOL --restore "${file_path}")
+    out=$("$CONFIG_TOOL" --restore "${file_path}")
     status=$?
     echo "$out"
     return $status
@@ -89,7 +91,7 @@ if [[ $# -ge 1 ]]; then
         else
             file="$(pwd)/$2"
         fi
-        
+
         if [[ -e "$file" ]]; then
             if [[ "$operation" == "--save" ]]; then
                 Save "$file"

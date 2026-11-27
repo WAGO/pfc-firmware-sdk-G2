@@ -34,3 +34,4 @@ wbmuser:x:130:user,admin,root
 wbmadmin:x:131:admin,root
 wbm:x:132:user,admin,root
 netconf:x:501:admin,iot
+sshlogin:x:133:root,admin,user

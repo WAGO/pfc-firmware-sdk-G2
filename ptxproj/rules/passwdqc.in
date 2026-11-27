@@ -11,7 +11,7 @@ menuconfig PASSWDQC
 if PASSWDQC
 
 config PASSWDQC_PWDQC_CONF
-	depends on PASSWDQC_PWQCHECK || PASSWDQC_PWQFILTER || PASSWDQC_PWQCGEN
+	depends on PASSWDQC_PWQCHECK || PASSWDQC_PWQFILTER || PASSWDQC_PWQGEN
 	bool
 	default n
 	prompt "install /etc/passwdqc.conf"

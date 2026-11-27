@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -57,21 +57,21 @@ public:
             serializer_i               const &serializer,
             deserializer_i             const &deserializer,
             map<string, string>        const  path_parameters,
-            string                     const &doc_link = "");
+            string                            doc_link = "");
 
     bool is_https() const override;
     bool is_localhost() const override;
-    http_method get_method() const override;
-    http::uri   get_request_uri() const override;
-    bool        has_query_parameter(std::string const & name) const override;
-    std::string get_query_parameter(std::string const & name, bool decode = true) const override;
-    bool        has_http_header(std::string const &header_name) const override;
-    std::string get_http_header(std::string const &header_name) const override;
-    std::string get_accepted_types() const override;
-    std::string get_content_type() const override;
-    std::string get_content_length() const override;
-    std::string get_content() override;
-    std::istream &get_content_stream() override;
+    http_method      get_method() const override;
+    http::uri const &get_request_uri() const override;
+    bool             has_query_parameter(std::string const &name) const override;
+    std::string      get_query_parameter(std::string const &name) const override;
+    bool             has_http_header(std::string const &header_name) const override;
+    std::string      get_http_header(std::string const &header_name) const override;
+    std::string      get_accepted_types() const override;
+    std::string      get_content_type() const override;
+    std::string      get_content_length() const override;
+    std::string      get_content() override;
+    std::istream    &get_content_stream() override;
     void add_response_header(std::string const &header_name,
                              std::string const &header_value) override;
     void respond(response_i const &response) noexcept override;

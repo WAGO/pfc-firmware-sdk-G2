@@ -159,7 +159,8 @@ bool combine_with_device_filter(wdx::parameter_filter       &filter,
     {
         return false;
     }
-    try {
+    try
+    {
         auto device_id = ((filter_value == "headstation")) ? wdx::device_id::headstation
                                                            : wda_ipc::from_string<wdx::device_id>(filter_value);
         filter = filter | wdx::parameter_filter::only_device(
@@ -183,7 +184,8 @@ bool combine_with_path_filter(wdx::parameter_filter       &filter,
     {
         return false;
     }
-    try {
+    try
+    {
         filter = filter | wdx::parameter_filter::only_subpath(filter_value);
     }
     catch (std::exception const &e)

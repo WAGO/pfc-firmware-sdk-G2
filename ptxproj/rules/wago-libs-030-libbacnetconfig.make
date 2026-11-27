@@ -20,24 +20,24 @@ LIBBACNETCONFIG_FOLDER            := libbacnetconfig_git
 
 # select BACnet stack revision
 ifdef PTXCONF_LIBBACNETSTACK_SOURCE_DEV
-BACNETSTACK_REVISION              := 25
+BACNETSTACK_REVISION              := 26
 # configure BACnet version (IPK)
-BACNET_VERSION                    := 2.1.3
-LIBBACNETCONFIG_VERSION           := 2.4.40
+BACNET_VERSION                    := 2.3.1
+LIBBACNETCONFIG_VERSION           := 3.1.0
 endif
 
 ifdef PTXCONF_LIBBACNETSTACK_SOURCE_RELEASED
-BACNETSTACK_REVISION              := 25
+BACNETSTACK_REVISION              := 26
 # configure BACnet version (IPK)
-BACNET_VERSION                    := 2.1.3
-LIBBACNETCONFIG_VERSION           := 2.4.40
+BACNET_VERSION                    := 2.3.1
+LIBBACNETCONFIG_VERSION           := 3.1.0
 endif
 
 ifdef PTXCONF_LIBBACNETSTACK_ARTIFACTORY_DEV
-BACNETSTACK_REVISION              := 25
+BACNETSTACK_REVISION              := 26
 # configure BACnet version (IPK)
-BACNET_VERSION                    := 2.1.3
-LIBBACNETCONFIG_VERSION           := 2.4.40
+BACNET_VERSION                    := 2.3.1
+LIBBACNETCONFIG_VERSION           := 3.1.0
 endif
 
 ifdef PTXCONF_LIBBACNETCONFIG_SOURCE_DEV

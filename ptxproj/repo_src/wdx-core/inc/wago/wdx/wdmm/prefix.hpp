@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2020-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -30,7 +30,7 @@
 //------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
-namespace wdmm {
+inline namespace wdmm {
 
 enum class prefix : uint8_t {
     wago    = 0,

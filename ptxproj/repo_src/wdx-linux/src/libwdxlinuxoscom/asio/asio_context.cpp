@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -49,16 +49,23 @@ namespace com {
 //------------------------------------------------------------------------------
 asio_context::asio_context(std::shared_ptr<io_context> context)
 : context_m(std::move(context))
+, stop_requested_m(false)
 { }
 
 bool asio_context::run_once(uint32_t timeout_ms) // NOLINT(google-default-arguments)
 {
     try
     {
+        // Atomically check and consume a pending stop request
+        if(stop_requested_m.exchange(false)) { return false; }
         if(context_m->stopped())
         {
             context_m->restart();
         }
+        // Check again after restart, in case stop() was called during restart
+        // all further calls to stop will stop the context (this lets the
+        // run_once terminate automatically)
+        if(stop_requested_m.exchange(false)) { return false; }
         if(timeout_ms > 0)
         {
             std::chrono::milliseconds timeout(timeout_ms);
@@ -72,9 +79,12 @@ bool asio_context::run_once(uint32_t timeout_ms) // NOLINT(google-default-argume
                 try_again_time_ms -= sleeptime_ms;
                 result = run_once();
             }
+            stop_requested_m.store(false);
             return result;
         }
-        return context_m->poll_one() > 0;
+        bool result = context_m->poll_one() > 0;
+        stop_requested_m.store(false);
+        return result;
     }
     catch(std::exception &e)
     {
@@ -82,6 +92,7 @@ bool asio_context::run_once(uint32_t timeout_ms) // NOLINT(google-default-argume
         WC_FAIL(error_message.c_str());
         wc_log(error, error_message.c_str());
     }
+    stop_requested_m.store(false);
     return false;
 }
 
@@ -89,11 +100,19 @@ bool asio_context::run()
 {
     try
     {
+        // Atomically check and consume a pending stop request
+        if(stop_requested_m.exchange(false)) { return false; }
         if(context_m->stopped())
         {
             context_m->restart();
         }
-        return context_m->run() > 0;
+        // Check again after restart, in case stop() was called during restart
+        // all further calls to stop will stop the context (this lets the run
+        // terminate automatically)
+        if(stop_requested_m.exchange(false)) { return false; }
+        bool result = context_m->run() > 0;
+        stop_requested_m.store(false);
+        return result;
     }
     catch(std::exception &e)
     {
@@ -101,11 +120,13 @@ bool asio_context::run()
         WC_FAIL(error_message.c_str());
         wc_log(error, error_message.c_str());
     }
+    stop_requested_m.store(false);
     return false;
 }
 
 void asio_context::stop()
 {
+    stop_requested_m.store(true);
     context_m->stop();
 }
 

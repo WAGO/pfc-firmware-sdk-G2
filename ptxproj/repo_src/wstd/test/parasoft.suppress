@@ -1,0 +1,23 @@
+# Define suppressions to prevent reporting of selected rule violations
+# detected by Parasoft static analysis.
+# Note: One suppression entry can affect more than one violation.
+#
+# Example:
+#
+# suppression-begin
+# file: file.ext               (required)
+# line: 12                     (optional)
+# rule-id: BD-PB-VOVR          (optional)
+# message: Avoid unused values (optional)
+# reason: Approved             (optional)
+# author: devel                (optional)
+# date: 2020-09-21             (optional)
+# suppression-end
+
+suppression-begin
+file: test_scope_guard.cpp
+rule-id: CERT_CPP-ERR56-b
+message: The 'catch' block should not be empty
+reason: Intentionally empty for test purposes
+author: u015439
+suppression-end

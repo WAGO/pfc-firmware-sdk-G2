@@ -150,6 +150,7 @@ ifneq ($(PTXCONF_WAGO_CUSTOM_AUTOFIRMREST_BBINIT_LINK),)
 		/etc/rc.d/$(PTXCONF_WAGO_CUSTOM_AUTOFIRMREST_BBINIT_LINK))
 endif
 endif
+
 ifdef PTXCONF_WAGO_CUSTOM_ROOTFS_MOUNTHD2_STARTSCRIPT
 	@$(call install_alternative, wago-custom-install, 0, 0, 0755, \
 		/etc/init.d/mounthd2, n)
@@ -158,6 +159,17 @@ ifneq ($(PTXCONF_WAGO_CUSTOM_MOUNTHD2_BBINIT_LINK),)
 		/etc/rc.d/$(PTXCONF_WAGO_CUSTOM_MOUNTHD2_BBINIT_LINK))
 endif
 endif
+
+ifdef PTXCONF_WAGO_CUSTOM_PERSISTENT_LOGGING_STARTSCRIPT
+	@$(call install_copy, wago-custom-install, 0, 0, 0755, \
+		$(PTXDIST_WORKSPACE)/projectroot/etc/init.d/persistent_logging, \
+		/etc/init.d/persistent_logging, n)
+ifneq ($(PTXCONF_WAGO_CUSTOM_PERSISTENT_LOGGING_BBINIT_LINK),)
+	@$(call install_link, wago-custom-install, ../init.d/persistent_logging, \
+		/etc/rc.d/$(PTXCONF_WAGO_CUSTOM_PERSISTENT_LOGGING_BBINIT_LINK))
+endif
+endif
+
 ifdef PTXCONF_WAGO_CUSTOM_FINALIZE_ROOT_STARTSCRIPT
 	@$(call install_alternative, wago-custom-install, 0, 0, 0755, \
 		/etc/init.d/finalize_root, n)
@@ -166,6 +178,7 @@ ifneq ($(PTXCONF_WAGO_CUSTOM_FINALIZE_ROOT_BBINIT_LINK),)
 		/etc/rc.d/$(PTXCONF_WAGO_CUSTOM_FINALIZE_ROOT_BBINIT_LINK))
 endif
 endif
+
 ifdef PTXCONF_WAGO_CUSTOM_DEVICE_SETUP_STARTSCRIPT
 	@$(call install_alternative, wago-custom-install, 0, 0, 0755, \
 		/etc/init.d/device-setup, n)
@@ -174,6 +187,7 @@ ifneq ($(PTXCONF_WAGO_CUSTOM_DEVICE_SETUP_BBINIT_LINK),)
 		/etc/rc.d/$(PTXCONF_WAGO_CUSTOM_DEVICE_SETUP_BBINIT_LINK))
 endif
 endif
+
 ifdef PTXCONF_WAGO_CUSTOM_CONFIG_SERIAL_STARTSCRIPT
 	@$(call install_alternative, wago-custom-install, 0, 0, 0755, \
 		/etc/init.d/config_serial, n)
@@ -197,6 +211,7 @@ ifneq ($(PTXCONF_WAGO_CUSTOM_CONFIG_USB_GADGET_BBINIT_LINK),)
 		/etc/rc.d/$(PTXCONF_WAGO_CUSTOM_CONFIG_USB_GADGET_BBINIT_LINK))
 endif
 endif
+
 ifdef PTXCONF_WAGO_CUSTOM_CONFIG_USB_GADGET_NETWORK_STARTSCRIPT
 	@$(call install_alternative, wago-custom-install, 0, 0, 0755, \
 		/usr/sbin/usb_gadget_network, n)
@@ -281,6 +296,12 @@ ifdef PTXCONF_PUREFTPD
 	@$(call install_link, wago-custom-install, ../init.d/ssl_post, \
 	/etc/rc.d/S99_ssl_post)
 endif
+endif
+
+ifdef PTXCONF_WAGO_CUSTOM_RESIZE_RESERVED_BLOCKS_STARTSCRIPT
+	@$(call install_alternative, wago-custom-install, 0, 0, 0755, \
+		/etc/init.d/resize_reserved_blocks, n)
+	@$(call install_link, wago-custom-install, /etc/init.d/resize_reserved_blocks, /etc/rc.d/S99_resize_reserved_blocks)
 endif
 
 
@@ -692,7 +713,11 @@ ifdef PTXCONF_CDS3_TSCIOBACNET
 		--cds3iodrvbacnet $(or $(PTXCONF_CDS3_IODRVBACNET), n) \
 		--wbmbacnet $(or $(PTXCONF_WBM_NG_PLUGIN_BACNET), n) \
 		--bacnetnative $(or $(PTXCONF_BACNETNATIVE), n) \
-		--ppbacnet $(or $(PTXCONF_PP_BACNET), n)
+		--ppbacnet $(or $(PTXCONF_PP_BACNET), n) \
+		--pcaplog $(or $(PTXCONF_PCAP_LOG), n) \
+		--wbmdiagnostic $(or $(PTXCONF_WBM_NG_PLUGIN_DIAGNOSTIC), n) \
+		-d "$(WDX_WDD_PKGDIR)$(PTXCONF_WDX_WDD_DIR)" \
+		-m "$(WDX_WDM_PKGDIR)$(PTXCONF_WDX_WDM_DIR)"
 endif
 
 	@$(call install_finish, wago-custom-install)

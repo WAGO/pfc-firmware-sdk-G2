@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -21,11 +21,14 @@
 #include "utils/path_tree_node.hpp"
 #include "wdmm/value_declaration.hpp"
 
+#include <wc/structuring.h>
+
 namespace wago {
 namespace wdx {
 
-class parameter_instance_collection
+class parameter_instance_collection final
 {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(parameter_instance_collection)
 public:
 
     parameter_instance_collection();
@@ -49,7 +52,7 @@ public:
     std::vector<parameter_instance*> const & get_all();
     std::vector<parameter_instance*> get_all_under_subpath(path subpath);
 
-    static path build_parameter_instance_path(parameter_instance* instance);
+    static path build_parameter_instance_path(parameter_instance const * instance);
 
 private:
     std::vector<std::unique_ptr<parameter_instance>> m_parameter_instances;

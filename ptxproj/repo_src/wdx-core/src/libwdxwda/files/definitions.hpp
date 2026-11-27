@@ -30,13 +30,13 @@ namespace files {
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
 static constexpr char const cors_allowed_headers_service_base[] = "Accept, Authorization, Content-Length, Content-Type, Wago-Wdx-No-Auth-Popup";
-static constexpr char const cors_exposed_headers_service_base[] = "Content-Length, Content-Type, Location, Www-Authenticate, Wago-Wdx-Auth-Token, Wago-Wdx-Auth-Token-Expiration, Wago-Wdx-Auth-Token-Type";
+static constexpr char const cors_exposed_headers_service_base[] = "Content-Length, Content-Type, Location, Www-Authenticate, Wago-Wdx-Auth-Methods, Wago-Wdx-Auth-Token, Wago-Wdx-Auth-Token-Expiration, Wago-Wdx-Auth-Token-Type";
 static constexpr http::http_method const allowed_methods_service_base[] = {
     http::http_method::options,
     http::http_method::post
 };
 static constexpr char const cors_allowed_headers_file_id[] = "Accept, Authorization, Content-Length, Content-Type, Wago-Wdx-No-Auth-Popup, Range";
-static constexpr char const cors_exposed_headers_file_id[] = "Content-Length, Content-Type, Content-Range, Www-Authenticate, Wago-Wdx-Auth-Token, Wago-Wdx-Auth-Token-Expiration, Wago-Wdx-Auth-Token-Type";
+static constexpr char const cors_exposed_headers_file_id[] = "Content-Length, Content-Type, Content-Range, Www-Authenticate, Wago-Wdx-Auth-Methods, Wago-Wdx-Auth-Token, Wago-Wdx-Auth-Token-Expiration, Wago-Wdx-Auth-Token-Type";
 static constexpr http::http_method const allowed_methods_file_id[] = {
     http::http_method::options,
     http::http_method::head,

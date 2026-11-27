@@ -65,6 +65,11 @@ class PersistenceExecutor : public IPersistenceProvider, public IPersistence<Int
   Status ReadNetconfdJson();
   Status ReadInterfaceConfigJson();
 
+  // Reads and parses the caller provided backup file, no internal persistence file is touched here.
+  Status ParseBackupFile(const ::std::string &file_path, BridgeConfig &bridge_config, IPConfigs &ip_configs,
+                         InterfaceConfigs &interface_configs, DipSwitchIpConfig &dip_switch_config,
+                         Interfaces &interfaces);
+
   void ModifyBr0AddressToDipSwitch(IPConfigs &current_ip_configs);
 };
 

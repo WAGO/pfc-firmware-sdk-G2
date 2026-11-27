@@ -24,6 +24,7 @@
 
 #include <wago/privileges/user.hpp>
 #include <wago/privileges/group.hpp>
+#include <wc/log.h>
 
 #include <fstream>
 #include <cstring>
@@ -116,11 +117,22 @@ std::unique_ptr<std::iostream> filesystem_impl::open_stream(std::string         
                                                             std::ios_base::openmode        mode) const
 {
     auto file_stream = std::make_unique<std::fstream>(file_path, mode);
-    if(!file_stream->is_open()) {
+    if(!file_stream->is_open())
+    {
         return std::unique_ptr<std::iostream>();
     }
     return file_stream;
 }
+
+// C-linkage callback for glob error handling
+extern "C" {
+static int glob_error_callback(const char *epath, int eerrno)
+{
+    wc_log(log_level_t::debug, "glob failed to read path \"" + std::string(epath) + "\". errno=" + errno_to_string(eerrno));
+    errno = 0;
+    return 0; // continue search by returning 0
+}
+} // extern "C"
 
 std::vector<std::string> filesystem_impl::glob(std::string const &glob_pattern) const
 {
@@ -128,16 +140,34 @@ std::vector<std::string> filesystem_impl::glob(std::string const &glob_pattern) 
     glob_t glob_result;
     
     errno = 0;
-    auto glob_status = ::glob(glob_pattern.c_str(), GLOB_ERR, nullptr, &glob_result);
+    auto glob_status = ::glob(glob_pattern.c_str(), 0, glob_error_callback, &glob_result);
+    
     if (errno != 0) // parasoft-suppress CERT_C-ERR30-a "errno may be set by internal read call as documented in header glob.h"
     {
         ::globfree(&glob_result);
         throw std::runtime_error("glob \"" + glob_pattern + "\" failed. errno=" + errno_to_string(errno));
     }
-    else if ((glob_status != 0) && (glob_status != GLOB_NOMATCH))
+    else if (glob_status != 0)
     {
-        ::globfree(&glob_result);
-        throw std::runtime_error("glob \"" + glob_pattern + "\" failed. status=" + std::to_string(glob_status));
+        std::string glob_status_string = std::to_string(glob_status);;
+        switch (glob_status)
+        {
+            case GLOB_NOSPACE:
+                glob_status_string = "NO SPACE";
+                break;
+            case GLOB_ABORTED:
+                glob_status_string = "ABORTED";
+                break;
+            case GLOB_NOMATCH:
+                glob_status_string = "NO MATCH";
+                break;
+        }
+        if (glob_status != GLOB_NOMATCH)
+        {
+            ::globfree(&glob_result);
+            throw std::runtime_error("glob \"" + glob_pattern + "\" failed. status=" + glob_status_string);
+        }
+        wc_log(log_level_t::debug, "glob \"" + glob_pattern + "\" failed. status=" + glob_status_string);
     }
     
     for (size_t i = 0; i < glob_result.gl_pathc; ++i)

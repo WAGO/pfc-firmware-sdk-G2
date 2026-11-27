@@ -60,33 +60,6 @@ using wago::logging::sal::syslog;
 //------------------------------------------------------------------------------
 constexpr char const default_log_message[] = "Default test log message";
 
-namespace wago {
-namespace logging {
-namespace sal {
-
-syslog       *syslog::instance     = nullptr;
-int    const  syslog::log_debug    = 1;
-int    const  syslog::log_info     = 2;
-int    const  syslog::log_notice   = 3;
-int    const  syslog::log_warning  = 4;
-int    const  syslog::log_error    = 5;
-int    const  syslog::log_critical = 6;
-
-#ifdef SYSTEMD_INTEGRATION
-journal       *journal::instance     = nullptr;
-int     const  journal::log_debug    = 7;
-int     const  journal::log_info     = 6;
-int     const  journal::log_notice   = 5;
-int     const  journal::log_warning  = 4;
-int     const  journal::log_error    = 3;
-int     const  journal::log_critical = 2;
-int     const  journal::log_alert    = 1;
-#endif // SYSTEMD_INTEGRATION
-
-} // Namespace sal
-} // Namespace logging
-} // Namespace wago
-
 //------------------------------------------------------------------------------
 // test implementation
 //------------------------------------------------------------------------------

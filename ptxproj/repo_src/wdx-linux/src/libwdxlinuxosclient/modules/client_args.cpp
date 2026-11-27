@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -105,7 +105,7 @@ arguments::arguments(int                               argc,
                            "Trace route to activate for trace marks (option may used multiple times).",
                            TRACE_ROUTE_OPTIONS);
 
-#ifndef SYSTEMD_INTEGRATION
+#if not SYSTEMD_INTEGRATION
     parser_m->add_argument('u', "user",           desired_user_m,          "Run application with access rights for given user.");
     parser_m->add_argument('g', "group",          desired_group_m,         "Run application with access rights for given group.");
 #endif

@@ -53,7 +53,10 @@ using wago::wdx::parameter_service_i;
 using wago::wdx::parameter_service_core;
 using wago::wdx::unauthorized;
 using wago::wdx::user_permissions;
+using wago::wdx::wda::http::uri;
 using std::string;
+
+using testing::ReturnRef;
 
 //------------------------------------------------------------------------------
 // function prototypes
@@ -118,7 +121,7 @@ TEST_F(rest_fixture, HandleSimpleRequest)
     // Test settings
     char const service_name[] = "mocked_service";
     char const service_version[] = "0.1.2";
-    char const request_uri[] = "/test-url/a/request/uri";
+    uri  const request_uri = "/test-url/a/request/uri";
     char const request_content_type[] = "application/vnd.api+json";
     char const user_name[] = "test_user";
 
@@ -143,7 +146,7 @@ TEST_F(rest_fixture, HandleSimpleRequest)
         .WillRepeatedly(Return(""));
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(AnyNumber())
-        .WillRepeatedly(Return(request_uri));
+        .WillRepeatedly(ReturnRef(request_uri));
     EXPECT_CALL(*request_mock, get_content_type())
             .Times(AnyNumber())
             .WillRepeatedly(Return(request_content_type));

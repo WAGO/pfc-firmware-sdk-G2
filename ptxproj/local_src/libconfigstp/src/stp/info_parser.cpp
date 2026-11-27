@@ -15,16 +15,17 @@ namespace {
 
 status json_to_njson(::std::string const& json_str, nlohmann::json& json_object) {
   try {
-    class throwing_sax : public nlohmann::detail::json_sax_dom_parser<nlohmann::json> {
+    using input_adapter_t = nlohmann::detail::iterator_input_adapter<typename std::string::const_iterator>;
+    class throwing_sax : public nlohmann::detail::json_sax_dom_parser<nlohmann::json, input_adapter_t> {
      public:
-      explicit throwing_sax(nlohmann::json& j) : nlohmann::detail::json_sax_dom_parser<nlohmann::json>(j) {
+      explicit throwing_sax(nlohmann::json& j) : nlohmann::detail::json_sax_dom_parser<nlohmann::json, input_adapter_t>(j) {
       }
 
       bool key(nlohmann::json::string_t& val) {
-        if (ref_stack.back()->contains(val)) {
+        if (this->ref_stack.back()->contains(val)) {
           throw std::invalid_argument("key " + val + " was already stored");
         }
-        return nlohmann::detail::json_sax_dom_parser<nlohmann::json>::key(val);
+        return nlohmann::detail::json_sax_dom_parser<nlohmann::json, input_adapter_t>::key(val);
       }
     };
     throwing_sax sax_consumer(json_object);

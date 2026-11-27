@@ -1,12 +1,68 @@
 #!/bin/sh
 
+# Procedure:
+#   Do not generate new host keys during a boot after a firmware update, so exit early.
+#   We do not consider such a call as part of a regular boot sequence.
+#   
+#   Key-Generation-Step-1:
+#      Check whether the ed25519 and/or ecdsa key still matches the default
+#      key (known MD5 checksum). Regenerate each matching key. If at least one
+#      key was regenerated, exit.
+#   Key-Generation-Step-2:
+#      Check the RSA key and regenerate it if its MD5 checksum
+#      matches the known default. Then exit.
+
 set -e
 
+LOG_TAG="setup_ssh_keys"
+
+# Default keys: type, key size, and MD5 checksum
+ED25519_SIZE=256
+ED25519_MD5="89344f5e343eb0b9b12c2b03b44d381a"
+ECDSA_SIZE=521
+ECDSA_MD5="eac949a3ca2e6e70e5992caffbde7197"
+RSA_SIZE=4096
+RSA_MD5="47933d6da5f16c79d9cd1cf8a6994f8c"
+
+# Log to stdout and, if available, to syslog
+log()
+{
+    echo "${LOG_TAG}: $*"
+    if command -v logger >/dev/null 2>&1; then
+        logger -t "${LOG_TAG}" "$*" || true
+    fi
+}
+
+# Check whether the key of type $1 exists and has MD5 checksum $2.
+# Return: 0 = default key found, 1 = key is missing or already customized
+is_default_key()
+{
+    local key="dropbear_${1}_host_key"
+    local key_md5
+
+    [ -f "${key}" ] || return 1
+    key_md5="$(md5sum "${key}" 2>/dev/null || true)"
+    [ "${2}" = "${key_md5%% *}" ]
+}
+
+# Regenerate the key of type $1 with size $2. Write the key to a temporary
+# file first so the old key is preserved if generation fails.
+regenerate_key()
+{
+    local key="dropbear_${1}_host_key"
+
+    log "Default ${1} host key detected (MD5 match), generating new key ..."
+    dropbearkey -t "${1}" -s "${2}" -f "${key}.tmp" &&
+        mv "${key}.tmp" "${key}"
+    log "New ${1} host key generated."
+}
+
+# During a boot as part of a firmware update we generally want keep existing host keys intact and exit immediatelly
 WAGO_ST_DIR="/usr/sbin"
 . "$WAGO_ST_DIR/fwupdate_basic_defines"
 if [ -f "${WAGO_FW_UPDATE_FIRST_BOOT_MARKER}" ]; then
     echo ''
-    echo 'Do not generate new SSH host keys during first boot after firmware update.'
+    log 'Do not generate new SSH host keys during first boot after firmware update.'
     exit 0
 fi
 
@@ -14,18 +70,31 @@ cd /etc/dropbear
 
 /usr/sbin/random_seed
 
-while read type size md5; do
-  key="dropbear_${type}_host_key"
-  key_md5="$(md5sum "${key}" 2>/dev/null || true)"
-  if [ -f "${key}" ] && [ "$md5" = "${key_md5%% *}" ]; then
-    dropbearkey -t "$type" -s "$size" -f "${key}.tmp" &&
-      mv "${key}.tmp" "${key}"
-  fi
-done << EOF
-ed25519 256 89344f5e343eb0b9b12c2b03b44d381a
-ecdsa 521 eac949a3ca2e6e70e5992caffbde7197
-dss 1024 fa1916278bbbd44e145739677cf77b18
-rsa 4096 47933d6da5f16c79d9cd1cf8a6994f8c
-EOF
+# Generate new ed25519 and ecdsa host keys if known default md5sums match
+regenerated=0
 
+if is_default_key ed25519 "${ED25519_MD5}"; then
+    # Key-Generation-Step-1
+    regenerate_key ed25519 "${ED25519_SIZE}"
+    regenerated=1
+fi
+
+if is_default_key ecdsa "${ECDSA_MD5}"; then
+    # Key-Generation-Step-1
+    regenerate_key ecdsa "${ECDSA_SIZE}"
+    regenerated=1
+fi
+
+# We want generate new RSA key on next step (that means next start of dropbear or boot) because it is a time-consuming operation
+if [ "${regenerated}" -eq 1 ]; then
+    exec sync
+fi
+
+# Generate new RSA host key if known default md5sum matches
+if is_default_key rsa "${RSA_MD5}"; then
+    # Key-Generation-Step-2
+    regenerate_key rsa "${RSA_SIZE}"
+fi
+
+# Write data to storage and exit
 exec sync

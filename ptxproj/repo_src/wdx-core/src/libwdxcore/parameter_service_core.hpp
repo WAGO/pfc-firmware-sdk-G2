@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -28,6 +28,7 @@
 #include "monitoring/monitoring_list_collection.hpp"
 #include "provider_collection.hpp"
 
+#include "wc/structuring.h"
 
 namespace wago {
 namespace wdx {
@@ -121,10 +122,9 @@ public:
 private:
 
     template <typename T, typename TResult>
-    struct partial_job
+    struct partial_job final
     {
-        partial_job(partial_job const &) noexcept = default;
-        partial_job &operator=(partial_job const &) noexcept = default;
+        WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(partial_job);
         wago::future<T> future;
         std::function<void(T value, std::shared_ptr<TResult> result)> integrate;
         parameter_service_core* service;
@@ -135,7 +135,10 @@ private:
         }
         ~partial_job() noexcept
         {
-            service->job_count--;
+            if(service != nullptr)
+            {
+                service->job_count--;
+            }
         }
     };
 
@@ -165,6 +168,7 @@ private:
 
     std::mutex m_param_mutex;
     std::mutex m_file_mutex;
+    std::mutex m_monitoring_lists_mutex;
 
     std::unique_ptr<permissions_i> m_permissions;
 
@@ -259,7 +263,8 @@ private:
     void prepare_get_parameters(std::vector<provider_read_portion>                      &portions,
                                 std::shared_ptr<std::vector<parameter_instance*>> const &instances,
                                 std::vector<parameter_response>                         &responses,
-                                bool                                                     onlyDefinitions = false);
+                                bool                                                     onlyDefinitions = false,
+                                std::map<parameter_instance_id, std::vector<size_t>>    *dynamic_instance_positions = nullptr);
 
     // Frontend Implementation helpers
     future<std::vector<parameter_response>> get_parameters_internal(std::vector<provider_read_portion>& provider_portions,
@@ -302,8 +307,8 @@ private:
                                                                          std::vector<parameter_response> const &dyn_instantiation_responses,
                                                                          bool                                   only_definitions);
 
-    std::shared_ptr<monitoring_list_collection::monitoring_list>  get_monitoring_list_internal(monitoring_list_id_t id,
-                                                                                               status_codes &status) override;
+    std::shared_ptr<monitoring_list_collection::monitoring_list>  get_monitoring_list_internal(monitoring_list_id_t  id,
+                                                                                               status_codes         &status) override;
 
     // File API helpers
     file_id generate_file_id();

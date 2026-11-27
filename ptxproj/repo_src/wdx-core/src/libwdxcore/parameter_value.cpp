@@ -28,7 +28,8 @@ namespace wago {
 namespace wdx {
 
 namespace {
-constexpr char const instance_path_pattern[] = "^([A-Za-z][A-Za-z0-9]*/)+([0-9]+)$";
+
+constexpr char const instance_path_pattern[] = "^([A-Za-z][A-Za-z0-9_]*/)+([0-9]+)$";
 std::regex const instance_path_regex(instance_path_pattern, std::regex::optimize); // parasoft-suppress CERT_CPP-ERR58-a-2 CERT_CPP-ERR50-f-3 "Does only throw if pattern is invalid, but pattern is constant"
 
 void validate_instance_path(std::string const &instance_path)
@@ -72,15 +73,17 @@ parameter_value::parameter_value(bool value)
 , m_value(value)
 { }
 
-parameter_value::parameter_value(double value, parameter_value_types type)
+parameter_value::parameter_value(double value, parameter_value_types type, json_string_t string_value)
 : m_type(type)
 , m_rank(parameter_value_rank::scalar)
+, m_json_string_value(string_value)
 , m_value(value)
 { }
 
-parameter_value::parameter_value(uint64_t value, parameter_value_types type)
+parameter_value::parameter_value(uint64_t value, parameter_value_types type, json_string_t string_value)
 : m_type(type)
 , m_rank(parameter_value_rank::scalar)
+, m_json_string_value(string_value)
 , m_value(value)
 { }
 
@@ -584,6 +587,24 @@ uint16_t parameter_value::get_enum_value() const
     return static_cast<uint16_t>(std::get<uint64_t>(m_value));
 }
 
+bool parameter_value::is_enum_stored_as_name() const
+{
+    return m_type == parameter_value_types::enum_member
+        && m_rank == parameter_value_rank::scalar
+        && std::holds_alternative<std::string>(m_value);
+}
+
+std::string parameter_value::get_enum_name() const
+{
+    check_type(parameter_value_types::enum_member, parameter_value_rank::scalar);
+    if(!is_enum_stored_as_name())
+    {
+        throw parameter_exception(status_codes::wrong_value_type,
+                                  "Wrong method for this enum_member because enum is not stored as name");
+    }
+    return std::get<std::string>(m_value);
+}
+
 bytes_t parameter_value::get_bytes() const
 {
     check_type(parameter_value_types::bytes, parameter_value_rank::scalar);
@@ -647,6 +668,10 @@ json_string_t parameter_value::create_json_result() const
         case parameter_value_types::instance_ref:
             return json(static_cast<instance_id_t>(std::get<uint64_t>(v.m_value)));
         case parameter_value_types::enum_member:
+            if(std::holds_alternative<std::string>(v.m_value))
+            {
+                return json(std::get<std::string>(v.m_value));
+            }
             return json(static_cast<uint16_t>(std::get<uint64_t>(v.m_value)));
 
         default:
@@ -679,6 +704,46 @@ json_string_t parameter_value::create_json_result() const
 json_string_t parameter_value::get_json() const
 {
     return create_json_result();
+}
+
+json_string_t parameter_value::get_string_value_representation() const
+{
+    if(!has_string_value_representation() || is_array())
+    {
+        throw parameter_exception(status_codes::wrong_value_type,
+                                  "Wrong method for this data type, which is " + wago::wda_ipc::to_string(m_type)
+                                  + (is_array() ? "(array)" : ""));
+    }
+    if(has_numeric_value(get_type()))
+    {
+        return get_json();
+    }
+    return m_json_string_value;
+}
+
+std::vector<json_string_t> parameter_value::get_string_value_array_representation() const
+{
+    if(!has_string_value_representation() || !is_array())
+    {
+        throw parameter_exception(status_codes::wrong_value_type,
+                                  "Wrong method for this data type, which is " + wago::wda_ipc::to_string(m_type)
+                                  + (is_array() ? "(array)" : ""));
+    }
+
+    std::vector<json_string_t> result;
+    const auto& pv_vector = std::get<std::vector<parameter_value>>(m_value);
+    result.reserve(pv_vector.size());
+
+    std::transform(pv_vector.begin(), pv_vector.end(), std::back_inserter(result),
+                   [](const parameter_value& value) {
+                       return value.get_string_value_representation();
+                   });
+    return result;
+}
+
+bool parameter_value::has_string_value_representation() const
+{
+    return has_numeric_value(get_type()) || get_type() == parameter_value_types::enum_member;
 }
 
 string parameter_value::to_string() const
@@ -745,7 +810,8 @@ void parameter_value::set_type_internal(parameter_value_types const &type_, para
             }
             new_value = std::move(pv_vector);
         }
-        else if(new_type == parameter_value_types::instantiations) {
+        else if(new_type == parameter_value_types::instantiations)
+        {
             // parameter_value_types::instantiations is transported directly with json_value
             // No need to set new_value as it stays monostate for this type
         }
@@ -787,12 +853,26 @@ void parameter_value::set_type_internal(parameter_value_types const &type_, para
             break;
         case parameter_value_types::uint16:
         case parameter_value_types::instance_ref:
-        case parameter_value_types::enum_member:
             ensure_uint(j);
             {
                 uint64_t integer_value = j.get<int64_t>();
                 ensure_bounds(integer_value, 0, 0x10000);
                 new_value = integer_value;
+            }
+            break;
+        case parameter_value_types::enum_member:
+            try
+            {
+                ensure_uint(j);
+                {
+                    uint64_t integer_value = j.get<int64_t>();
+                    ensure_bounds(integer_value, 0, 0x10000);
+                    new_value = integer_value;
+                }
+            }
+            catch(parameter_exception const& e)
+            {
+                new_value = j.get<std::string>();
             }
             break;
         case parameter_value_types::uint32:
@@ -904,7 +984,13 @@ bool parameter_value::is_numeric_value_allowed(allowed_values_spec const &spec)
     case parameter_value_types::int32:
     case parameter_value_types::int64:
     case parameter_value_types::instance_ref:
+        number = static_cast<int64_t>(std::get<uint64_t>(m_value));
+        break;
     case parameter_value_types::enum_member:
+        if(std::holds_alternative<std::string>(m_value))
+        {
+            return true; // spec is ignored for non_numeric types
+        }
         number = static_cast<int64_t>(std::get<uint64_t>(m_value));
         break;
     case parameter_value_types::float32:

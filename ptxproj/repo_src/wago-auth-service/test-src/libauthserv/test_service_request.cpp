@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -38,6 +38,7 @@
 #include "mocks/mock_fcgi.hpp"
 #include "mocks/mock_response.hpp"
 #include "fail.hpp"
+#include <wago/tsr.hpp>
 
 #include <wc/preprocessing.h>
 
@@ -136,6 +137,14 @@ TEST_F(service_request_fixture, Accept)
 
 TEST_F(service_request_fixture, RejectInvalidContentSize)
 {
+    wago::test::tsr::build_tsr("62d7f1e8-332d-4b3e-81b7-3fc1a742dbaf")
+        .set_objective("Tests rejection of requests with invalid content length.")
+        .set_description(
+            "- Send a request with a non-numeric content length value\n"
+            "- Verify that the request is rejected")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     // Test settings
     std::string test_content_length  = "123invalid";
     char expected_response_content[] = "Status: 400 Bad Request\r\n";
@@ -165,6 +174,14 @@ TEST_F(service_request_fixture, RejectInvalidContentSize)
 
 TEST_F(service_request_fixture, RejectTooLargeContentSize)
 {
+    wago::test::tsr::build_tsr("e107a97a-0f70-425d-8385-7719555b5678")
+        .set_objective("Tests rejection of requests with content length exceeding maximum size.")
+        .set_description(
+            "- Send a request with a content length larger than the allowed maximum\n"
+            "- Verify that the request is rejected")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     // Test settings
     std::string test_content_length  = std::to_string(fcgi::service_request::max_content_size + 1);
     char expected_response_content[] = "Status: 413 Payload Too Large\r\n";

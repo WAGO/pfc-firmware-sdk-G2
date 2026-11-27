@@ -1,0 +1,22 @@
+## SECTION=networking
+
+menuconfig NSS
+	tristate
+	prompt "nss"
+	select NSPR
+	select SQLITE
+	select ZLIB
+	help
+	  Network Security Services (NSS) is a set of libraries designed to
+	  support cross-platform development of security-enabled client and
+	  server applications. Applications built with NSS can support
+	  SSL v3, TLS, PKCS #5, PKCS #7, PKCS #11, PKCS #12, S/MIME,
+	  X.509 v3 certificates, and other security standards.
+
+if NSS
+config NSS_UTILS
+	prompt "install nss-utils"
+	bool
+	help
+	  install certutil and pk12util.
+endif

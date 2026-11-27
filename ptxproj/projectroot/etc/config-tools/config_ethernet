@@ -49,10 +49,11 @@ fi
 declare -A params
 
 function is_supported_port {
-    value=$1
+    local value="$1"
+    local supported_port
 
-    for port in $(GetPorts); do
-        if [[ "$value" == "$port" ]]; then
+    for supported_port in $(GetPorts); do
+        if [[ "$value" == "$supported_port" ]]; then
             return 0
         fi
     done
@@ -66,40 +67,54 @@ while [[ $# -ne 0 ]]; do
             ;; # value is ignored
         port=*)
             port=${1#port=}
-            params[device]="\"$port\""
-            if ! is_supported_port $port; then
+            if ! is_supported_port "$port"; then
                 status=${CONFIG_DATA_ERROR}
+                break
             fi
+            params[device]="\"$port\""
             ;;
         state=*)
             value=${1#state=}
-            if [[ "$value" == "on" || "$value" == "enabled" ]]; then
-                value="up"
-            elif [[ "$value" == "off" || "$value" == "disabled" ]]; then
-                value="down"
-            fi
+            case "$value" in
+                on|enabled|up)    value="up" ;;
+                off|disabled|down) value="down" ;;
+                *) status=${CONFIG_DATA_ERROR} ;;
+            esac
+            [[ $status == $SUCCESS ]] || break
             params[state]="\"$value\""
             ;;
         autoneg=*)
             value=${1#autoneg=}
-            if [[ "$value" == "on" || "$value" == "enabled" ]]; then
-                value="on"
-            elif [[ "$value" == "off" || "$value" == "disabled" ]]; then
-                value="off"
-            fi
+            case "$value" in
+                on|enabled)  value="on" ;;
+                off|disabled) value="off" ;;
+                *) status=${CONFIG_DATA_ERROR} ;;
+            esac
+            [[ $status == $SUCCESS ]] || break
             params[autonegotiation]="\"$value\""
             ;;
         speed=*)
             value=${1#speed=}
-            if [[ "$value" == "10M" ]]; then
-                value=10
-            elif [[ "$value" == "100M" ]]; then
-                value=100
-            fi
+            # Unlike every other field, speed must stay an unquoted JSON number: netconfd
+            # reads it with nlohmann::json get<int>(), which throws on a JSON string.
+            # The allowlist below is therefore what prevents JSON injection here - do not
+            # "fix" this by wrapping the value in quotes.
+            case "$value" in
+                10|10M)     value=10 ;;
+                100|100M)   value=100 ;;
+                *) status=${CONFIG_DATA_ERROR} ;;
+            esac
+            [[ $status == $SUCCESS ]] || break
             params[speed]=$value
             ;;
         duplex=*)
-            params[duplex]="\"${1#duplex=}\""
+            value=${1#duplex=}
+            case "$value" in
+                full|half) ;;
+                *) status=${CONFIG_DATA_ERROR} ;;
+            esac
+            [[ $status == $SUCCESS ]] || break
+            params[duplex]="\"$value\""
             ;;
         *)
             status=$INVALID_PARAMETER
@@ -109,6 +124,12 @@ while [[ $# -ne 0 ]]; do
     shift 1
 
 done
+
+# Without a device netconfd would apply the settings to nothing and report an
+# opaque JSON conversion error instead of a missing-parameter one.
+if [[ $status == $SUCCESS ]] && [[ ! -v params[device] ]]; then
+    status=$MISSING_PARAMETER
+fi
 
 if [[ $status == $SUCCESS ]]; then
     add_separator=false

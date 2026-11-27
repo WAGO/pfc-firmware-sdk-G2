@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -37,6 +37,8 @@
 #include "instances/device.hpp"
 #include "wago/wdx/parameter_exception.hpp"
 #include "common/log.hpp"
+
+#include <wago/tsr.hpp>
 
 #include <gtest/gtest.h>
 #include <string>
@@ -78,8 +80,8 @@ struct device_description_loader_test_fixture : public ::testing::Test
 
     virtual void TearDown() override 
     {
-        test_device_model.release();
-        test_device.release();
+        test_device_model.reset();
+        test_device.reset();
     }
 
     void SetDefaultDeviceModel()
@@ -88,6 +90,18 @@ struct device_description_loader_test_fixture : public ::testing::Test
         auto test_feature = std::make_shared<feature_definition>();
         test_feature->name = TEST_FEATURE_NAME;
         test_feature->classes.emplace_back(TEST_CLASS_NAME);
+        // Add a parameter to the feature to test WAT 37687
+        auto feature_parameter_1 = std::make_shared<parameter_definition>();
+        feature_parameter_1->id = 64;
+        feature_parameter_1->path = "FeatureParam1";
+        feature_parameter_1->value_type = parameter_value_types::uint32;
+        feature_parameter_1->value_rank = parameter_value_rank::scalar;
+        feature_parameter_1->only_online = false;
+        feature_parameter_1->user_setting = true;
+        feature_parameter_1->writeable = true;
+        feature_parameter_1->feature_def = test_feature;
+        test_feature->parameter_definitions.push_back(feature_parameter_1);
+        test_feature->resolved_parameter_definitions.push_back(feature_parameter_1);
         test_device_model->features.push_back(std::move(test_feature));
         auto test_class = std::make_shared<class_definition>();
         test_class->name = TEST_CLASS_NAME;
@@ -213,14 +227,14 @@ TEST_F(device_description_loader_test_fixture, load_default_device_model_and_ins
     EXPECT_EQ(instance_no1_param2, test_device->parameter_instances.get_instance(path(TEST_CLASS_BASE_PATH "/" "1" "/" TEST_INSTANCE_PARAMETER_PATH_2)));
     EXPECT_EQ(instance_no2_param2, test_device->parameter_instances.get_instance(path(TEST_CLASS_BASE_PATH "/" "2" "/" TEST_INSTANCE_PARAMETER_PATH_2)));
 
-    // Parameter instances for device: class instance count * class parameter count + class instantiations parameter
-    ASSERT_EQ(2*2 + 1, test_device->parameter_instances.get_all().size());
+    // Parameter instances for device: class instance count * class parameter count + class instantiations parameter + feature parameter
+    ASSERT_EQ(2*2 + 2, test_device->parameter_instances.get_all().size());
     ASSERT_NE(nullptr, instance_no1_param1);
     ASSERT_NE(nullptr, instance_no2_param1);
     ASSERT_NE(nullptr, instance_no1_param2);
     ASSERT_NE(nullptr, instance_no2_param2);
 
-    // Parameters have no overrides and all instances shoud share the same definition
+    // Parameters have no overrides and all instances should share the same definition
     EXPECT_EQ(instance_no1_param1->definition, instance_no2_param1->definition);
     EXPECT_EQ(instance_no1_param2->definition, instance_no2_param2->definition);
 }
@@ -308,15 +322,34 @@ constexpr char const wdd_content_instance_override_description[] = \
     "                }"
     "            ]"
     "        }"
+    "    ],"
+    // Add an override for the feature parameter to test WAT 37687
+    "    \"Overrides\": ["
+    "        {"
+    "            \"ID\": 64,"
+    "            \"Inactive\": true"
+    "        }"
     "    ]"
     "}"
     ;
 
 TEST_F(device_description_loader_test_fixture, load_default_device_model_and_instance_override_description)
 {
+    wago::test::tsr::build_tsr("e6d107a7-2991-4ec4-92fe-4f4ab43731da")
+    .set_objective("Validate loading of instance and feature parameter overrides")
+    .set_description(
+        "\n"
+        "- Build a default device model with class and feature parameters\n"
+        "- Verify that WDD overrides are loaded correctly\n"
+        "- Use strict logging to check no 'Failed to override attribute for ID' warnings are generated while applying overrides\n")
+    .link_item( "WAT-37687" )
+    .apply(DISABLE_TSR_OUTPUT);
+
     this->SetDefaultDeviceModel();
 
     device_description_loader loader(*test_device_model, *test_device);
+    // Set log mode to strict to check no warnings are generated for the overrides anymore (WAT 37687)
+    current_log_mode = strict;
     std::string wdd_content_string(wdd_content_instance_override_description);
     loader.load(wdd_content_string);
 
@@ -329,8 +362,8 @@ TEST_F(device_description_loader_test_fixture, load_default_device_model_and_ins
     auto instance_no3_param2 = test_device->parameter_instances.get_instance(parameter_instance_id(TEST_INSTANCE_PARAMETER_ID_2,3));
     auto instance_no4_param2 = test_device->parameter_instances.get_instance(parameter_instance_id(TEST_INSTANCE_PARAMETER_ID_2,4));
 
-    // Parameter instances for device: class instance count * class parameter count + class instantiations parameter
-    ASSERT_EQ(4*2 + 1, test_device->parameter_instances.get_all().size());
+    // Parameter instances for device: class instance count * class parameter count + class instantiations parameter + feature parameter
+    ASSERT_EQ(4*2 + 2, test_device->parameter_instances.get_all().size());
     ASSERT_NE(nullptr, instance_no1_param1);
     ASSERT_NE(nullptr, instance_no2_param1);
     ASSERT_NE(nullptr, instance_no3_param1);
@@ -347,18 +380,18 @@ TEST_F(device_description_loader_test_fixture, load_default_device_model_and_ins
     EXPECT_NE(instance_no1_param1->definition, instance_no4_param1->definition);
 
     // Overrides should be visible in parameter definitions for parameter 1
-    EXPECT_EQ(true,  instance_no1_param1->definition->overrideables.allowed_values_set);
-    EXPECT_EQ(2,     instance_no1_param1->definition->overrideables.allowed_values.whitelist.size());
-    EXPECT_EQ(true,  instance_no4_param1->definition->overrideables.allowed_values_set);
-    EXPECT_EQ(1,     instance_no4_param1->definition->overrideables.allowed_values.blacklist.size());
+    EXPECT_EQ(true,  instance_no1_param1->definition->overrideables.validation.allowed_values_set);
+    EXPECT_EQ(2,     instance_no1_param1->definition->overrideables.validation.allowed_values.whitelist.size());
+    EXPECT_EQ(true,  instance_no4_param1->definition->overrideables.validation.allowed_values_set);
+    EXPECT_EQ(1,     instance_no4_param1->definition->overrideables.validation.allowed_values.blacklist.size());
 
     // Instances without overrides should not contain modified parameter definitions for parameter 1
-    EXPECT_EQ(false, instance_no2_param1->definition->overrideables.allowed_values_set);
-    EXPECT_EQ(0,     instance_no2_param1->definition->overrideables.allowed_values.whitelist.size());
-    EXPECT_EQ(false, instance_no3_param1->definition->overrideables.allowed_values_set);
-    EXPECT_EQ(0,     instance_no3_param1->definition->overrideables.allowed_values.whitelist.size());
+    EXPECT_EQ(false, instance_no2_param1->definition->overrideables.validation.allowed_values_set);
+    EXPECT_EQ(0,     instance_no2_param1->definition->overrideables.validation.allowed_values.whitelist.size());
+    EXPECT_EQ(false, instance_no3_param1->definition->overrideables.validation.allowed_values_set);
+    EXPECT_EQ(0,     instance_no3_param1->definition->overrideables.validation.allowed_values.whitelist.size());
 
-    // Parameter 2 has no overrides and all instances shoud share the same definition
+    // Parameter 2 has no overrides and all instances should share the same definition
     EXPECT_EQ(instance_no1_param2->definition, instance_no2_param2->definition);
     EXPECT_EQ(instance_no1_param2->definition, instance_no3_param2->definition);
     EXPECT_EQ(instance_no1_param2->definition, instance_no4_param2->definition);
@@ -478,10 +511,10 @@ TEST_F(device_description_loader_test_fixture, load_default_device_model_and_inv
     EXPECT_THROW(loader.load(wdd_content_string), parameter_exception) << "Accepted invalid WDD (non-numeric version number)";
 }
 
-constexpr char const wdd_content_description_v1_4_0[] = \
+constexpr char const wdd_content_description_v1_next_minor_0[] = \
     "{"
     "    \"ModelReference\": \"" TEST_MODEL_NAME "\","
-    "    \"WDMMVersion\": \"1.4.0\","
+    "    \"WDMMVersion\": \"1.9.0\"," // device_model::implemented_wdmm.minor + 1
     "    \"Features\": ["
     "        \"" TEST_FEATURE_NAME "\""
     "    ]"
@@ -493,7 +526,7 @@ TEST_F(device_description_loader_test_fixture, load_default_device_model_and_inv
     this->SetDefaultDeviceModel();
 
     device_description_loader loader(*test_device_model, *test_device);
-    std::string wdd_content_string(wdd_content_description_v1_4_0);
+    std::string wdd_content_string(wdd_content_description_v1_next_minor_0);
     EXPECT_THROW(loader.load(wdd_content_string), parameter_exception) << "Accepted unsupported WDD (minor version change)";
 }
 

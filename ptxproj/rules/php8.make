@@ -6,7 +6,7 @@
 #               2019 by Adam Bagsik <adam.bagsik@wago.com>
 #               2021 by Juergen Borleis <jbe@pengutronix.de>
 #               2022 by Andreas Helmcke <ahelmcke@ela-soft.com>
-#               2022-2023 by Patrick Enns <patrick.enns@wago.com>
+#               2022-2026 by Patrick Enns <patrick.enns@wago.com>
 #
 # For further information about the PTXdist project and license conditions
 # see the README file.
@@ -20,10 +20,10 @@ PACKAGES-$(PTXCONF_PHP8) += php8
 #
 # Paths and names
 #
-PHP8_BASE_VERSION  := 8.4.10
-PHP8_VERSION       := $(PHP8_BASE_VERSION)+wago1
+PHP8_BASE_VERSION  := 8.5.12
+PHP8_VERSION       := $(PHP8_BASE_VERSION)
 PHP8_ARCHIVE_NAME  := php-$(PHP8_BASE_VERSION)
-PHP8_MD5           := b73a7c365a7e75905745528d218cf128
+PHP8_MD5           := 0e61535c499c8d4f50a434238d216e5c
 PHP8               := php-$(PHP8_VERSION)
 PHP8_SUFFIX        := tar.xz
 PHP8_SOURCE        := $(SRCDIR)/$(PHP8_ARCHIVE_NAME).$(PHP8_SUFFIX)
@@ -133,18 +133,10 @@ PHP8_AUTOCONF := \
 	--disable-mbregex \
 	--without-mysqli \
 	--without-mysql-sock \
-	--without-odbcver \
-	--without-adabas \
-	--without-sapdb \
-	--without-solid \
 	--without-ibm-db2 \
-	--without-empress \
-	--without-empress-bcs \
 	--without-custom-odbc \
 	--without-iodbc \
-	--without-esoob \
 	--without-unixODBC \
-	--without-dbmaker \
 	--disable-huge-code-pages \
 	--disable-pcntl \
 	--without-pdo-dblib \
@@ -173,7 +165,9 @@ PHP8_AUTOCONF := \
 	--disable-mysqlnd-compression-support \
 	--without-pear \
 	--disable-fiber-asm \
-	--disable-zend-signals
+	--disable-zend-signals \
+	--enable-opcache-jit
+
 
 ifdef PTXCONF_PHP8_SAPI_FPM
 PHP8_AUTOCONF += --enable-fpm
@@ -306,18 +300,6 @@ PHP8_AUTOCONF += --with-jpeg
 PHP8_AUTOCONF += --with-xpm
 endif
 
-ifdef PTXCONF_PHP8_EXT_OPCACHE
-PHP8_AUTOCONF += --enable-opcache
-else
-PHP8_AUTOCONF += --disable-opcache
-endif
-
-ifdef PTXCONF_PHP8_EXT_OPCACHE_JIT
-PHP8_AUTOCONF += --enable-opcache-jit
-else
-PHP8_AUTOCONF += --disable-opcache-jit
-endif
-
 # ----------------------------------------------------------------------------
 # Install
 # ----------------------------------------------------------------------------
@@ -357,10 +339,6 @@ endif
 
 ifdef PTXCONF_PHP8_INI
 	@$(call install_alternative, php8, 0, 0, 0644, /etc/php8/php.ini)
-endif
-
-ifdef PTXCONF_PHP8_EXT_OPCACHE
-	@$(call install_copy, php8, 0, 0, 0755, $(PHP8_DIR)/modules/opcache.so, /usr/lib/php8/opcache.so)
 endif
 
 ifdef PTXCONF_PHP8_SAPI_FPM

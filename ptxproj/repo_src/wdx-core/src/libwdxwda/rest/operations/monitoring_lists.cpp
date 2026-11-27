@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,7 +16,9 @@
 ///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "rest/create_monitoring_list_request.hpp"
 #include "http/head_response.hpp"
@@ -27,6 +29,9 @@
 
 #include <wc/log.h>
 
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -79,7 +84,13 @@ future<unique_ptr<response_i>> operation::get_monitoring_lists(operation_i *oper
 
         // Create document
         vector<monitoring_list_resource> monitoring_list_resources = apply_paging(all_monitoring_list_resources, page_limit, page_offset);
-        monitoring_list_collection_document document(query, query, {{ "doc", doc_link }}, std::move(monitoring_list_resources), page_offset, page_limit, all_monitoring_list_resources.size());
+        if(all_monitoring_list_resources.size() > std::numeric_limits<unsigned>::max())
+        {
+            string message = "Too many monitoring lists to be paged. Please consider using filters to reduce the number of monitoring lists returned by the API.";
+            throw http_exception(std::move(message), http_status_code::bad_request);
+        }
+        unsigned total_number_of_monitoring_lists = static_cast<unsigned>(all_monitoring_list_resources.size());
+        monitoring_list_collection_document document(query, query, {{ "doc", doc_link }}, std::move(monitoring_list_resources), page_offset, page_limit, total_number_of_monitoring_lists);
         std::unique_ptr<response_i> resp = std::make_unique<response<monitoring_list_collection_document>>(http_status_code::ok, serializer, std::move(document));
         return resp;
     };
@@ -121,8 +132,13 @@ future<unique_ptr<response_i>> operation::post_monitoring_list(operation_i *oper
 
     auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
 
-    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: create_monitoring_list");
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: create_monitoring_list_with_paths");
     auto core_future = operation->get_service_frontend().create_monitoring_list_with_paths(monitoring_list.parameters, monitoring_list.timeout);
+    core_future.set_exception_notifier([resp_promise](auto &&e)
+    {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: create_monitoring_list_with_paths");
+        resp_promise->set_exception(e);
+    });
     core_future.set_notifier([
         resp_promise,
         req,
@@ -130,8 +146,10 @@ future<unique_ptr<response_i>> operation::post_monitoring_list(operation_i *oper
         monitoring_list=std::move(monitoring_list),
         includes
     ](wdx::monitoring_list_response &&core_monitoring_list_response) {
-            WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: create_monitoring_list");
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: create_monitoring_list_with_paths");
 
+        try
+        {
             verify_core_response(core_monitoring_list_response);
 
             // Build response
@@ -153,6 +171,11 @@ future<unique_ptr<response_i>> operation::post_monitoring_list(operation_i *oper
             include_parameters.set_exception_notifier([resp_promise] (auto e) {
                 resp_promise->set_exception(e);
             });
+        }
+        catch(...)
+        {
+            resp_promise->set_exception(std::current_exception());
+        }
     });
     return resp_promise->get_future();
 }
@@ -170,14 +193,21 @@ future<unique_ptr<response_i>> operation::get_monitoring_list(operation_i *opera
 
     WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_monitoring_list");
     auto core_future = operation->get_service_frontend().get_monitoring_list(monitoring_list_id);
+    core_future.set_exception_notifier([resp_promise](auto &&e)
+    {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_monitoring_list");
+        resp_promise->set_exception(e);
+    });
     core_future.set_notifier([
         resp_promise,
         req,
         &core_frontend=operation->get_service_frontend(),
         includes
     ](wdx::monitoring_list_response &&core_monitoring_list_response) {
-            WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_monitoring_list");
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_monitoring_list");
 
+        try
+        {
             verify_core_response(core_monitoring_list_response);
 
             // Build response
@@ -199,6 +229,11 @@ future<unique_ptr<response_i>> operation::get_monitoring_list(operation_i *opera
             include_parameters.set_exception_notifier([resp_promise] (auto e) {
                 resp_promise->set_exception(e);
             });
+        }
+        catch(...)
+        {
+            resp_promise->set_exception(std::current_exception());
+        }
     });
     return resp_promise->get_future();
 }
@@ -244,7 +279,8 @@ future<std::unique_ptr<response_i>> include_monitoring_list_relationships(fronte
     }
 
     map<string, basic_relationship> relationships;
-    for(auto & relationship : include_relationships) {
+    for(auto & relationship : include_relationships)
+    {
         map<string,string> links({
             {"related", self_link + "/" + relationship.first}
         });
@@ -254,7 +290,7 @@ future<std::unique_ptr<response_i>> include_monitoring_list_relationships(fronte
             //       to make it more generic
             if(relationship.first == parameters_relationship_name)
             {
-                WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get values for monitoring list");
+                WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_values_for_monitoring_list");
                 wdx::monitoring_list_values_response monitoring_list_parameter_response = core_frontend.get_values_for_monitoring_list(wrapped_monitoring_list_response.get_monitoring_list_id()).get();
                 WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done");
                 verify_core_response(monitoring_list_parameter_response);

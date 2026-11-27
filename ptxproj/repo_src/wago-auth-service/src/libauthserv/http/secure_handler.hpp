@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -47,9 +47,9 @@ private:
 public:
     secure_handler(unique_ptr<request_handler_i> next_handler,
                    bool                          allow_local_http = false);
-    ~secure_handler() noexcept override;
     secure_handler(secure_handler&&) noexcept;
     secure_handler& operator=(secure_handler&&) noexcept;
+    ~secure_handler() noexcept override;
     void handle(std::unique_ptr<request_i> request) noexcept override;
 };
 

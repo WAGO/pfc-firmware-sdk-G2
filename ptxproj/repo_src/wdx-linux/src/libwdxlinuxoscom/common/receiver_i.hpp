@@ -47,6 +47,14 @@ public:
     ///   Message with received data.
     //------------------------------------------------------------------------------
     virtual void receive(message_data message) = 0;
+
+    //------------------------------------------------------------------------------
+    /// Called when the underlying connection to the peer has been lost.
+    ///
+    /// Default implementation does nothing; override to react on connection loss,
+    /// e.g. to reject answers still awaited on that connection.
+    //------------------------------------------------------------------------------
+    virtual void on_disconnected() {}
 };
 
 

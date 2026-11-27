@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -15,7 +15,7 @@
 
 namespace wago {
 namespace wdx {
-namespace file_transfer {
+inline namespace file_transfer {
 
 file_read_response::file_read_response(std::vector<uint8_t> data_)
 {

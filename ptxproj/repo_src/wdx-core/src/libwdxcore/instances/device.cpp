@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -15,14 +15,16 @@
 #include "loader/device_description_loader.hpp"
 
 #include <wc/log.h>
+#include <utility>
 
 namespace wago {
 namespace wdx {
 
-device::device(device_id const &id_, std::string const &order_number_, std::string const &firmware_version_)
+device::device(device_id const &id_, std::string order_number_, std::string firmware_version_, std::string asset_bundle_url_)
     : id(id_)
-    , m_order_number(order_number_)
-    , m_firmware_version(firmware_version_)
+    , m_order_number(std::move(order_number_))
+    , m_firmware_version(std::move(firmware_version_))
+    , m_asset_bundle_url(std::move(asset_bundle_url_))
 {
 }
 
@@ -34,6 +36,11 @@ std::string device::get_order_number() const
 std::string device::get_firmware_version() const
 {
     return m_firmware_version;
+}
+
+std::string device::get_asset_bundle_url() const
+{
+    return m_asset_bundle_url;
 }
 
 void device::add_description(device_description const &extension_description, device_model& device_model_)

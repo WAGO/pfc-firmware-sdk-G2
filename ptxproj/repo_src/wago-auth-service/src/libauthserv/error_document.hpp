@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -22,6 +22,8 @@
 //------------------------------------------------------------------------------
 #include "wago/authserv/http/response_i.hpp"
 
+#include <wc/structuring.h>
+
 #include <string>
 
 //------------------------------------------------------------------------------
@@ -36,12 +38,13 @@ namespace authserv {
 class error_document : public http::response_i
 {
 public:
-    error_document(error_document const &);
+
+    WC_DEFAULT_FIVE_VIRTUAL(error_document);
+
     error_document(http::http_status_code        status, 
                    std::string            const &type,
                    std::string            const &description = "",
                    std::string            const &uri = "");
-    ~error_document() noexcept override;
 
     http::http_status_code         get_status_code()     const override;
     http::headermap        const & get_response_header() const override;

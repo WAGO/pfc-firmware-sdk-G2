@@ -41,7 +41,7 @@ public:
     // and we don't want the caller to have a invalid reference
     std::shared_ptr<monitoring_list> get_monitoring_list(monitoring_list_id_t id, status_codes& status);
     monitoring_list_info get_monitoring_list_info(monitoring_list_id_t id, status_codes& status);
-    std::vector<monitoring_list_info> get_monitoring_list_infos();
+    std::vector<monitoring_list_info> get_monitoring_list_infos(status_codes& status);
     status_codes delete_monitoring_list(monitoring_list_id_t id);
     void cleanup_monitoring_lists();
     static monitoring_list_info invalid_monitoring_list;

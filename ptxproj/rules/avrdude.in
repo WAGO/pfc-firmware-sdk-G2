@@ -1,0 +1,11 @@
+## SECTION=elrest_specific_tools
+
+config AVRDUDE
+	tristate
+	select LIBELF
+	select LIBUSB
+	select LIBFTDI1
+	default n
+	prompt "avrdude"
+	help
+	  avrdude atmel device programmer

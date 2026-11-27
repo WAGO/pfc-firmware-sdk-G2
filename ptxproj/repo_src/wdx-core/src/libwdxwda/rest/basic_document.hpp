@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -113,12 +113,31 @@ using class_instance_document        = basic_document<class_instance_resource>;
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
 
+// Declare explicit specializations before extern template instantiations
+template <> template <>
+bool monitoring_list_document::has_included_data<parameter_resource>() const;
+template <> template <>
+vector<parameter_resource> monitoring_list_document::get_included_data<parameter_resource>() const;
 
 } // Namespace rest
 } // Namespace wda
 } // Namespace wdx
 } // Namespace wago
 
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::generic_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::service_identity_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::device_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::parameter_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::set_parameter_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::method_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::method_invocation_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::monitoring_list_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::enum_definition_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::feature_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::method_definition_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::method_arg_definition_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::parameter_definition_resource>;
+extern template class wago::wdx::wda::rest::basic_document<wago::wdx::wda::rest::class_instance_resource>;
 
 #endif // SRC_LIBWDXWDA_REST_BASIC_DOCUMENT_HPP_
 //---- End of source file ------------------------------------------------------

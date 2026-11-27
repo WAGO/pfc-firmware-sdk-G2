@@ -49,19 +49,23 @@
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
+namespace {
+
 std::atomic<bool> shutdown_requested(false);
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
-namespace {
 
 //------------------------------------------------------------------------------
 // function implementation
 //------------------------------------------------------------------------------
-void myhandler(int WC_UNUSED_PARAM(arg))
+extern "C"
+{
+static void myhandler(int WC_UNUSED_PARAM(arg))
 {
     shutdown_requested = true;
+}
 }
 
 
@@ -105,30 +109,46 @@ public:
 };
 }
 
-int main(int WC_UNUSED_PARAM(argc), char ** WC_UNUSED_PARAM(argv))
+int main(int WC_UNUSED_PARAM(argc), char ** WC_UNUSED_PARAM(argv)) // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handling in catch for main necessary"
 {
-    std::cout << "Testserver started" << std::endl;
-
-    char const socket_path[] = "/tmp/wdx.asio.test.socket";
-    unlink(socket_path);
-    asio_server server("ASIO test server", socket_path);
-
-    struct sigaction act;
-    sigemptyset(&act.sa_mask);
-    act.sa_flags = 0;
-    act.sa_handler = myhandler;
-    sigaction(SIGINT, &act, NULL);
-    sigaction(SIGTERM, &act, NULL);
-
-    server.start([](std::unique_ptr<adapter_i> adapter){
-        return std::make_unique<my_echo_service>(std::move(adapter));
-    });
-
-    while(!shutdown_requested)
+    try 
     {
-        bool const something_done = server.run_once(100);
-        WC_UNUSED_DATA(something_done);
-        //std::cout << "ASIO server did " << (something_done ? "something" : "nothing") << std::endl;
+        // Setup signals for shutdown request
+        struct sigaction act;
+        sigemptyset(&act.sa_mask);
+        act.sa_flags = 0;
+        act.sa_handler = myhandler;
+        // parasoft-begin-suppress CERT_C-CON37-a "Only used to react on signals from outside this process."
+        sigaction(SIGINT, &act, nullptr);
+        sigaction(SIGTERM, &act, nullptr);
+        // parasoft-end-suppress CERT_C-CON37-a
+
+        std::cout << "Testserver started" << std::endl;
+
+        char const socket_path[] = "/tmp/wdx.asio.test.socket";
+        unlink(socket_path);
+        asio_server server("ASIO test server", socket_path);
+
+        server.start([](std::unique_ptr<adapter_i> adapter){
+            return std::make_unique<my_echo_service>(std::move(adapter));
+        });
+
+        while(!shutdown_requested)
+        {
+            bool const something_done = server.run_once(100);
+            WC_UNUSED_DATA(something_done);
+            //std::cout << "ASIO server did " << (something_done ? "something" : "nothing") << std::endl;
+        }
+    }
+    catch(std::exception const &e)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: " + std::string(e.what()));
+        std::terminate();
+    }
+    catch(...)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: unknown exception");
+        std::terminate();
     }
 }
 
@@ -145,7 +165,7 @@ log_level_t wc_get_log_level() noexcept
 
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
-void wc_Fail(char const * const szReason,
+void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a "Intentional: each executable provides its own wc_Fail definition, they are never linked together"
              char const * const szFile,
              char const * const szFunction,
              int const line)

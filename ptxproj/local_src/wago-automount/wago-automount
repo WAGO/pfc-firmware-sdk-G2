@@ -145,6 +145,23 @@ function cleanup_mnt_root()
     done
 }
 
+function sanitize_path_component()
+{
+    # reject the whole value if it contains anything but harmless chars,
+    # rather than stripping and keeping a mangled remainder (label/uuid are
+    # attacker-controlled and could otherwise inject '/' or '..' traversal)
+    local input=$1
+
+    if [[ -z "${input}" ]] || \
+       [[ "${input}" =~ ^\.+$ ]] || \
+       [[ "${input}" =~ [^[:alnum:]._-] ]]; then
+        echo ""
+        return
+    fi
+
+    echo "${input}"
+}
+
 function generate_mountpoint()
 {
     # label > uuid > devname
@@ -158,6 +175,9 @@ function generate_mountpoint()
     if [[ "${serial}" == "" ]]; then
         serial="${RANDOM}${RANDOM}"
     fi
+
+    label=$(sanitize_path_component "${label}")
+    uuid=$(sanitize_path_component "${uuid}")
 
 #   For FW04 only one SD card can be mounted anytime. Simplify mount points
 #   as long as no USB disk is supported. TODO

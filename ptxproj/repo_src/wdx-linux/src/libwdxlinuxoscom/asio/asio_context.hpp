@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -28,6 +28,7 @@
 
 #include <boost/asio.hpp>
 
+#include <atomic>
 #include <memory>
 #include <mutex>
 
@@ -47,6 +48,9 @@ class asio_context : public driver_i
 
 protected:
     std::shared_ptr<io_context> context_m;
+
+private:
+    std::atomic<bool> stop_requested_m;
 
 public:
     explicit asio_context(std::shared_ptr<io_context> context);

@@ -176,4 +176,12 @@ TEST_F(manager_fixture, receive)
     the_manager.receive(whole_message);
 }
 
+TEST_F(manager_fixture, on_disconnected_notifies_object_store)
+{
+    EXPECT_CALL(store_mock, notify_connection_lost())
+        .Times(1);
+
+    the_manager.on_disconnected();
+}
+
 //---- End of source file ------------------------------------------------------

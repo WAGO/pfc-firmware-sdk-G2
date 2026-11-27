@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -55,12 +55,12 @@ request::request(std::unique_ptr<request_i>        original_request,
                  serializer_i               const &serializer,
                  deserializer_i             const &deserializer,
                  map<string, string>        const  path_parameters,
-                 string                     const &doc_link)
+                 string                            doc_link)
 : original_request_m(std::move(original_request))
 , serializer_m(serializer)
 , deserializer_m(deserializer)
 , path_parameters_m(path_parameters)
-, doc_link_m(doc_link)
+, doc_link_m(std::move(doc_link))
 { }
 
 
@@ -79,19 +79,19 @@ http_method request::get_method() const
     return original_request_m->get_method();
 }
 
-http::uri request::get_request_uri() const
+http::uri const &request::get_request_uri() const
 {
     return original_request_m->get_request_uri();
 }
 
-bool request::has_query_parameter(std::string const & name) const
+bool request::has_query_parameter(std::string const &name) const
 {
     return original_request_m->has_query_parameter(name);
 }
 
-std::string request::get_query_parameter(std::string const & name, bool decode) const
+std::string request::get_query_parameter(std::string const &name) const
 {
-    return original_request_m->get_query_parameter(name, decode);
+    return original_request_m->get_query_parameter(name);
 }
 
 bool request::has_http_header(std::string const &header_name) const
@@ -209,11 +209,21 @@ void request::get_pagination_parameters(unsigned &page_limit,
     {
         if(has_query_parameter(page_limit_query_key))
         {
-            page_limit = stoul(get_query_parameter(page_limit_query_key));
+            auto page_limit_converted = stoul(get_query_parameter(page_limit_query_key));
+            if(page_limit_converted > std::numeric_limits<unsigned>::max())
+            {
+                throw std::out_of_range("Value of page_limit too big");
+            }
+            page_limit = static_cast<unsigned>(page_limit_converted);
         }
         if(has_query_parameter(page_offset_query_key))
         {
-            page_offset = stoul(get_query_parameter(page_offset_query_key));
+            auto page_offset_converted = stoul(get_query_parameter(page_offset_query_key));
+            if(page_offset_converted > std::numeric_limits<unsigned>::max())
+            {
+                throw std::out_of_range("Value of page_offset too big");
+            }
+            page_offset = static_cast<unsigned>(page_offset_converted);
         }
 
         if(page_max < page_limit)
@@ -294,33 +304,32 @@ std::map<std::string, std::string> request::get_filter_queries() const
 {
     std::map<std::string, std::string> filter_queries;
 
-    std::string query_element;
-    std::stringstream query(get_request_uri().get_query());
-
-    if (query.get() != '?') {
-        query.unget();
-    }
-    while(std::getline(query, query_element, '&'))
+    for(auto const &query_element : get_request_uri().get_query_map())
     {
-        size_t param_name_start = 0;
-        if (query_element.find("filter[") != param_name_start) {
-            continue;
-        }
-        size_t param_name_end = query_element.find(']', 7);
-        if (param_name_end == std::string::npos) {
-            continue;
-        }
-        size_t param_name_length = (param_name_end - param_name_start) + 1;
-
-        if (query_element[param_name_length] != '=') {
-            continue;
-        }
-        auto filter_name  = query_element.substr(param_name_start + 7, param_name_length - 7 - 1);
-        if (filter_name.empty())
+        char   const filter_start[]      = "filter[";
+        size_t const filter_start_length = sizeof(filter_start) - 1;
+        if(query_element.first.compare(0, filter_start_length, filter_start) != 0)
         {
             continue;
         }
-        auto filter_value = query_element.substr(param_name_end + 2);
+        size_t param_name_end = query_element.first.find(']', filter_start_length);
+        if(param_name_end == std::string::npos)
+        {
+            continue;
+        }
+        WC_ASSERT(param_name_end >= filter_start_length);
+        if(query_element.first.length() > (param_name_end + 1))
+        {
+            continue;
+        }
+
+        auto filter_name_length = param_name_end - filter_start_length;
+        if(filter_name_length == 0)
+        {
+            continue;
+        }
+        auto filter_name  = query_element.first.substr(filter_start_length, filter_name_length);
+        auto filter_value = query_element.second;
         filter_queries.emplace(filter_name, filter_value);
     }
 

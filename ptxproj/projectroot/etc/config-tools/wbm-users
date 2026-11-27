@@ -1,0 +1,196 @@
+#!/usr/bin/env bash
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) 2026 WAGO Kontakttechnik GmbH & Co. KG
+
+#-----------------------------------------------------------------------------#
+# Script:   /etc/config-tools/wbm-users
+#
+# Brief:    Return list of supported WBM users with their group memberships
+#           as JSON.
+#
+# Author:   WAGO Kontakttechnik GmbH & Co. KG
+#-----------------------------------------------------------------------------#
+
+# load general definitions and functions
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+  echo "config_tool_lib missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/config_tool_lib
+
+if [ ! -f "/etc/config-tools/wbm-lib.sh" ]; then
+  echo "wbm-lib.sh missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/wbm-lib.sh
+
+set -o errexit
+set -o errtrace
+set -o nounset
+set -o pipefail
+
+
+#-------------- functions ------------------------#
+
+
+function show_help
+{
+  echo
+  echo "* Return list of supported WBM users with group memberships as JSON *"
+  echo
+  echo "Usage: wbm-users"
+  echo
+  echo "Output: JSON object with a 'users' array. Each entry contains the"
+  echo "        user name and a list of their group memberships."
+  echo "        Every user has a 'predefined' field: true for system users, false otherwise."
+  echo "Example: {\"users\":[{\"name\":\"root\",\"predefined\":true,\"groups\":[\"wbmuser\",\"wbmadmin\"],\"locked\":false}]}"
+  echo
+}
+
+
+# Check that required system files are present.
+# Exits with CONFIG_FILE_MISSING on failure.
+function check_prerequisites
+{
+  # shellcheck disable=SC2154
+  [[ -f /etc/login.defs ]] || die_error "${CONFIG_FILE_MISSING}" "/etc/login.defs" \
+    "Config file /etc/login.defs is missing"
+  # shellcheck disable=SC2154
+  [[ -f /etc/passwd ]] || die_error "${CONFIG_FILE_MISSING}" "/etc/passwd" \
+    "Config file /etc/passwd is missing"
+}
+
+
+# Output a JSON array of supported group memberships for the given user.
+# Only groups listed in SUPPORTED_GROUPS are included.
+# Outputs '[]' if the user does not exist on the system.
+function user_groups_json
+{
+  local user; user="${1}"
+
+  if ! user_exists "${user}"; then
+    echo '[]'
+    return
+  fi
+
+  local groups_str
+  groups_str=''
+  local grp
+  local supported
+  while IFS= read -r grp; do
+    [[ -n "${grp}" ]] || continue
+    # shellcheck disable=SC2154
+    for supported in "${SUPPORTED_GROUPS[@]}"; do
+      if [[ "${grp}" == "${supported}" ]]; then
+        if [[ -z "${groups_str}" ]]; then
+          groups_str="\"${grp}\""
+        else
+          groups_str="${groups_str},\"${grp}\""
+        fi
+        break
+      fi
+    done
+  done < <(id -Gn -- "${user}" 2>/dev/null | tr ' ' '\n' | sort)  # -G=--groups -n=--name
+
+  echo "[${groups_str}]"
+}
+
+
+# Populate global ALL_USERS[] with a deduplicated list of users:
+# PREDEFINED_USERS first, then /etc/passwd users within UID_MIN..UID_MAX.
+function collect_users
+{
+  local uid_min; uid_min="${1}"
+  local uid_max; uid_max="${2}"
+  local -A seen
+  local u
+  local name
+  local uid
+  ALL_USERS=()
+
+  # shellcheck disable=SC2154
+  for u in "${PREDEFINED_USERS[@]}"; do
+    if [[ -z "${seen[${u}]+x}" ]]; then
+      seen[${u}]=1
+      ALL_USERS+=("${u}")
+    fi
+  done
+
+  while IFS=: read -r name _ uid _; do
+    if [[ "${uid}" -ge "${uid_min}" && "${uid}" -le "${uid_max}" ]]; then
+      if [[ -z "${seen[${name}]+x}" ]]; then
+        seen[${name}]=1
+        ALL_USERS+=("${name}")
+      fi
+    fi
+  done < /etc/passwd
+}
+
+
+# Build and print the users JSON object from the global ALL_USERS array.
+function build_users_json
+{
+  local json='{"users":['
+  local first=1
+  local user
+  local groups_json
+  local locked
+  local predefined_flag
+  local entry
+  # shellcheck disable=SC2154
+  for user in "${ALL_USERS[@]}"; do
+    groups_json=$(user_groups_json "${user}")
+    if is_user_locked "${user}"; then
+      locked='true'
+    else
+      locked='false'
+    fi
+    if [[ " ${PREDEFINED_USERS[*]} " == *" ${user} "* ]]; then
+      predefined_flag='"predefined":true,'
+    else
+      predefined_flag='"predefined":false,'
+    fi
+    entry="{\"name\":\"${user}\",${predefined_flag}\"groups\":${groups_json},\"locked\":${locked}}"
+    if [[ "${first}" -eq 1 ]]; then
+      json+="${entry}"
+      first=0
+    else
+      json+=",${entry}"
+    fi
+  done
+  json+=']}'
+
+  echo "${json}"
+}
+
+
+#-------------- main-programm ------------------------#
+
+
+function main
+{
+  if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    show_help
+    # shellcheck disable=SC2154
+    exit "${SUCCESS}"
+  fi
+
+  check_prerequisites
+  read_uid_range
+  # shellcheck disable=SC2154
+  # shellcheck disable=SC2153  # UID_MIN/UID_MAX are globals; uid_min/uid_max are collect_users locals
+  collect_users "${UID_MIN}" "${UID_MAX}"
+  build_users_json
+
+  # shellcheck disable=SC2154
+  exit "${SUCCESS}"
+}
+
+main "$@"

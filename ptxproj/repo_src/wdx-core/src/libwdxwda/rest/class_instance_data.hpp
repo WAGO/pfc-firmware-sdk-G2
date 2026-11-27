@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -43,8 +43,8 @@ public:
     /// reference.
     class_instance_data() = default;
     explicit class_instance_data(wdx::parameter_instance_path const &instance_param_id);
-    class_instance_data(wdx::parameter_instance_path const &class_param_id, 
-                        wdx::instance_id_t                  instance_no);
+    class_instance_data(wdx::parameter_instance_path class_param_id, 
+                        wdx::instance_id_t           instance_no);
 
     wdx::parameter_instance_path get_class_parameter() const;
     std::string                  get_path() const;

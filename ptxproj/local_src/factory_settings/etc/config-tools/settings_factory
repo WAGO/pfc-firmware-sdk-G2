@@ -40,10 +40,14 @@ if [ "$#" -eq "0" ]; then
 	cp -p $DEFAULT_SETTINGS_DIR/group.default /etc/ && mv /etc/group.default /etc/group
 	cp -p $DEFAULT_SETTINGS_DIR/passwd.default /etc/ && mv /etc/passwd.default /etc/passwd
 	cp -p $DEFAULT_SETTINGS_DIR/CODESYSControl_User.cfg.default /etc/codesys3.d/ && mv /etc/codesys3.d/CODESYSControl_User.cfg.default   /etc/codesys3.d/CODESYSControl_User.cfg
+	# Security: remove persisted Docker binaries and container data during factory reset.
+	if [ -x /etc/config-tools/config_docker ]; then
+		/etc/config-tools/config_docker remove > /dev/null 2>&1 || true
+	fi
 	rm -rf /home/codesys/*
 	rm -rf /home/user/bacnet/*
 	sync
-	# Need not to start runtime again, system will reboot
+	reboot
 else
 	case $1 in
 	save)

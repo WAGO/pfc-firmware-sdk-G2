@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,10 +14,11 @@
 #ifndef INC_WAGO_WDX_WDMM_BASE_TYPES_HPP_
 #define INC_WAGO_WDX_WDMM_BASE_TYPES_HPP_
 
-#include <limits>
-#include <string>
 #include <wc/std_includes.h>
 #include <wc/assertion.h>
+
+#include <limits>
+#include <string>
 
 namespace wago {
 namespace wdx {
@@ -40,11 +41,12 @@ constexpr parameter_id_t set_bits(uint8_t bit_count)
 
 constexpr uint8_t        parameter_id_bit_size  = 32;
 constexpr uint8_t        definition_id_bit_size = 16;
+constexpr parameter_id_t parameter_id_max       = set_bits(parameter_id_bit_size);
 constexpr parameter_id_t definition_id_max      = set_bits(definition_id_bit_size);
 
 WC_STATIC_ASSERT(parameter_id_bit_size  == sizeof(parameter_id_t) * 8);
 WC_STATIC_ASSERT(definition_id_bit_size <  parameter_id_bit_size);
-WC_STATIC_ASSERT(definition_id_max      <  set_bits(parameter_id_bit_size));
+WC_STATIC_ASSERT(definition_id_max      <  parameter_id_max);
 
 /**
  * Identifier for ClassDefinitions and FeatureDefinitions
@@ -77,6 +79,26 @@ enum class parameter_value_types : uint8_t
     method
 };
 
+constexpr bool has_numeric_value(parameter_value_types value_type)
+{
+    switch (value_type)
+    {
+        case parameter_value_types::float32:
+        case parameter_value_types::float64:
+        case parameter_value_types::int8:
+        case parameter_value_types::int16:
+        case parameter_value_types::int32:
+        case parameter_value_types::int64:
+        case parameter_value_types::uint8:
+        case parameter_value_types::uint16:
+        case parameter_value_types::uint32:
+        case parameter_value_types::uint64:
+            return true;
+        default:
+            return false;
+    }
+}
+
 /*
     CHECKLIST for new value types: search the project for 'instance_ref' and complete all the methods/switches/tests for the new type.
 */
@@ -96,22 +118,26 @@ For non-multiple parameters it will be 0.
 using instance_id_t = uint16_t;
 
 /** Used internally by the `parameter_service` -> Cannot by used as instance id */
-constexpr instance_id_t DYNAMIC_PLACEHOLDER_INSTANCE_ID = std::numeric_limits<instance_id_t>::max();
+constexpr instance_id_t dynamic_placeholder_instance_id = std::numeric_limits<instance_id_t>::max();
 
 /** Maximum instance id */
-constexpr instance_id_t INSTANCE_ID_MAX = std::numeric_limits<instance_id_t>::max() - 1;
+constexpr instance_id_t instance_id_max = std::numeric_limits<instance_id_t>::max() - 1;
 
 /**
 Logical position of a device in the device collection, beginning with 1.
 The root device is 0, in combination with the device collection 0.
 */
 using slot_index_t = uint16_t;
+constexpr slot_index_t slot_index_max     = 250; // Current limitation by KBus, may be extended in future
+constexpr slot_index_t slot_index_invalid = std::numeric_limits<slot_index_t>::max();
 
 /**
 ID of the device collection as defined in the model.
 At the moment, the device collections and their IDs are hard coded.
 */
 using device_collection_id_t = uint8_t;
+constexpr device_collection_id_t device_collection_id_max     = 2; // Current limitation by known WAGO collections, may be extended in future
+constexpr device_collection_id_t device_collection_id_invalid = std::numeric_limits<device_collection_id_t>::max();
 
 using enum_member_id_t = uint16_t;
 
@@ -130,6 +156,7 @@ enum device_collections
     rlb = 2,
     highest = 2 // update this when new collections are added!
 };
+WC_STATIC_ASSERT(device_collection_id_max == device_collections::highest);
 
 }
 }

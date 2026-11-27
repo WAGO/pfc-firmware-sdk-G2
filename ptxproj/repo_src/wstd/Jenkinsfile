@@ -1,0 +1,55 @@
+library('com.wago.pipeline')
+
+String cmakeImage='ubuntu/bionic/btc/amd64:1.0.0'
+
+env.SKIP_MAIL=true
+
+boolean isDevBranch() {
+    return BRANCH_NAME != 'master'
+}
+
+cmakeProject {
+    
+    environment(["CMAKE_IMAGE=${cmakeImage}", "MAKE_IMAGE=${cmakeImage}"])
+    
+    git("http://svtfs01007:8080/tfs/ProductDevelopment/Linux-BSP/_git/wstd") {
+        poll true
+        credentialsId 'WAGO_TFS_Git'
+        branchSpecifier this.BRANCH_NAME
+    }
+    
+    build {
+        all {
+            target 'dist'
+            enableParallel true
+        }
+    }
+    
+    deploy {
+     String module = 'wstd-Source'
+     uploadToArtifactory("pl_controller-generic-dev-local/wago_intern/${module}/") {
+//        url 'https://artifactory-test.wago.local'
+//        credentialsId 'artifactory-test'
+        includes(["${module}-*.tgz"])
+
+        if(!this.isDevBranch()) {
+           promote()
+           promoteInteractive()
+        }
+      }
+    }
+
+    /*  Mail configuration
+        Default:
+        EMail to committer and culprits */
+    
+    mail {
+        def productStakeholders = ['andrej.gantvorg@wago.com',
+                                   'mariusz.podlesny@wago.com']
+
+        if(!this.isDevBranch()) {
+            toOnStatusChange(productStakeholders)
+            toOnFailure(productStakeholders)
+        }
+    }
+}

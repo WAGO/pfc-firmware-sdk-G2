@@ -1,0 +1,8 @@
+## SECTION=initmethod_bbinit
+
+config PTXCONF_PHP8_SAPI_FPM_BBINIT_LINK
+	string
+	depends on PTXCONF_PHP8_SAPI_FPM_STARTSCRIPT
+	prompt "php-fpm"
+	default "S10_php8-fpm"
+

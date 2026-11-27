@@ -1,0 +1,22 @@
+## SECTION=elrest_specific_applications
+
+config SCREENSAVERQT
+	tristate
+	prompt "screensaverqt"
+	select QT5 if SCREENSAVERQT_USE_QT5
+	select QT6 if SCREENSAVERQT_USE_QT6
+	help
+	  QT based screen saver utility
+
+if SCREENSAVERQT
+choice
+	prompt "QT_VERSION_USED"
+		config SCREENSAVERQT_USE_QT5
+			bool
+			prompt "QT5"
+
+		config SCREENSAVERQT_USE_QT6
+			bool
+			prompt "QT6"
+endchoice
+endif

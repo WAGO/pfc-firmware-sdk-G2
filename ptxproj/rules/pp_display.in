@@ -1,0 +1,36 @@
+## SECTION=wago_specific_paramprovider
+
+config PP_DISPLAY
+	bool
+	select HOST_CT_BUILD
+	select WDX_FILE
+	select GOOGLETEST
+	select LIBCOMMONHEADER
+	select WAGO_DAEMON_UTILS
+	select WDX_CORE
+	select WDX_CORE_TEST_LIB
+	select WDX_WDM
+	select WDX_WDM_CPP_HEADERS
+	select WDX_LINUX
+	select WDX_LINUX_CLIENT_LIB    if PP_DISPLAY_DAEMON
+	select WAGO_DAEMON_UTILS       if PP_DISPLAY_DAEMON
+#	depends on DISPLAY
+	prompt "pp_display"
+	help
+	  Parameter provider that allows to configure display webserver
+
+config PP_DISPLAY_DAEMON
+	bool
+	default n
+	prompt "pp_display daemon"
+	depends on PP_DISPLAY
+	help
+	  WAGO Parameter Service client daemon for pp_display.
+
+config PP_DISPLAY_DAEMON_STARTSCRIPT
+	bool
+	default y
+	prompt "install daemon init script into /etc/init.d/"
+	depends on INITMETHOD_BBINIT
+	depends on PP_DISPLAY_DAEMON
+

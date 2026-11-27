@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -40,21 +40,21 @@ namespace rest {
 
 struct method_run_object {
 
-    method_run_object(std::string                  const &run_id,
-                      wdx::parameter_instance_path        instance,
-                      uint16_t                            result_timeout_span)
-    : id(run_id)
-    , method(instance)
+    method_run_object(std::string                  run_id,
+                      wdx::parameter_instance_path instance,
+                      uint16_t                     result_timeout_span)
+    : id(std::move(run_id))
+    , method(std::move(instance))
     , timeout_span(result_timeout_span)
     { }
 
-    method_run_object(std::string                           const &run_id,
-                      wdx::parameter_instance_path                 instance,
-                      uint16_t                                     result_timeout_span,
-                      uint64_t                                     result_timeout_time,
-                      wdx::method_invocation_named_response      &&response)
-    : id(run_id)
-    , method(instance)
+    method_run_object(std::string                             run_id,
+                      wdx::parameter_instance_path            instance,
+                      uint16_t                                result_timeout_span,
+                      uint64_t                                result_timeout_time,
+                      wdx::method_invocation_named_response &&response)
+    : id(std::move(run_id))
+    , method(std::move(instance))
     , timeout_span(result_timeout_span)
     , timeout_time(result_timeout_time)
     , invocation_response(std::make_shared<wdx::method_invocation_named_response>(std::move(response)))

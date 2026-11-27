@@ -24,9 +24,6 @@ CT_BOARD_SPECIFIC_EXTENSIONS_SOURCE	:=
 CT_BOARD_SPECIFIC_EXTENSIONS_DIR	:= $(BUILDDIR)/$(CT_BOARD_SPECIFIC_EXTENSIONS)
 CT_BOARD_SPECIFIC_EXTENSIONS_LICENSE	:= unknown
 
-CT_BOARD_SPECIFIC_EXTENSIONS_SCRIPT_DIR	:= $(call ptx/get-alternative, projectroot, /usr/sbin)
-CT_BOARD_SPECIFIC_SD_CHECK_SIZE_SCRIPT	:= $(call ptx/get-alternative, projectroot, /usr/sbin/sd_check_size.sh)
-
 # ----------------------------------------------------------------------------
 # Get
 # ----------------------------------------------------------------------------
@@ -51,20 +48,8 @@ $(STATEDIR)/ct-board-specific-extensions.extract.post:
 # Prepare
 # ----------------------------------------------------------------------------
 
-#CT_BOARD_SPECIFIC_EXTENSIONS_CONF_ENV	:= $(CROSS_ENV)
-
-#
-# autoconf
-#
-# CT_BOARD_SPECIFIC_EXTENSIONS_CONF_TOOL	:= autoconf
-#CT_BOARD_SPECIFIC_EXTENSIONS_CONF_OPT	:= $(CROSS_AUTOCONF_USR)
-
 $(STATEDIR)/ct-board-specific-extensions.prepare:
 	@$(call targetinfo)
-#	@$(call clean, $(CT_BOARD_SPECIFIC_EXTENSIONS_DIR)/config.cache)
-#	cd $(CT_BOARD_SPECIFIC_EXTENSIONS_DIR) && \
-#		$(CT_BOARD_SPECIFIC_EXTENSIONS_PATH) $(CT_BOARD_SPECIFIC_EXTENSIONS_ENV) \
-#		./configure $(CT_BOARD_SPECIFIC_EXTENSIONS_CONF_OPT)
 	@$(call touch)
 
 # ----------------------------------------------------------------------------
@@ -89,10 +74,19 @@ $(STATEDIR)/ct-board-specific-extensions.install:
 
 EXTENSION_SCRIPT_SUFFIXES := defines commons copy_data.sh copy_data_emmc_extensions.sh \
                              switch_boot_partition.sh get_inactive_system_partition.sh \
-                             config_default_gateway.sh get_boot_project_location.sh
+                             config_default_gateway.sh get_boot_project_location.sh \
+                             sd_check_size.sh
 
 ifdef PTXCONF_CT_BOARD_SPECIFIC_EXTENSIONS_SWITCH_EEPROM
 	EXTENSION_SCRIPT_SUFFIXES := $(EXTENSION_SCRIPT_SUFFIXES) config_network_switch_eeprom.sh
+endif
+
+ifdef PTXCONF_CT_CONFIG_RS232
+	EXTENSION_SCRIPT_SUFFIXES := $(EXTENSION_SCRIPT_SUFFIXES) config_rs232.sh
+endif
+
+ifdef PTXCONF_CT_FEATURE_UPDATE_BOOTLOADER_ON_TARGET
+	EXTENSION_SCRIPT_SUFFIXES := $(EXTENSION_SCRIPT_SUFFIXES) update_bootloader.sh
 endif
 
 
@@ -104,32 +98,20 @@ $(STATEDIR)/ct-board-specific-extensions.targetinstall:
 	@$(call install_fixup, ct-board-specific-extensions,SECTION,base)
 	@$(call install_fixup, ct-board-specific-extensions,AUTHOR,"<Andrej.Gantvorg@wago.com>")
 	@$(call install_fixup, ct-board-specific-extensions,DESCRIPTION,missing)
+
 	@$(call install_alternative, ct-board-specific-extensions, 0, 0, 0644, /etc/config-tools/board_specific_defines)
 	@$(call install_replace, ct-board-specific-extensions, /etc/config-tools/board_specific_defines, @CT_EXTENSION_PREFIX@, $(PTXCONF_CT_EXTENSION_PREFIX))
 
-	@$(call install_copy, ct-board-specific-extensions, 0, 0, 0755, $(CT_BOARD_SPECIFIC_SD_CHECK_SIZE_SCRIPT), /usr/sbin/$(PTXCONF_CT_EXTENSION_PREFIX)_sd_check_size.sh)
-
-	@for suffix in $(EXTENSION_SCRIPT_SUFFIXES); do \
+	@$(foreach script, $(EXTENSION_SCRIPT_SUFFIXES), \
 		$(call install_copy, ct-board-specific-extensions, 0, 0, 0755, \
-			$(CT_BOARD_SPECIFIC_EXTENSIONS_SCRIPT_DIR)/$(PTXCONF_CT_EXTENSION_PREFIX)_$$suffix, \
-			/usr/sbin/$(PTXCONF_CT_EXTENSION_PREFIX)_$$suffix); \
-	done
-
-ifdef PTXCONF_CT_CONFIG_RS232
-	@$(call install_copy, ct-board-specific-extensions, 0, 0, 0755, \
-		$(CT_BOARD_SPECIFIC_EXTENSIONS_SCRIPT_DIR)/$(PTXCONF_CT_EXTENSION_PREFIX)_config_rs232.sh, \
-		/usr/sbin/$(PTXCONF_CT_EXTENSION_PREFIX)_config_rs232.sh)
-endif
-
-ifdef PTXCONF_CT_FEATURE_UPDATE_BOOTLOADER_ON_TARGET
-	@$(call install_copy, ct-board-specific-extensions, 0, 0, 0755, \
-            $(CT_BOARD_SPECIFIC_EXTENSIONS_SCRIPT_DIR)/$(PTXCONF_CT_EXTENSION_PREFIX)_update_bootloader.sh, \
-            /usr/sbin/$(PTXCONF_CT_EXTENSION_PREFIX)_update_bootloader.sh)
-
-endif
+			$(call ptx/get-alternative, projectroot, /usr/sbin/$(script)), /usr/sbin/$(PTXCONF_CT_EXTENSION_PREFIX)_$(script) \
+		); \
+		$(call install_replace, ct-board-specific-extensions, /usr/sbin/$(PTXCONF_CT_EXTENSION_PREFIX)_$(script), \
+			@CT_EXTENSION_PREFIX@, $(PTXCONF_CT_EXTENSION_PREFIX) \
+		); \
+	)
 
 	@$(call install_finish, ct-board-specific-extensions)
-
 	@$(call touch)
 
 # ----------------------------------------------------------------------------

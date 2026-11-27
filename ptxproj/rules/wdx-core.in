@@ -6,6 +6,7 @@ config WDX_CORE
 	prompt "WAGO Parameter Service (WDx) Core"
 	select HOST_CMAKE
 	select LIBCOMMONHEADER
+	select LIBWSTD
 	select NLOHMANN_JSON
 	help
 	  WAGO Parameter Service common core library.

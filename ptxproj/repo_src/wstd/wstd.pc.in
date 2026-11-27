@@ -1,0 +1,12 @@
+prefix="${pcfiledir}/../.."
+exec_prefix="${prefix}"
+libdir="${prefix}/lib"
+includedir="${prefix}/include"
+
+Name: wstd 
+Description: @PROJECT_DESCRIPTION@
+Version: @PROJECT_VERSION@
+Requires: 
+Requires.private: 
+Cflags: -I"${includedir}"
+Libs: -L"${libdir}" -Wl,-Bstatic -lwstd -Wl,-Bdynamic

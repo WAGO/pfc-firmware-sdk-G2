@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,12 +16,16 @@
 #include "wago/wdx/wdmm/parameter_definition_owner.hpp"
 #include "wago/wdx/wdmm/feature_definition.hpp"
 
+#include <wc/structuring.h>
+
 namespace wago {
 namespace wdx {
 inline namespace wdmm {
 
 struct class_definition : public parameter_definition_owner
 {
+    WC_DEFAULT_FIVE(class_definition, override)
+
     std::string base_path;
     parameter_id_t base_id = 0;
     bool is_dynamic = false;
@@ -34,17 +38,18 @@ struct class_definition : public parameter_definition_owner
     std::shared_ptr<parameter_definition> instantiations_parameter; // pseudo-parameter-definition for representing the instantiations of this class
 
     using parameter_definition_owner::parameter_definition_owner;
-    class_definition(           class_definition const  &other) = default;
-    class_definition& operator=(class_definition const  &other) = default;
-    class_definition(           class_definition       &&other) = default;
-    class_definition& operator=(class_definition       &&other) = default;
-    ~class_definition() noexcept override                       = default;
 
     bool is_part_of(class_definition const &upper);
+
+    bool is_base() const
+    {
+        return includes.empty();
+    }
 
     static void build_instantiations_parameter(std::shared_ptr<class_definition> class_def)
     {
         class_def->instantiations_parameter               = std::make_shared<parameter_definition>();
+        class_def->instantiations_parameter->is_beta      = class_def->is_beta;
         class_def->instantiations_parameter->id           = class_def->base_id;
         class_def->instantiations_parameter->path         = class_def->base_path;
         class_def->instantiations_parameter->value_type   = parameter_value_types::instantiations;

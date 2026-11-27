@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -30,12 +30,14 @@
 namespace wago {
 namespace authserv {
 
-class token_handler
+class token_handler final
 {
 public:
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(token_handler)
     explicit token_handler(settings_store_i &settings_store);
 
     ~token_handler() noexcept;
+
     std::string build_token(      std::string const &payload);
     std::string get_token_payload(std::string const &token);
 

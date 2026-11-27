@@ -67,7 +67,7 @@ public:
                                                       std::string const &file_suffix,
                                                       std::string       &result_file_path) = 0;
     virtual void delete_old_temp_files(std::string const &file_path_prefix,
-                                       std::string const &file_suffix) = 0;
+                                       std::string const &file_suffix) noexcept = 0;
     virtual int fchmod(file_descriptor fd,
                        mode_t          mode) noexcept = 0;
     virtual int fchown(file_descriptor fd,

@@ -76,14 +76,6 @@ public:
     parameter_id_t                             param_id = 42;
     std::function<mock_file_provider_factory>  file_provider_factory_mock;
 
-    struct Deleter
-    {
-        //Called by unique_ptr to destroy/free the Resource
-        void operator()(mock_file_provider_extended*)
-        {
-        }
-    };
-
     void SetUp() override
     {
         backend_mock.set_default_expectations();

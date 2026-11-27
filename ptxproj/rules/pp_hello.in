@@ -1,0 +1,14 @@
+## SECTION=wago_specific_paramprovider
+
+config PP_HELLO
+	bool
+	select HOST_CT_BUILD
+	select GOOGLETEST
+	select WDX_CORE
+	select WDX_CORE_TEST_LIB
+	select WDX_LINUX
+	select WDX_LINUX_CLIENT_LIB
+	select LIBCOMMONHEADER
+	prompt "pp_hello"
+	help
+	  Example multi provider pp_hello.

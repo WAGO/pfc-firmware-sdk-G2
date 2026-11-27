@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -20,8 +20,11 @@
 //------------------------------------------------------------------------------
 // include files
 //------------------------------------------------------------------------------
+#include <cstdint>
 #include <string>
 #include <memory>
+
+#include <wc/structuring.h>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -32,9 +35,10 @@ namespace linuxos {
 namespace serv {
 namespace auth {
 
-class token_handler
+class token_handler final
 {
 public:
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(token_handler)
     explicit token_handler(uint32_t const key_lifetime_s);
     ~token_handler() noexcept;
 

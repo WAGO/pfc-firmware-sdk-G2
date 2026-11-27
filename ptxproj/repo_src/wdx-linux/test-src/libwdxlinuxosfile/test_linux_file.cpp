@@ -37,6 +37,7 @@
 #include "linux_file.hpp"
 #include "mocks/mock_filemanagement.hpp"
 #include <gtest/gtest.h>
+#include <ostream>
 #include <unistd.h>
 
 //------------------------------------------------------------------------------
@@ -100,6 +101,22 @@ struct linux_file_fixture_params {
         return params;
     }
 };
+
+void PrintTo(linux_file_fixture_params const & value, std::ostream * os)
+{
+    *os << "linux_file_fixture_params{"
+        << "file_path='" << (value.file_path != nullptr ? value.file_path : "<null>") << "', "
+        << "no_empty_file_on_disk=" << (value.no_empty_file_on_disk ? "true" : "false") << ", "
+        << "keep_file_open=" << (value.keep_file_open ? "true" : "false") << ", "
+        << "writable=" << (value.writable ? "true" : "false") << ", "
+        << "file_capacity=" << value.file_capacity << ", "
+        << "file_mode=" << value.file_mode << ", "
+        << "file_owner='" << (value.file_owner != nullptr ? value.file_owner : "<null>") << "', "
+        << "file_owner_id=" << value.file_owner_id << ", "
+        << "file_group_id=" << value.file_group_id
+        << "}";
+}
+
 class linux_file_fixture : public ::testing::TestWithParam<linux_file_fixture_params>
 {
 public:
@@ -153,6 +170,12 @@ public:
     {
         return test_params.writable 
             && ((test_params.file_capacity > 0) || (!test_params.no_empty_file_on_disk));
+    }
+
+    void expect_temp_file_to_be_cleaned()
+    {
+        EXPECT_CALL(file_mgmt_mock, delete_old_temp_files(::testing::StrEq(test_params.file_path), ::testing::StrEq(".tmp")))
+            .Times(Exactly(1));
     }
 
     void expect_temp_file_to_be_created()
@@ -211,9 +234,11 @@ public:
     }
 };
 
-TEST_P(linux_file_fixture, construct_delete) {
+TEST_P(linux_file_fixture, construct_delete)
+{
     if (should_create_temp_file())
     {
+        expect_temp_file_to_be_cleaned();
         expect_temp_file_to_be_created();
         expect_temp_file_to_be_removed();
     }
@@ -223,7 +248,8 @@ TEST_P(linux_file_fixture, construct_delete) {
     }
 }
 
-TEST_P(linux_file_fixture, get_file_size) {
+TEST_P(linux_file_fixture, get_file_size)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -247,7 +273,8 @@ TEST_P(linux_file_fixture, get_file_size) {
     }
 }
 
-TEST_P(linux_file_fixture, get_file_size_throws_when_stat_fails) {
+TEST_P(linux_file_fixture, get_file_size_throws_when_stat_fails)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -271,7 +298,8 @@ TEST_P(linux_file_fixture, get_file_size_throws_when_stat_fails) {
     }
 }
 
-TEST_P(linux_file_fixture, read) {
+TEST_P(linux_file_fixture, read)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -326,7 +354,8 @@ TEST_P(linux_file_fixture, read) {
     }
 }
 
-TEST_P(linux_file_fixture, read_not_existing_file) {
+TEST_P(linux_file_fixture, read_not_existing_file)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -360,7 +389,8 @@ TEST_P(linux_file_fixture, read_not_existing_file) {
 }
 
 
-TEST_P(linux_file_fixture, write) {
+TEST_P(linux_file_fixture, write)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -404,7 +434,8 @@ TEST_P(linux_file_fixture, write) {
     }
 }
 
-TEST_P(linux_file_fixture, write_and_store) {
+TEST_P(linux_file_fixture, write_and_store)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -497,7 +528,8 @@ TEST_P(linux_file_fixture, write_and_store) {
     }
 }
 
-TEST_P(linux_file_fixture, get_write_file_size) {
+TEST_P(linux_file_fixture, get_write_file_size)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -538,7 +570,8 @@ TEST_P(linux_file_fixture, get_write_file_size) {
     }
 }
 
-TEST_P(linux_file_fixture, read_write_file) {
+TEST_P(linux_file_fixture, read_write_file)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();
@@ -591,7 +624,8 @@ TEST_P(linux_file_fixture, read_write_file) {
     }
 }
 
-TEST_P(linux_file_fixture, get_write_file_fd) {
+TEST_P(linux_file_fixture, get_write_file_fd)
+{
     if (should_create_temp_file())
     {
         expect_temp_file_to_be_created();

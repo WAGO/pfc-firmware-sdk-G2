@@ -1,117 +1,119 @@
 # WDx Core
 
-## Bibliotheken
+## Jenkins build status
 
-In diesem Projekt werden plattform-unabhängige Bibliotheken entwickelt und bereitgestellt:
+[![Build Status](https://aut-jenkins.wago.local/jenkins/buildStatus/icon?job=firmware%2Fwdx%2Fcore%2Fmain&&style=plastic&subject=%23${buildId}%20took%20${duration})](https://aut-jenkins.wago.local/jenkins/job/firmware/job/wdx/job/core/)
+
+---
+
+## Libraries
+
+This project develops and provides platform-independent libraries:
 
 ### WDx-Core `libwdxcore`
 
-Die zentrale Implenentierung des WDx-Dienstes. Sie gilt als Ausgangsbasis für Integrationen in Firmware-Plattformen.
+The central implementation of the WDx service. It serves as the foundation for integrations into firmware platforms.
 
-Hier sind unter anderem die allgemeinen WDx-Schnittstellen `parameter_service_frontend_i` `parameter_service_backend_i` implementiert, sowie die Schnittstellen `parameter_provider_i` und `file_provider` definiert.
+Among other things, the general WDx interfaces `parameter_service_frontend_i` and `parameter_service_backend_i` are implemented here, as well as the interfaces `parameter_provider_i` and `file_provider` are defined.
 
 ### WDx-Test `libwdxtest`
 
-In dieser Bibliothek sind Hilfsfunktionen, -implementierungen und Mocks enthalten, die bei der
-Erstellung von Unittests im Kontext der WDx-Entwicklung (z.B. Parameterprovider) unterstützen können.
+This library contains helper functions, implementations, and mocks that can support the
+creation of unit tests in the context of WDx development (e.g., parameter providers).
 
 ### WDx-WDA `libwdxwda`
 
-Bibliothek, welche die Implementierung der WDA REST-API enthält. Sie definiert Schnittstellen, welche
-Firmware-spezifisch implementiert werden müssen, zum Beispiel solche um die API an einen tatsächlichen Webserver anzubinden.
+Library that contains the implementation of the WDA REST API. It defines interfaces that
+must be implemented firmware-specifically, for example, those for binding the API to an actual web server.
 
-## Entwickeln, Bauen und Testen
+## Developing, Building, and Testing
 
-Das Projekt ist ein Cmake-Projekt, welches eine Umgebung mit folgenden Tools und bibliotheken voraussetzt:
+The project is a CMake project that requires an environment with the following tools and libraries:
 
-- CMake in der benötigten Version (siehe CMakeLists.txt)
-- googletest 1.8 (nur wenn Unittests gebaut werden sollen; kann abgeschaltet werden)
-- Weitere Abhängigkeiten werden während des CMake-Builds via FetchContent bezogen, wenn so konfiguriert. Ansonsten werden sie ebenfalls vorausgesetzt:
+- CMake in the required version (see CMakeLists.txt)
+- googletest 1.8 (only if unit tests should be built; can be disabled)
+- Additional dependencies are obtained during the CMake build via FetchContent, if configured that way. Otherwise, they are also required:
   - [common-header](https://svgithub01001.wago.local/BU-Automation/common-header/)
+  - [pfc-wstd](https://svgithub01001.wago.local/BU-Automation/pfc-wstd/)
   - [nlohmann_json](https://github.com/nlohmann/json)
 
-### Devcontainer
+### VS Code Configuration
 
-Um in diesem Repository zu arbeiten, sind **Devcontainer** vorgesehen. Die entsprechende Vorbereitung sollte VS Code automatisch erkennen und entsprechend vorschlagen, in einen Devcontainer zu wechseln. Dafür ist die Erweiterung **Dev Containers** notwendig, welche, falls noch nicht installiert, automatisch von VS Code vorgeschlagen werden sollte. Innerhalb des Devcontainers sind alle Abhängigkeiten vorhanden, so dass das Projekt gebaut und getestet werden kann.
+For development in VS Code, the following CMake configuration arguments should be set in `.vscode/settings.json`:
 
-#### Vorbedingungen
-
-Im Laufe des Builds versucht dieses Repository Artefakte aus dem Artifactory hertunerzuladen. Dazu benötgigt es Berechtigungen. Diese werden über den Mechanismus einer **.netrc** gegeben. Dazu muss der Nutzer in seinem **Homeverzeichnis** ein File mit dem Namen **.netrc** anlegen, mit folgendem Inhalt:
-
-``` bash
-machine artifactory.wago.local password <artifactory-key>
+```json
+"cmake.configureArgs": [
+    "-DFETCHCONTENT_SOURCE_DIR_COMMON-HEADER=${workspaceFolder}/../common-header",
+    "-DFETCHCONTENT_SOURCE_DIR_PFC-WSTD=${workspaceFolder}/../pfc-wstd"
+]
 ```
 
-Der weiter unten beschriebene Devcontainer reicht diese Datei durch. Somit bekommt auch der Container die Berechtigungen.
-
-#### Änderungen
-
-Sind Änderungen an zum Beispiel der Docker Umgebung notwendig, geschehen diese nicht innerhalb der Dockerfiles. Um weitere apt Pakete hinzuzufügen, editiert man eine Liste in dem Dokument **tools &rarr; setup &rarr; debian &rarr; ubuntu_focal-packages.txt**. Ähnliches gilt für Snaps, PPAs und Zertifikate.
+This configuration instructs CMake to use the e.g. `common-header` repository from the adjacent directory, instead of downloading it via FetchContent. This speeds up the build process and enables local changes to `common-header` during development.
 
 ## Workflow
 
-### auf der Konsole
+### On the Console
 
-#### Tests ausführen
+#### Running Tests
 
 ```text
 cmake -B build/debug -DCMAKE_BUILD_TYPE=Debug && \
 cmake --build build/debug --target check
 ```
 
-#### Code Coverage bestimmen
+#### Determining Code Coverage
 
 ```text
 cmake -B build/coverage -DCMAKE_BUILD_TYPE=Debug -DWITH_COVERAGE=yes && \
 cmake --build build/coverage --target check
 ```
 
-Dieser Aufruf weist GCC an, die Binarys mit Code zum Bestimmen der Coverage ([gcov]) zu instrumentieren. Beim Compilieren wird zu jedem Objectfile eine zusätzliche Datei mit der Endung `.gcno`, später bei der Ausführung eine weitere mit der Endung `.gcda` erzeugt.  
-Der Inhalt der `.gcda` Dateien kann in VS Code dargestellt werden, z.B. mit der Extension [Gcov Viewer]. Diese Extension wird über die im Ordner `.devcontainer` abgelegte Konfiguration beim Erstellen eines neuen Containers automatisch installiert. Beim erneuten Betreten einer bereits erstellten Umgebung wird diese Erweiterung zur Installation vorgeschlagen (siehe `.vscode/extensions.json`).
+This command instructs GCC to instrument the binaries with code for determining coverage ([gcov]). During compilation, an additional file with the extension `.gcno` is created for each object file, and later during execution, another file with the extension `.gcda` is generated.  
+The content of the `.gcda` files can be displayed in VS Code, e.g., with the extension [Gcov Viewer]. This extension is suggested for installation (see `.vscode/extensions.json`).
 
-Wenn eine Quellcodedatei im Editor geöffnet ist, kann mit `Strg+Umsch+P` und `GCov Viewer: Show` die Coverage im Quellcodeeditor angezeigt werden. Durchlaufene Branches werden grün, nicht durchlaufene rot und nur teilweise durchlaufene Entscheidungen gelb angezeigt.  
-Nach einer erneuten Ausführung der Tests muss die Anzeige mit `Gcov Viewer: Reload` manuell aktualisiert werden.  
+When a source code file is opened in the editor, the coverage can be displayed in the source code editor with `Ctrl+Shift+P` and `GCov Viewer: Show`. Executed branches are shown in green, non-executed ones in red, and partially executed decisions in yellow.  
+After re-running the tests, the display must be manually updated with `Gcov Viewer: Reload`.  
 
-> [!NOTE] inkrementelle Abdeckung
+> [!NOTE] incremental coverage
 >
-> Das Bestimmen der Abdeckung geschieht inkrementell, d.h. die Zähler für die Zeilendurchläufe steigen bei jedem Programmlauf.  
-> Wenn die Codeabdeckung für einen einzelnen Durchlauf bestimmt werden soll, müssen zunächst die alten Abdeckungsdaten gelöscht werden:
+> Coverage determination is incremental, meaning the counters for line executions increase with each program run.  
+> If code coverage for a single run should be determined, the old coverage data must first be deleted:
 > `find -name '*.gcda' -delete`
 
-##### Coverage für einen einzelnen Test bestimmen
+##### Determining Coverage for a Single Test
 
-Durch die Vorgabe von `GTEST_FILTER` können einzelne Tests ausgeführt werden.
+By specifying `GTEST_FILTER`, individual tests can be executed.
 
 ```text
 cmake -B build/coverage -DCMAKE_BUILD_TYPE=Debug -DWITH_COVERAGE=yes && \
 GTEST_FILTER=parameter_value_test.create_uint8 cmake --build build/coverage --target check
 ```
 
-#### Code Coverage Report erstellen
+#### Creating Code Coverage Report
 
-Das zusätzliche Build Target `coverage` kann verwendet werden, um nach dem Ausführen der instrumentierten Tests aus den Coveragedateien einen HTML- sowie einen XML-(Cobertura-)Report zu erstellen:
+The additional build target `coverage` can be used to create an HTML as well as an XML (Cobertura) report from the coverage files after running the instrumented tests:
 
 ```text
 cmake -B build/coverage -DCMAKE_BUILD_TYPE=Debug -DWITH_COVERAGE=yes && \
 cmake --build build/coverage --target coverage
 ```
 
-> [!NOTE] absolute Abdeckung
+> [!NOTE] absolute coverage
 >
-> Das Bestimmen der Abdeckungsreports geschieht _nicht_ inkrementell, d.h. die Zähler für die Zeilendurchläufe repräsentieren hier einen einzelnen Programmlauf.  
-> (Der durch das Target `coverage` definierte Ablauf löscht die gcda-Dateien vor der Ausführung des Testexecutables.)
+> Coverage report determination is _not_ incremental, meaning the counters for line executions represent a single program run here.  
+> (The process defined by the `coverage` target deletes the gcda files before executing the test executable.)
 
-* Die XML-Datei wird verwendet, um die Gesamtcoverage auf Jenkins anzuzeigen. Der Inhalt dieser Datei kann z.B. mit _[Coverage Gutters]: Display Coverage_ angezeigt werden.
-* Die HTML-Datei kann z.B. mit _[Coverage Gutters]: Preview Coverage Report_ angezeigt werden.
-* Alternativ kann die Extension [Live Preview] verwendet werden.
+* The XML file is used to display the overall coverage on Jenkins. The content of this file can be displayed, for example, with _[Coverage Gutters]: Display Coverage_.
+* The HTML file can be displayed, for example, with _[Coverage Gutters]: Preview Coverage Report_.
+* Alternatively, the extension [Live Preview] can be used.
 
-### Ausführen der Tests in VS Code
+### Running Tests in VS Code
 
-tbc.
+TBC.
 
-## Bauen wie auf dem Buildserver
+## Building like on the Build Server
 
-### Bau
+### Build
 
 ``` bash
 docker buildx bake -f docker-bake.hcl -f .env build
@@ -129,19 +131,19 @@ docker buildx bake -f docker-bake.hcl -f .env test
 docker buildx bake -f docker-bake.hcl -f .env coverage
 ```
 
-### Dist (nur Erzeugung von source-Package)
+### Dist (only source package creation)
 
 ``` bash
 docker buildx bake -f docker-bake.hcl -f .env dist
 ```
 
-### Bauen mit lokaler nlohmann, abgelegt unter external_libs
+### Building with local nlohmann, stored under external_libs
 
 ``` bash
 docker buildx bake -f docker-bake.hcl -f .env build --set *.args.LOCAL_NLOHMANN=ON
 ```
 
-### Testen mit lokalen gtest, abgelegt unter external_libs
+### Testing with local gtest, stored under external_libs
 
 ``` bash
 docker buildx bake -f docker-bake.hcl -f .env test --set *.args.LOCAL_GTEST=ON
@@ -149,19 +151,19 @@ docker buildx bake -f docker-bake.hcl -f .env test --set *.args.LOCAL_GTEST=ON
 
 ## Jenkins
 
-### Ablauf des Buildjobs
+### Build Job Process
 
-Auch auf dem Jenkins werden die beschriebenen Container zum Bauen und Testen genutzt.
+The described containers are also used on Jenkins for building and testing.
 
-Dafür gibt es in der Jenkins-Bibliothek ein eigenes bakeProject.
+There is a dedicated bakeProject in the Jenkins library for this purpose.
 
-Der Buildjobs ist nun Multibranch-fähig: [Jenkins WDx Core Jobs](https://svli01003.wago.local/jenkins/job/firmware/job/wdx/job/core/)
+The build job is now multibranch-capable: [Jenkins WDx Core Jobs](https://svli01003.wago.local/jenkins/job/firmware/job/wdx/job/core/)
 
-Er baut somit alle Branches, PRs und Tags.
+It therefore builds all branches, PRs, and tags.
 
-Alles außer Tags wird beim Deployen des Source-Paketes mit einer snapshot-ID versehen, um Eindeutigkeit herzustellen.
+Everything except tags is given a snapshot ID when deploying the source package to ensure uniqueness.
 
-Bei Tags wird diese ID entfernt, das Paket wird einmalig in der definierten Version abgelegt.
+For tags, this ID is removed, and the package is stored once in the defined version.
 
 ## Changelog
 
@@ -865,9 +867,9 @@ Bei Tags wird diese ID entfernt, das Paket wird einmalig in der definierten Vers
 * Device-Pfad is nun {deviceCollection}-{slot} statt {deviceCollection}/{slot}
 * Code-Dokumentation für IParameterServiceBackend und IParameterProvider komplett (als nächstes kommt das IParameterServiceFrontend)
 
-## Dieses Projekt ist cross-kompilierbar
+## This Project is Cross-Compilable
 
-Es verwendet CMake für die Kompatibilität mit verschiedenen Umgebungen.
+It uses CMake for compatibility with different environments.
 
 [//]: <> (List of references)
 

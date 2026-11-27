@@ -35,9 +35,9 @@
 //------------------------------------------------------------------------------
 #include "http/secure_handler.hpp"
 #include "http/head_response.hpp"
-
 #include "mocks/mock_request.hpp"
 #include "mocks/mock_request_handler.hpp"
+#include "common/log.hpp"
 
 #include <gtest/gtest.h>
 
@@ -65,6 +65,7 @@ protected:
 protected:
     virtual void SetUp() override
     {
+        current_log_mode = lax;
         request_mock->set_default_expectations();
     }
 

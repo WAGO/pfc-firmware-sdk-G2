@@ -261,7 +261,7 @@ liboslinux_la_LDFLAGS = -lpthread -lrt
 
 # Compiler options. Here we are adding the include directory
 # to be searched for headers included in the source code.
-liboslinux_la_CPPFLAGS = -I$(top_srcdir)/include -pthread -D_GNU_SOURCE -Wall -Wextra -Werror -std=c99 -g3
+liboslinux_la_CPPFLAGS = -I$(top_srcdir)/include -pthread -D_GNU_SOURCE -Wall -Wextra -Werror -Wno-error=sign-compare -std=c99 -g3
 all: all-am
 
 .SUFFIXES:

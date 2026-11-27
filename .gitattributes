@@ -3,3 +3,5 @@ ptxproj/src/rootlesskit-dep-2.0.2.tar.gz filter=lfs diff=lfs merge=lfs -text
 ptxproj/configs/wago-pfcXXX/packages/libbacnetstack_rev25_3.3.12_armhf.tgz filter=lfs diff=lfs merge=lfs -text
 ptxproj/src/boost_1_83_0.tar.bz2 filter=lfs diff=lfs merge=lfs -text
 ptxproj/src/go1.21.8.linux-amd64.tar.gz filter=lfs diff=lfs merge=lfs -text
+ptxproj/configs/wago-pfcXXX/packages/libbacnetstack_rev26_4.1.3_armhf.tgz filter=lfs diff=lfs merge=lfs -text
+ptxproj/src/openssl-3.6.5.tar.gz filter=lfs diff=lfs merge=lfs -text

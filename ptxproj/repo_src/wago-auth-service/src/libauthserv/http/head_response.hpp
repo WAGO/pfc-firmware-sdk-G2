@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -40,6 +40,10 @@ public:
     explicit head_response(http_status_code const status_code);
     head_response(http_status_code const status_code,
                   headermap              response_header);
+    head_response(head_response const &) = default;
+    head_response& operator=(head_response const &) = delete;
+    head_response(head_response&&) noexcept = default;
+    head_response& operator=(head_response&&) noexcept = delete;
     ~head_response() noexcept override;
 
     http_status_code         get_status_code()     const override;

@@ -1,0 +1,83 @@
+#!/usr/bin/env bash
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) 2026 WAGO Kontakttechnik GmbH & Co. KG
+
+#-----------------------------------------------------------------------------#
+# Script:   /etc/config-tools/wbm-groups
+#
+# Brief:    Return list of supported WBM groups as JSON.
+#           Groups are defined in wbm-lib.sh (SUPPORTED_GROUPS).
+#
+# Author:   WAGO Kontakttechnik GmbH & Co. KG
+#-----------------------------------------------------------------------------#
+
+# load general definitions and functions
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+  echo "config_tool_lib missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/config_tool_lib
+
+if [ ! -f "/etc/config-tools/wbm-lib.sh" ]; then
+  echo "wbm-lib.sh missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/wbm-lib.sh
+
+set -o errexit
+set -o errtrace
+set -o nounset
+set -o pipefail
+
+
+#-------------- functions ------------------------#
+
+
+function build_groups_json
+{
+  local groups_str
+  # shellcheck disable=SC2154
+  printf -v groups_str '"%s",' "${SUPPORTED_GROUPS[@]}"
+  printf '[%s]\n' "${groups_str%,}"
+}
+
+
+function show_help
+{
+  echo
+  echo "* Return list of supported WBM groups as JSON *"
+  echo
+  echo "Usage: wbm-groups"
+  echo
+  echo "Output: JSON array of supported group name strings."
+  echo ""
+  echo "Example: $(build_groups_json)"
+  echo
+}
+
+
+#-------------- main-programm ------------------------#
+
+
+function main
+{
+  if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    show_help
+    # shellcheck disable=SC2154
+    exit "${SUCCESS}"
+  fi
+
+  build_groups_json
+
+  # shellcheck disable=SC2154
+  exit "${SUCCESS}"
+}
+
+main "$@"

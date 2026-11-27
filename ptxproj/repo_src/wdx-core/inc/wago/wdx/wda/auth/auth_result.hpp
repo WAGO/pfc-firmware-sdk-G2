@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2021-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -32,7 +32,7 @@ namespace wdx {
 namespace wda {
 namespace auth {
 
-struct auth_result
+struct auth_result final
 {
     std::string user_name;
     bool        success          = false;

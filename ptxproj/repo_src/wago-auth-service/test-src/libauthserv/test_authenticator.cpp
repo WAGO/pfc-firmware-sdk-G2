@@ -256,7 +256,8 @@ TEST_F(authenticator_fixture, no_auth_data)
 
     EXPECT_FALSE( auth->has_form_auth_data(*test_request));
     EXPECT_THROW({
-        try {
+        try
+        {
             auth->authenticate( *test_request, default_scopes);
         }
         catch( const http::http_exception &e)
@@ -265,48 +266,6 @@ TEST_F(authenticator_fixture, no_auth_data)
             throw;
         }
     }, http::http_exception);
-}
-
-TEST_F(authenticator_fixture, legacy_new_password_param)
-{
-    // Create the request
-    auto test_request = std::make_unique<mock_request>();
-    test_request->set_default_expectations();
-
-    EXPECT_CALL(*test_request, has_http_header(::testing::StrCaseEq("Authorization")))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return(false));
-
-    EXPECT_CALL(*test_request, has_form_parameter(::testing::StrCaseEq("username")))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return(true));
-
-    EXPECT_CALL(*test_request, get_form_parameter(::testing::StrCaseEq("username"), true))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return("admin"));
-
-    EXPECT_CALL(*test_request, has_form_parameter(::testing::StrCaseEq("password")))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return(true));
-
-    EXPECT_CALL(*test_request, get_form_parameter(::testing::StrCaseEq("password"), true))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return("wago"));
-
-    EXPECT_CALL(*test_request, has_form_parameter(::testing::StrCaseEq("new_password")))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return(false));
-
-    EXPECT_CALL(*test_request, has_form_parameter(::testing::StrCaseEq("new-password")))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return(true));
-
-    EXPECT_CALL(*test_request, get_form_parameter(::testing::StrCaseEq("new-password"), true))
-        .Times(AnyNumber())
-        .WillRepeatedly(Return("wago"));
-
-    EXPECT_TRUE( auth->has_form_password_change_data(*test_request));
-    auth->password_change(*test_request);
 }
 
 // Form authentication

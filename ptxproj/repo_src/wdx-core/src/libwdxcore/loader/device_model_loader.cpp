@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -29,108 +29,7 @@ using namespace wago::wdx::wdmm;
 
 namespace wago {
 namespace wdx {
-namespace wdmm {
-
-template <typename T>
-void fill_type_and_rank(T *p, json const &node)
-{
-    if(node.contains("Type"))
-    {
-        string const &type = node.at("Type").get<string>();
-        if(type == "Boolean")
-        {
-            p->value_type = parameter_value_types::boolean;
-        }
-        else if(type == "String")
-        {
-            p->value_type = parameter_value_types::string;
-        }
-        else if(type == "Float32")
-        {
-            p->value_type = parameter_value_types::float32;
-        }
-        else if(type == "Float64")
-        {
-            p->value_type = parameter_value_types::float64;
-        }
-        else if(type == "Bytes")
-        {
-            p->value_type = parameter_value_types::bytes;
-        }
-        else if(type == "UInt8")
-        {
-            p->value_type = parameter_value_types::uint8;
-        }
-        else if(type == "UInt16")
-        {
-            p->value_type = parameter_value_types::uint16;
-        }
-        else if(type == "UInt32")
-        {
-            p->value_type = parameter_value_types::uint32;
-        }
-        else if(type == "UInt64")
-        {
-            p->value_type = parameter_value_types::uint64;
-        }
-        else if(type == "Int8")
-        {
-            p->value_type = parameter_value_types::int8;
-        }
-        else if(type == "Int16")
-        {
-            p->value_type = parameter_value_types::int16;
-        }
-        else if(type == "Int32")
-        {
-            p->value_type = parameter_value_types::int32;
-        }
-        else if(type == "Int64")
-        {
-            p->value_type = parameter_value_types::int64;
-        }
-        else if(type == "InstanceRef")
-        {
-            p->value_type = parameter_value_types::instance_ref;
-        }
-        else if(type == "InstanceIdentityRef")
-        {
-            p->value_type = parameter_value_types::instance_identity_ref;
-        }
-        else if(type == "Enum")
-        {
-            p->value_type = parameter_value_types::enum_member;
-        }
-        else if(type == "Method")
-        {
-            p->value_type = parameter_value_types::method;
-        }
-        else if(type == "FileID")
-        {
-            p->value_type = parameter_value_types::file_id;
-        }
-        else if(type == "IPv4Address")
-        {
-            p->value_type = parameter_value_types::ipv4address;
-        }
-        else if(type == "Instantiations")
-        {
-            throw parameter_exception(status_codes::device_model_parse_error, "parameter_value_types::instantiations should not be used directly in definitions.");
-        }
-        else
-        {
-            p->value_type = parameter_value_types::unknown;
-        }
-    }
-    if(node.contains("Rank"))
-    {
-        auto const &r = node.at("Rank");
-        if(r.is_string() && r == "Array")
-        {
-            p->value_rank = parameter_value_rank::array;
-        }
-    }
-}
+inline namespace wdmm {
 
 method_argument_definition device_model_loader::parse_method_argument_definition(json const &node)
 {
@@ -139,19 +38,20 @@ method_argument_definition device_model_loader::parse_method_argument_definition
     {
         m.name = node.at("Name").get<string>();
     }
-    fill_type_and_rank<method_argument_definition>(&m, node);
+    parse_base_attributes(&m, node);
+    m.validation = parse_validation_attributes(node);
+    if(node.contains("Optional"))
+    {
+        // method output argument
+        m.optional = node.at("Optional").get<bool>();
+    }
     if(node.contains("DefaultValue"))
     {
+        // method input argument
         m.default_value = parameter_value::create_with_unknown_type(node.at("DefaultValue").dump());
+        m.optional = true;
     }
-    if(node.contains("Enum"))
-    {
-        m.enum_name = node.at("Enum").get<string>();
-    }
-    if(node.contains("RefClass"))
-    {
-        m.ref_classes = {node.at("RefClass").get<string>()};
-    }
+
     return m;
 }
 
@@ -173,7 +73,7 @@ shared_ptr<parameter_definition> device_model_loader::create_parameter_definitio
     p->feature_def = owner_feature;
     p->class_def = owner_class;
 
-    fill_type_and_rank<parameter_definition>(p.get(), node);
+    parse_base_attributes(p.get(), node);
 
     if(p->value_type == parameter_value_types::method)
     {
@@ -212,17 +112,9 @@ shared_ptr<parameter_definition> device_model_loader::create_parameter_definitio
         {
             p->instance_key = node.at("InstanceKey").get<bool>();
         }
-        if(node.contains("Enum"))
+        if(node.contains("ProcessVariable"))
         {
-            p->enum_name = node.at("Enum").get<string>();
-        }
-        if(node.contains("RefClass"))
-        {
-            p->ref_classes = {node.at("RefClass").get<string>()};
-        }
-        if(node.contains("RefClasses"))
-        {
-            p->ref_classes = node.at("RefClasses").get<vector<string>>();
+            p->is_process_variable = node.at("ProcessVariable").get<bool>();
         }
             
         p->overrideables = parse_overrideable_attributes(node);
@@ -268,6 +160,10 @@ shared_ptr<class_definition> device_model_loader::create_class_definition(json c
     auto c = make_shared<class_definition>();
 
     fill_definition(c, node, nullptr, c);
+    if(node.contains("Beta"))
+    {
+        c->is_beta = node.at("Beta").get<bool>();
+    }
     if(node.contains("BasePath"))
     {
         c->base_path = node.at("BasePath").get<string>();

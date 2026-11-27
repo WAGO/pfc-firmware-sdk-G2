@@ -3,9 +3,9 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
-// This file is part of project wdx-linux.
+// This file is part of project daemon-utils.
 //
-// Copyright (c) 2021-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -13,6 +13,7 @@
 ///  \brief    WAGO Parameter Service implementation of common trace function.
 ///
 ///  \author   PEn: WAGO GmbH & Co. KG
+///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------
@@ -200,7 +201,15 @@ tracer_i * get_kernel_tracer()
 {
     if(::g_kernel_tracer == nullptr)
     {
-        ::g_kernel_tracer = std::make_unique<kernel_tracer>(false);
+        // Gracefully handle unavailable kernel tracing (e.g. insufficient permissions, debugfs not mounted)
+        try
+        {
+            ::g_kernel_tracer = std::make_unique<kernel_tracer>(false);
+        }
+        catch(std::runtime_error const &)
+        {
+            return nullptr;
+        }
     }
     return ::g_kernel_tracer.get();
 }
@@ -209,7 +218,15 @@ tracer_i * get_passive_kernel_tracer()
 {
     if(::g_passive_kernel_tracer == nullptr)
     {
-        ::g_passive_kernel_tracer = std::make_unique<kernel_tracer>(true);
+        // Gracefully handle unavailable kernel tracing (e.g. insufficient permissions, debugfs not mounted)
+        try
+        {
+            ::g_passive_kernel_tracer = std::make_unique<kernel_tracer>(true);
+        }
+        catch(std::runtime_error const &)
+        {
+            return nullptr;
+        }
     }
     return ::g_passive_kernel_tracer.get();
 }

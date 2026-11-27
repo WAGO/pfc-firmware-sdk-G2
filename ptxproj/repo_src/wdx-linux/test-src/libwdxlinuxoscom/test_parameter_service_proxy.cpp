@@ -51,6 +51,7 @@ using testing::Return;
 using testing::AnyNumber;
 using testing::WithArgs;
 using testing::Invoke;
+using testing::AtLeast;
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -83,6 +84,9 @@ public:
     {
         inotify_mock.set_default_expectations();
         filesystem_mock.set_default_expectations();
+        EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, FD_CLOEXEC))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(0));
     }
 };
 

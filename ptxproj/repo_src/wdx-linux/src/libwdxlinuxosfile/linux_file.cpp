@@ -90,7 +90,8 @@ linux_file::linux_file(std::string const &file_path,
         if(!file_owner.empty())
         {
             WC_ASSERT(m_open_file.get() != nullptr);
-            if (m_open_file.get() == nullptr) {
+            if (m_open_file.get() == nullptr)
+            {
                 // This case should not happen, because file is opened by
                 // other constructor but it is better to be safe than sorry 
                 throw std::runtime_error("Failed to open file.");
@@ -114,7 +115,8 @@ linux_file::linux_file(std::string const &file_path,
     if(!m_no_empty_file_on_disk || (m_file_capacity > 0))
     {
         WC_ASSERT(m_open_file.get() != nullptr);
-        if (m_open_file.get() == nullptr) {
+        if (m_open_file.get() == nullptr)
+        {
             // This case should not happen, because file is opened by
             // other constructor but it is better to be safe than sorry 
             throw std::runtime_error("Failed to open file.");
@@ -156,9 +158,9 @@ linux_file::linux_file(std::string const &file_path,
         }
 
         // Delete old temporary files
-        sal::filemanagement::get_instance().delete_old_temp_files(m_file_path, ".tmp");
+        sal::filemanagement::get_instance().delete_old_temp_files(m_file_path, temp_file_suffix);
         // Create temporary file
-        file_descriptor fd = sal::filemanagement::get_instance().create_and_open_temp_file(m_file_path, ".tmp", m_temp_file_path);
+        file_descriptor fd = sal::filemanagement::get_instance().create_and_open_temp_file(m_file_path, temp_file_suffix, m_temp_file_path);
         if(fd < 0)
         {
             std::string error_message = std::string("Failed to create temporarily file for write operations: ")
@@ -325,12 +327,12 @@ void linux_file::write(uint64_t                    offset,
 
     if(data.empty())
     {
-        wc_log(log_level_t::debug, "Skip file write for write length of 0");
+        WC_DEBUG_LOG("Skip file write for write length of 0");
     }
     else
     {
         // TODO: Check if keeping track of local seek variable increases performance
-        wc_log(log_level_t::debug, ("Seek for write operation to offset: " + std::to_string(internal_offset)).c_str());
+        WC_DEBUG_LOG("Seek for write operation to offset: " + std::to_string(internal_offset));
         if(sal::filemanagement::get_instance().seek_to_offset(*m_open_file, internal_offset) < 0)
         {
             std::string error_message = std::string("Failed to seek file for write operation: ")
@@ -505,6 +507,7 @@ uint64_t get_file_size_internal(std::string const &file_path,
                                 bool        const  allow_missing_file)
 {
     uint64_t file_size;
+    errno = 0;
     if(sal::filemanagement::get_instance().get_file_size(file_path, file_size) != 0)
     {
         if(allow_missing_file && (errno == ENOENT))

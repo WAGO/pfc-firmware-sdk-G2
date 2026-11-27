@@ -5,7 +5,7 @@
 //
 // This file is part of project common-header.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -43,6 +43,14 @@
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
+
+/// \def WC_LOG_PRINTF_FMT
+/// Printf format attribute string: gnu_printf on GCC, printf otherwise.
+#if defined(__GNUC__) && !defined(__clang__)
+#define WC_LOG_PRINTF_FMT gnu_printf
+#else
+#define WC_LOG_PRINTF_FMT printf
+#endif
 /// \def WC_LOG_FORMAT_BUFFER_SIZE
 /// Macro defining maximum length of format buffer containing log format strings.
 ///
@@ -126,9 +134,9 @@ typedef enum log_level
 //lint -estring(960, WC_DEBUG_LOG) to disable Rule 19.4 it is necessary to disable all 960 messages,
 //                                 disallowed definition for macro
 #ifndef NDEBUG
-#define WC_DEBUG_LOG(message)                              wc_log_advanced(__FILE__, WC_ARRAY_TO_PTR(__func__), __LINE__, debug, message)
+#define WC_DEBUG_LOG(message)             wc_log_advanced(__FILE__, WC_ARRAY_TO_PTR(__func__), __LINE__, debug, message)
 #else
-#define WC_DEBUG_LOG(message)                                                                            (void)(message)
+#define WC_DEBUG_LOG(message)                                                                   if(false)(void)(message)
 #endif
 
 #ifdef __cplusplus
@@ -184,7 +192,7 @@ extern "C"
   //lint -printf(2, wc_log_format)
   static inline void wc_log_format(log_level_t  const log_level,
                                    char const * const format,
-                                   ...) NO_THROW GNUC_ATTRIBUTE(format (gnu_printf, 2, 3));  //lint !e960 !e1916 Variable number of arguments needed
+                                   ...) NO_THROW GNUC_ATTRIBUTE(format (WC_LOG_PRINTF_FMT, 2, 3));  //lint !e960 !e1916 Variable number of arguments needed
 
   /// Log function to log formatted messages.
   ///
@@ -203,7 +211,7 @@ extern "C"
   //------------------------------------------------------------------------------
   static inline void wc_vlog_format(log_level_t  const log_level,
                                     char const * const format,
-                                    va_list *    const args) NO_THROW GNUC_ATTRIBUTE(format (gnu_printf, 2, 0));
+                                    va_list *    const args) NO_THROW GNUC_ATTRIBUTE(format (WC_LOG_PRINTF_FMT, 2, 0));
 
   /// Log function to log formatted messages with source (file, function, line)
   /// information.
@@ -239,7 +247,7 @@ extern "C"
                                             size_t       const line,
                                             log_level_t  const log_level, 
                                             char const * const format,
-                                            ...) NO_THROW GNUC_ATTRIBUTE(format (gnu_printf, 5, 6));  //lint !e960 !e1916 Variable number of arguments needed 
+                                            ...) NO_THROW GNUC_ATTRIBUTE(format (WC_LOG_PRINTF_FMT, 5, 6));  //lint !e960 !e1916 Variable number of arguments needed 
 
   /// Log function to log formatted messages with source (file, function, line)
   /// information.
@@ -276,7 +284,7 @@ extern "C"
                                              size_t       const line,
                                              log_level_t  const log_level, 
                                              char const * const format,
-                                             va_list *    const args) NO_THROW GNUC_ATTRIBUTE(format (gnu_printf, 5, 0));
+                                             va_list *    const args) NO_THROW GNUC_ATTRIBUTE(format (WC_LOG_PRINTF_FMT, 5, 0));
 
 #ifndef __cplusplus
 
@@ -417,7 +425,7 @@ extern "C"
           function_shortend += (function_length - WC_LOG_MAX_FUNCTION_LENGTH);
         }
 
-        int const print_result = snprintf(buffer, WC_LOG_FORMAT_BUFFER_SIZE, "%s @%s, %u: ", file_shortend, function_shortend, line);
+        int const print_result = snprintf(buffer, WC_LOG_FORMAT_BUFFER_SIZE, "%s @%s, %lu: ", file_shortend, function_shortend, (unsigned long)line);
         WC_ASSERT(print_result >= 0);
 
         strncat(buffer, format, (WC_LOG_FORMAT_BUFFER_SIZE - 1u));

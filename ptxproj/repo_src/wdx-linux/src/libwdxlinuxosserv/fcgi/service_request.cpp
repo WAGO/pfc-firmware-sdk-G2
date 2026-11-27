@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -20,7 +20,7 @@
 //------------------------------------------------------------------------------
 #include "service_request.hpp"
 #include "system_abstraction_serv.hpp"
-#include "utils/url_encode.hpp"
+#include "errno_utils.hpp"
 
 #include <wago/wdx/wda/trace_routes.hpp>
 #include <wc/assertion.h>
@@ -93,6 +93,12 @@ bool service_request::accept()
         bool request_accepted = (sal::fcgi::get_instance().Accept_r(request_m.get()) == 0);
         if(request_accepted)
         {
+            if(linuxos::sal::filesystem::get_instance().fcntl(request_m->ipcFd, F_SETFD, FD_CLOEXEC) < 0)
+            {
+                wc_log(log_level_t::warning, "Failed to set \"socket close on execution\" flag (FD_CLOEXEC) "
+                                             "for new FCGI connection: " +
+                                             errno_to_string(errno) + " (errno: " + std::to_string(errno) + ")");
+            }
             request_state_m = request_states::accepted;
         }
         remote_host_m      = empty_if_null(get_fcgi_param("REMOTE_ADDR")) + std::string(":") + empty_if_null(get_fcgi_param("REMOTE_PORT"));
@@ -100,7 +106,6 @@ bool service_request::accept()
         auto raw_uri       = get_fcgi_param("REQUEST_URI");
         wc_log_format(log_level_t::debug, "Accept request for URI '%s'", raw_uri);
         uri_m              = wdx::wda::http::uri(raw_uri);
-        query_parameters_m = uri_m.parse_query();
         wc_log_format(log_level_t::debug, "Received request from '%s' with method '%s', path '%s' and query '%s': %s",
                       remote_host_m.c_str(), wdx::wda::http::get_method_name(method_m),
                       uri_m.get_path().c_str(), uri_m.get_query().c_str(), request_accepted ? "accepted" : "rejected");
@@ -131,19 +136,19 @@ http_method service_request::get_method() const
     return method_m;
 }
 
-wdx::wda::http::uri service_request::get_request_uri() const
+wdx::wda::http::uri const &service_request::get_request_uri() const
 {
     return uri_m;
 }
 
-bool service_request::has_query_parameter(std::string const & name) const
+bool service_request::has_query_parameter(std::string const &name) const
 {
-    return query_parameters_m.count(name) > 0;
+    return uri_m.get_query_map().count(name) > 0;
 }
 
-std::string service_request::get_query_parameter(std::string const & name, bool decode) const
+std::string service_request::get_query_parameter(std::string const &name) const
 {
-    return decode ? decode_url(query_parameters_m.at(name)) : query_parameters_m.at(name);
+    return uri_m.get_query_map().at(name);
 }
 
 bool service_request::has_http_header(std::string const &header_name) const
@@ -250,7 +255,7 @@ void service_request::respond(response_i const &response) noexcept
                 write_response_data(header_pair.first + ": " + header_pair.second + "\r\n", request_m->out);
             }
         }
-        parametermap const &response_header = response.get_response_header();
+        headermap const &response_header = response.get_response_header();
         if(!response_header.empty())
         {
             // TODO: Use destructuring instead (available beginning with C++17)
@@ -353,7 +358,7 @@ char const * service_request::get_fcgi_param(char const * const param_name) cons
 namespace {
 void debug_log_request(FCGX_Request const *request)
 {
-#ifdef NDEBUG
+#if NDEBUG
     WC_UNUSED_PARAM(request);
 #else
     if(wc_get_log_level() == log_level_t::debug)

@@ -3,8 +3,10 @@ menuconfig PUREFTPD
 	tristate
 	prompt "pureftpd                      "
 	select LIBC_CRYPT
-	select OPENSSL		if PUREFTPD_SSL
-	select PAM	if PUREFTPD_PAM
+	select LIBSODIUM
+	select OPENSSL
+	select LIGHTTPD_HTTPS
+	select PAM			if PUREFTPD_PAM
 	help
 	  Pure-FTPd is a fast, production-quality, standards-conformant
 	  FTP server based upon Troll-FTPd. Features include chrooted
@@ -13,7 +15,7 @@ menuconfig PUREFTPD
 	  bandwidth throttling, ratios, fortune files, Apache-like log
 	  files, fast standalone mode, atomic uploads, text / HTML /
 	  XML real-time status report, virtual users, virtual quotas,
- 	  privilege separation, SSL/TLS and more.
+	  privilege separation, SSL/TLS and more.
 
 if PUREFTPD
 
@@ -46,24 +48,9 @@ config PUREFTPD_UPLOADSCRIPT_SCRIPT
 	prompt "script path"
 	help
 	  Full path of the upload script
-	  Must not be left emtpy or unconfigured
+	  Must not be left empty or unconfigured
 
 endif
-
-comment "Warning: /etc/pure-ftpd.conf is not processed by pure-ftpd@.service"
-depends on INITMETHOD_SYSTEMD
-
-config PUREFTPD_INSTALL_CUSTOM_CONFIG_FILE
-    bool
-    default y
-    depends on !INITMETHOD_SYSTEMD
-    prompt "Install /etc/pure-ftpd.conf"
-    help
-     pureftpd is configured by command-line options.
-     /etc/pure-ftpd.conf has to be parsed manually.
-     Depending on the init system (sysv/systemd) different
-     approaches may be driven.
-     NOTE: currently there is no solution for systemd.
 
 comment "build options   ---"
 
@@ -79,13 +66,6 @@ config PUREFTPD_VIRTUALHOSTS
 	prompt "virtual hosts"
 	help
 	  Handle virtual servers on different IP addresses
-
-config PUREFTPD_SSL
-  bool
-  prompt "ssl"
-  select LIGHTTPD_HTTPS 
-  help
-    Compile with SSL support (use certificate from lighttpd package)
 
 config PUREFTPD_DIRALIASES
 	bool
@@ -124,6 +104,7 @@ config PUREFTPD_SHRINK_MORE
 config PUREFTPD_STARTSCRIPT
 	bool
 	default y
+	depends on INITMETHOD_BBINIT
 	prompt "install /etc/init.d/pureftpd"
 
 config PUREFTPD_SYSTEMD_UNIT

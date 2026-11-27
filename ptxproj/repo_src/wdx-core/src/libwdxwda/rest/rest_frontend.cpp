@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -57,7 +57,7 @@ rest_frontend::rest_frontend(string                                             
 : service_identity_m(service_identity)
 , settings_store_m(settings_store)
 , core_frontend_m(frontend)
-, router_m(service_identity, service_base)
+, router_m(service_base)
 , run_manager_m(new run_object_manager())
 {
     constexpr char const marker                = http::parameter_marker;
@@ -93,7 +93,6 @@ rest_frontend::rest_frontend(string                                             
                        string(device_endpoint),
                        &operation::get_all_devices,
                        build_doc_link(doc_link_base, "getDevices"));
-#if ENABLE_SUBDEVICES
     router_m.add_route(http_method::get,
                        string(device_endpoint) + "/" + param_device_id + "/subdevices",
                        &operation::get_subdevices_object,
@@ -102,7 +101,6 @@ rest_frontend::rest_frontend(string                                             
                        string(device_endpoint) + "/" + param_device_id + "/subdevices/" + param_collection_name,
                        &operation::get_subdevices_by_collection_name,
                        build_doc_link(doc_link_base, "getSubdevices"));
-#endif
     router_m.add_route(http_method::get,
                        string(device_endpoint) + "/" + param_device_id,
                        &operation::get_device,
@@ -306,11 +304,7 @@ std::string rest_frontend::get_unauthenticated_urls() const
     option_setting_scan_devices = settings_store_m->get_setting(option);
     if(option_setting_scan_devices == "true")
     {
-#if ENABLE_SUBDEVICES
         result = "/devices;/devices/:device_id:;/devices/:device_id:/subdevices;/devices/:device_id:/subdevices/:device_collection:";
-#else
-        result = "/devices;/devices/:device_id:";
-#endif
     }
     else
     {

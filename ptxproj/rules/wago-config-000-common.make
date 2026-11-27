@@ -357,16 +357,6 @@ ifdef PTXCONF_CT_CONFIG_DEFAULT_GATEWAY
 	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/events/networking/update_config);
 endif
 
-ifdef PTXCONF_CT_CONFIG_OVERWRITE_DHCP_GATEWAY
-	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/set_overwrite_dhcp_gateway);
-	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/get_overwrite_dhcp_gateway);
-	@$(call install_alternative, config-tools, 0, 0, 0640, /etc/specific/dhcp_gateway.conf)
-endif
-
-ifdef PTXCONF_CT_CONFIG_MODBUS
-	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/config_modbus);
-endif
-
 ifdef PTXCONF_CT_CONFIG_MOUSEPOINTER
 	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/config_mousepointer);
 endif
@@ -469,6 +459,7 @@ endif
 
 ifdef PTXCONF_CT_PBDP_CONFIG
 	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/pbdp_config);
+	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/pbdp_config_user);
 endif
 
 ifdef PTXCONF_CT_RESTART_WEBSERVER
@@ -518,10 +509,6 @@ endif
 
 ifdef PTXCONF_CT_GET_LED_CONFIG
 	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/get_led_config);
-endif
-
-ifdef PTXCONF_CT_GET_WBM_UPLOADS
-	@$(call install_alternative, config-tools, 0, 0, 0750, /etc/config-tools/get_wbm_uploads);
 endif
 
 ifdef PTXCONF_CT_CONFIG_SSH

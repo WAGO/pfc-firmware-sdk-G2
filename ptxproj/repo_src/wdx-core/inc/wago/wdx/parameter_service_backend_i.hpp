@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,13 +14,16 @@
 #ifndef INC_WAGO_WDX_PARAMETER_SERVICE_BACKEND_I_HPP_
 #define INC_WAGO_WDX_PARAMETER_SERVICE_BACKEND_I_HPP_
 
-#include <vector>
-#include <cstdint>
-#include <exception>
-#include <wago/future.hpp>
 #include "wago/wdx/responses.hpp"
 #include "wago/wdx/requests.hpp"
 #include "wago/wdx/file_transfer/file_transfer_definitions.hpp"
+
+#include <wago/future.hpp>
+#include <wc/structuring.h>
+
+#include <vector>
+#include <cstdint>
+#include <exception>
 
 namespace wago {
 namespace wdx {
@@ -60,6 +63,8 @@ The Core implementation will not throw, but other implementations, e.g. for IPC 
 
 class parameter_service_backend_i
 {
+    WC_INTERFACE_CLASS(parameter_service_backend_i)
+
 public:
     /**
     Tells the `ParameterService` that a device exists with given `DeviceID`.
@@ -148,8 +153,6 @@ public:
 
     virtual void unregister_file_providers(std::vector<file_transfer::file_provider_i*> providers) = 0;
     void unregister_file_provider(file_transfer::file_provider_i* provider);
-
-    virtual ~parameter_service_backend_i() noexcept = default;
 };
 
 /**
@@ -157,7 +160,7 @@ public:
  * The Core implementation will not throw, but other implementations, e.g. for IPC might throw if problems occur in the surrounding infrastructure.
  * */
 class backend_exception : public std::runtime_error {
-    public:
+public:
     using std::runtime_error::runtime_error;
 };
 

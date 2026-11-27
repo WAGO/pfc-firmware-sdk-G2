@@ -40,6 +40,7 @@
 #include "mocks/mock_driver.hpp"
 
 #include <memory>
+#include <queue>
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -62,8 +63,8 @@ private:
 
     managed_object &proxy;
     managed_object &stub;
-    std::shared_ptr<message_data> msg_for_proxy;
-    std::shared_ptr<message_data> msg_for_stub;
+    std::queue<std::shared_ptr<message_data>> queue_for_proxy;
+    std::queue<std::shared_ptr<message_data>> queue_for_stub;
 
 public:
     proxy_stub_helper(mock_driver    &driver,
@@ -90,9 +91,9 @@ private:
                                  int  proxy_stub_number,
                                  int  stub_proxy_number);
     void roundtrip_run_helper();
-    void roundtrip_send_helper(managed_object                &object,
-                               std::shared_ptr<message_data> &message_for_target,
-                               int                            number);
+    void roundtrip_send_helper(managed_object                            &object,
+                               std::queue<std::shared_ptr<message_data>> *messages_for_target,
+                               int                                        number);
 };
 
 

@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -44,6 +44,7 @@ public:
         password_management,
         account_management
     };
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(paramd_backend);
     paramd_backend(wdx_user_model                     model, 
                    wdx::parameter_service_frontend_i &frontend);
     ~paramd_backend() noexcept override;

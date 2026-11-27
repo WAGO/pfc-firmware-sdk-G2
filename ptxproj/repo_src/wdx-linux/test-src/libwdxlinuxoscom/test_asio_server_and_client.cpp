@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -37,6 +37,10 @@
 #include "asio/asio_client.hpp"
 
 #include "mocks/mock_receiver.hpp"
+#include "mocks/mock_socket_connector.hpp"
+#include <wago/tsr.hpp>
+
+#include <wago/wdx/test/fail.hpp>
 
 #include <gtest/gtest.h>
 
@@ -106,6 +110,225 @@ TEST(asio_client, connect)
     test_client_connect(client, connection_handler_called);
 
     EXPECT_TRUE(connection_handler_called);
+}
+
+TEST(asio_client, connect_with_not_found_error_retry)
+{
+    wago::test::tsr::build_tsr("e82b11b4-2a73-4752-969b-826a756fec96")
+        .set_objective("Tests if client connection is retried when socket file "
+                       "disappears during connect")
+        .set_description(
+            "- Create test server and client instances\n"
+            "- Use a mock connector to simulate not_found error on first connect attempt\n"
+            "- Verify that client retries connection and eventually succeeds when switching off error simulation")
+        .link_item("WAT-38830")
+        .apply(DISABLE_TSR_OUTPUT);
+
+    auto socket_path = create_socket_path();
+    
+    // Create and start the server to have a real socket
+    asio_server server("test server", socket_path);
+    bool server_connection_handler_called = false;
+    test_server_start(server, server_connection_handler_called);
+
+    // Create a mock connector that will simulate not_found error on first attempt
+    auto mock_connector = std::make_shared<mock_socket_connector>();
+    mock_connector->set_error(make_error_code(boost::system::errc::no_such_file_or_directory));
+    
+    // Create client with the mock connector and fast retry (10ms for testing)
+    auto context = std::make_shared<boost::asio::io_context>();
+    asio_client client("test client", socket_path, context, mock_connector, 10);
+    
+    bool client_connection_handler_called = false;
+    bool client_connection_established = false;
+    
+    test_client_connect(client, client_connection_handler_called, nullptr, [&client_connection_established]() {
+        client_connection_established = true;
+    });
+
+    // First run_once will trigger the mock error
+    client.run_once();
+    server.run_once();
+    
+    // Client should not be connected yet due to the error
+    EXPECT_FALSE(client.is_connected());
+    
+    // After the error, the client should retry (with 1 second sleep)
+    // Now switch mock to use real connection for the retry
+    mock_connector->use_real_connect();
+    
+    // Run until connection is established (with retry logic)
+    size_t max_iterations = 200;
+    for (size_t i = 0; i < max_iterations && !client_connection_established; ++i)
+    {
+        server.run_once();
+        client.run_once();
+        
+        if (!client_connection_established && i < max_iterations - 1)
+        {
+            ::usleep(1000); // 1ms - allow time for retry logic (10ms sleep in code)
+        }
+    }
+
+    // With the fix, client should successfully retry and connect
+    EXPECT_TRUE(client_connection_handler_called);
+    EXPECT_TRUE(client_connection_established);
+    EXPECT_TRUE(client.is_connected());
+}
+
+TEST(asio_client, connect_with_connection_refused_error_retry)
+{
+    auto socket_path = create_socket_path();
+    
+    // Create and start the server to have a real socket
+    asio_server server("test server", socket_path);
+    bool server_connection_handler_called = false;
+    test_server_start(server, server_connection_handler_called);
+
+    // Create a mock connector that will simulate connection_refused error on first attempt
+    auto mock_connector = std::make_shared<mock_socket_connector>();
+    mock_connector->set_error(boost::asio::error::connection_refused);
+    
+    // Create client with the mock connector and fast retry (10ms for testing)
+    auto context = std::make_shared<boost::asio::io_context>();
+    asio_client client("test client", socket_path, context, mock_connector, 10);
+    
+    bool client_connection_handler_called = false;
+    bool client_connection_established = false;
+    
+    test_client_connect(client, client_connection_handler_called, nullptr, [&client_connection_established]() {
+        client_connection_established = true;
+    });
+
+    // First run_once will trigger the mock error
+    client.run_once();
+    server.run_once();
+    
+    // Client should not be connected yet due to the error
+    EXPECT_FALSE(client.is_connected());
+    
+    // After the error, the client should retry
+    // Now switch mock to use real connection for the retry
+    mock_connector->use_real_connect();
+    
+    // Run until connection is established (with retry logic)
+    size_t max_iterations = 200;
+    for (size_t i = 0; i < max_iterations && !client_connection_established; ++i)
+    {
+        server.run_once();
+        client.run_once();
+        
+        if (!client_connection_established && i < max_iterations - 1)
+        {
+            ::usleep(1000); // 1ms - allow time for retry logic (10ms sleep in code)
+        }
+    }
+
+    // With the fix, client should successfully retry and connect
+    EXPECT_TRUE(client_connection_handler_called);
+    EXPECT_TRUE(client_connection_established);
+    EXPECT_TRUE(client.is_connected());
+}
+
+TEST(asio_client, connect_with_permission_denied_error_retry)
+{
+    auto socket_path = create_socket_path();
+    
+    // Create and start the server to have a real socket
+    asio_server server("test server", socket_path);
+    bool server_connection_handler_called = false;
+    test_server_start(server, server_connection_handler_called);
+
+    // Create a mock connector that will simulate permission_denied error on first attempt
+    auto mock_connector = std::make_shared<mock_socket_connector>();
+    mock_connector->set_error(boost::asio::error::access_denied);
+    
+    // Create client with the mock connector and fast retry (10ms for testing)
+    auto context = std::make_shared<boost::asio::io_context>();
+    asio_client client("test client", socket_path, context, mock_connector, 10);
+    
+    bool client_connection_handler_called = false;
+    bool client_connection_established = false;
+    
+    test_client_connect(client, client_connection_handler_called, nullptr, [&client_connection_established]() {
+        client_connection_established = true;
+    });
+
+    // First run_once will trigger the mock error
+    client.run_once();
+    server.run_once();
+    
+    // Client should not be connected yet due to the error
+    EXPECT_FALSE(client.is_connected());
+    
+    // After the error, the client should retry
+    // Now switch mock to use real connection for the retry
+    mock_connector->use_real_connect();
+    
+    // Run until connection is established (with retry logic)
+    size_t max_iterations = 200;
+    for (size_t i = 0; i < max_iterations && !client_connection_established; ++i)
+    {
+        server.run_once();
+        client.run_once();
+        
+        if (!client_connection_established && i < max_iterations - 1)
+        {
+            ::usleep(1000); // 1ms - allow time for retry logic (10ms sleep in code)
+        }
+    }
+
+    // With the fix, client should successfully retry and connect
+    EXPECT_TRUE(client_connection_handler_called);
+    EXPECT_TRUE(client_connection_established);
+    EXPECT_TRUE(client.is_connected());
+}
+
+TEST(asio_client, connect_with_other_error_throws)
+{
+    auto socket_path = create_socket_path();
+    
+    // Create and start the server to have a real socket
+    asio_server server("test server", socket_path);
+    bool server_connection_handler_called = false;
+    test_server_start(server, server_connection_handler_called);
+
+    // Create a mock connector that will simulate name_too_long error
+    auto mock_connector = std::make_shared<mock_socket_connector>();
+    mock_connector->set_error(boost::asio::error::make_error_code(boost::asio::error::name_too_long));
+    
+    // Create client with the mock connector
+    auto context = std::make_shared<boost::asio::io_context>();
+    asio_client client("test client", socket_path, context, mock_connector, 1000);
+    
+    bool client_connection_handler_called = false;
+    
+    test_client_connect(client, client_connection_handler_called, nullptr, nullptr);
+
+    // Run - for errors other than connection_refused and not_found,
+    // the exception is thrown and caught by run_once internally
+    // In debug builds, this triggers a WC_FAIL assertion which we expect
+    wago::wdx::test::add_expected_fail();
+    
+    bool run_result = true;
+    for (size_t i = 0; i < 10; ++i)
+    {
+        server.run_once();
+        run_result = client.run_once();
+        if (!run_result)
+        {
+            // run_once returned false after catching the exception
+            break;
+        }
+        ::usleep(10000); // 10ms
+    }
+
+    wago::wdx::test::check_fail_count(__FILE__);
+
+    // For errors other than connection_refused and not_found,
+    // run_once catches the exception internally and returns false
+    EXPECT_FALSE(run_result);
+    EXPECT_FALSE(client.is_connected());
 }
 
 TEST(asio_server_and_client, connection_establishment)

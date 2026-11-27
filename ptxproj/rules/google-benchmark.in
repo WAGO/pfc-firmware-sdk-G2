@@ -1,0 +1,8 @@
+## SECTION=debug_tools
+
+config GOOGLE_BENCHMARK
+	bool
+	prompt "google-benchmark"
+	select HOST_CMAKE
+	help
+	  Make google micro benchmark available

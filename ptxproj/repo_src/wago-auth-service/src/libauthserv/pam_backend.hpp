@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -22,6 +22,8 @@
 //------------------------------------------------------------------------------
 #include "password_backend_i.hpp"
 
+#include <wc/structuring.h>
+
 #include <string>
 
 //------------------------------------------------------------------------------
@@ -36,6 +38,7 @@ private:
     std::string const pam_service_name;
 
 public:
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(pam_backend)
     pam_backend(std::string service_file);
     ~pam_backend() noexcept override;
     auth_result authenticate(std::string const &user,

@@ -1,0 +1,10 @@
+## SECTION=multimedia_xorg_driver_input
+
+config XORG_DRIVER_INPUT_LIBINPUT
+	tristate
+	select XORG_SERVER
+	select LIBINPUT
+	select XORG_UTIL_MACROS
+	prompt "libinput"
+	help
+	  FIXME

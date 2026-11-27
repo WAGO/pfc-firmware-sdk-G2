@@ -49,7 +49,9 @@
 #error "Compiler not supported yet (to set public visibility)"
 #define WC_API_EXPORT
 #endif
-#else // !Linux
+#elif defined(__VXWORKS__) // VxWorks
+#define WC_API_EXPORT
+#else // Neither Linux nor VxWorks
 #error "OS not supported yet (to set public visibility)"
 #define WC_API_EXPORT
 #endif
@@ -74,4 +76,3 @@
 
 #endif // INC_WC_API_EXPORT_H_
 //---- End of source file ------------------------------------------------------
-

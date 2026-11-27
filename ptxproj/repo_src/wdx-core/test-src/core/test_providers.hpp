@@ -105,6 +105,12 @@ class ThatDeviceProvider : public base_parameter_provider
     parameter_selector_response get_provided_parameters() override;
 };
 
+class SecondBaseProvider : public base_parameter_provider
+{
+    parameter_selector_response get_provided_parameters() override;
+    wago::future<std::vector<value_response>> get_parameter_values(std::vector<parameter_instance_id> parameterIDs) override;
+};
+
 class test_provider : public base_parameter_provider
 {
     parameter_selector_response get_provided_parameters() override;
@@ -153,7 +159,7 @@ class file_parameter_provider : public base_parameter_provider
     parameter_service_backend_i* backend = nullptr;
     std::vector<std::shared_ptr<file_provider>> fps;
     
-    public:
+public:
     file_parameter_provider(parameter_service_backend_i* backend_): backend(backend_) {}
     
     parameter_selector_response get_provided_parameters() override
@@ -192,7 +198,7 @@ class file_parameter_provider : public base_parameter_provider
 
 class async_pp : public base_parameter_provider, public model_provider_i, public device_extension_provider_i
 {
-    public:
+public:
     wago::future<wdm_response> get_model_information() override
     {
         auto wdm = R"(
@@ -861,7 +867,7 @@ class connection_aware_parameter_provider : public base_parameter_provider, publ
 
 class serial_sensitive_parameter_provider : public base_parameter_provider, public model_provider_i, public device_description_provider_i
 {
-    public:
+public:
     wago::future<wdm_response> get_model_information() override
     {
         auto wdm = R"(
@@ -1008,7 +1014,7 @@ class serial_sensitive_parameter_provider : public base_parameter_provider, publ
 };
 class serial_sensitive_file_provider : public base_file_provider
 {
-    public:
+public:
     wago::future<file_read_response> read(uint64_t offset, size_t length)
     {
         if(request_running)
@@ -1171,7 +1177,7 @@ class method_parameter_provider : public base_parameter_provider, public model_p
 
 class configfile_parameter_provider : public base_parameter_provider, public model_provider_i, public device_extension_provider_i
 {
-    public:
+public:
     wago::future<wdm_response> get_model_information() override
     {
         auto wdm = R"(

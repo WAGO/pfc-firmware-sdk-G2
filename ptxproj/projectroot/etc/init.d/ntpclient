@@ -118,7 +118,7 @@ function ntpgettime
             # look for a server, forever.
             server_found=$(findserver)
             if [ "$server_found" ]; then
-                logger -t nptclient "found server: $server_found"
+                logger -t ntpclient "found server: $server_found"
                 break
             else
                 if [ "$do_logging" ]; then

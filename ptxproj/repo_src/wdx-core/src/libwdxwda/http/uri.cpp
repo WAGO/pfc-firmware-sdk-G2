@@ -18,6 +18,7 @@
 #include "wago/wdx/wda/http/uri.hpp"
 
 #include <wc/log.h>
+#include <wc/url_encode.h>
 
 #include <algorithm>
 #include <regex>
@@ -54,8 +55,9 @@ uri::uri(std::string uri_str)
     }
     else
     {
-        path_m  = uri_m.substr(0, query_start);
-        query_m = uri_m.substr(query_start);
+        path_m             = uri_m.substr(0, query_start);
+        query_m            = uri_m.substr(query_start);
+        query_parameters_m = parse_query(query_m);
     }
 }
 
@@ -83,25 +85,25 @@ std::string uri::get_query() const noexcept
     return query_m;
 }
 
-std::map<std::string, std::string> uri::parse_query() const
+querymap const &uri::get_query_map() const noexcept
 {
-    return parse_query(query_m);
+    return query_parameters_m;
 }
 
-std::map<std::string, std::string> uri::parse_query(std::string const &query)
+querymap uri::parse_query(std::string const &query)
 {
-    std::map<std::string, std::string> query_params;
+    querymap query_params;
     auto query_begin = std::sregex_iterator(query.begin(), query.end(), match_query_params);
     auto query_end   = std::sregex_iterator();
     for(std::sregex_iterator match_it = query_begin; match_it != query_end; ++match_it)
     {
         std::smatch match           = *match_it;
-        std::string parameter_name  = match[1];
-        std::string parameter_value = match[2];
-        WC_DEBUG_LOG("Found parameter \"" + parameter_name + "\" value: \"" + parameter_value + "\"");
+        std::string parameter_name  = wc_url_decode(match[1]);
+        std::string parameter_value = wc_url_decode(match[2]);
+        WC_DEBUG_LOG("Found query parameter \"" + parameter_name + "\" value: \"" + parameter_value + "\"");
         query_params.emplace(std::move(parameter_name), std::move(parameter_value));
     }
-    WC_DEBUG_LOG("Found " + std::to_string(query_params.size()) + " parameters");
+    WC_DEBUG_LOG("Found " + std::to_string(query_params.size()) + " query parameters");
     return query_params;
 }
 

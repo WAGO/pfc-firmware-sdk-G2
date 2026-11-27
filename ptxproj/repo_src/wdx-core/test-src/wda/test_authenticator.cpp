@@ -43,6 +43,7 @@
 #include "mocks/mock_request.hpp"
 #include "mocks/mock_authenticated_request_handler.hpp"
 #include "mocks/mock_service_identity.hpp"
+#include "common/log.hpp"
 
 #include <wc/preprocessing.h>
 #include <gtest/gtest.h>
@@ -53,6 +54,9 @@
 using namespace wago::wdx::wda::auth;
 using wago::wdx::wda::auth_settings_i;
 using wago::wdx::wda::http::http_status_code;
+using wago::wdx::wda::http::uri;
+
+using testing::ReturnRef;
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -97,6 +101,8 @@ public:
 
     void SetUp() override
     {
+        current_log_mode = lax;
+
         std::shared_ptr<mock_authenticated_request_handler> test_handler = std::make_shared<mock_authenticated_request_handler>();
         std::shared_ptr<mock_auth_settings>                 test_auth_settings         = std::make_shared<mock_auth_settings>();
         std::unique_ptr<mock_password_backend>              test_password_backend      = std::make_unique<mock_password_backend>();
@@ -137,6 +143,7 @@ TEST_F(authenticator_fixture, handle_successful_basic_auth)
     std::string const test_user              = "user";
     std::string const test_password          = "password";
     std::string const test_auth_header_value = "Basic dXNlcjpwYXNzd29yZA=="; // Base64(user:password)
+    uri         const test_uri               = "/some/path";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -154,7 +161,7 @@ TEST_F(authenticator_fixture, handle_successful_basic_auth)
     // May ask for the request's path
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(::testing::AnyNumber())
-        .WillRepeatedly(Return("/some/path"));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // Should not respond the request
     EXPECT_CALL(*test_request, respond_mock(::testing::_))
@@ -193,6 +200,7 @@ TEST_F(authenticator_fixture, handle_successful_expired_basic_auth)
     std::string const test_user              = "user";
     std::string const test_password          = "password";
     std::string const test_auth_header_value = "Basic dXNlcjpwYXNzd29yZA=="; // Base64(user:password)
+    uri         const test_uri               = "/some/path";
 
     // Response setup
     std::string const test_password_expired        = "true";
@@ -213,7 +221,7 @@ TEST_F(authenticator_fixture, handle_successful_expired_basic_auth)
     // May ask for the request's path
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(::testing::AnyNumber())
-        .WillRepeatedly(Return("/some/path"));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // Should not respond the request
     EXPECT_CALL(*test_request, respond_mock(::testing::_))
@@ -256,6 +264,7 @@ TEST_F(authenticator_fixture, handle_successful_bearer_auth)
     std::string const test_user              = "test_user";
     std::string const test_bearer            = "testbearertokenvalue";
     std::string const test_auth_header_value = "Bearer testbearertokenvalue";
+    uri         const test_uri               = "/some/path";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -273,7 +282,7 @@ TEST_F(authenticator_fixture, handle_successful_bearer_auth)
     // May ask for the request's path
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(::testing::AnyNumber())
-        .WillRepeatedly(Return("/some/path"));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // Should not respond the request
     EXPECT_CALL(*test_request, respond_mock(::testing::_))
@@ -312,6 +321,7 @@ TEST_F(authenticator_fixture, handle_successful_expired_bearer_auth)
     std::string const test_user              = "test_user";
     std::string const test_bearer            = "testbearertokenvalue";
     std::string const test_auth_header_value = "Bearer testbearertokenvalue";
+    uri         const test_uri               = "/some/path";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -329,7 +339,7 @@ TEST_F(authenticator_fixture, handle_successful_expired_bearer_auth)
     // May ask for the request's path
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(::testing::AnyNumber())
-        .WillRepeatedly(Return("/some/path"));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // Should not respond the request
     EXPECT_CALL(*test_request, respond_mock(::testing::_))
@@ -362,7 +372,8 @@ TEST_F(authenticator_fixture, handle_successful_expired_bearer_auth)
     auth->handle(std::move(test_request));
 }
 
-ACTION(check_response_is_unauthenticated) {
+ACTION(check_response_is_unauthenticated)
+{
     response_i const &res = arg0;
     EXPECT_EQ(res.get_status_code(), http_status_code::unauthorized);
     EXPECT_EQ(res.get_content_type(), "");
@@ -506,8 +517,7 @@ TEST_F(authenticator_fixture, handle_allowed_unauthenticated_url)
 
     // Request setup
     std::string const test_auth_header_value = "";
-    std::string const test_path              = std::string(test_service_base) + "/some/second/path/";
-    std::string const test_uri               = std::string(test_service_base) + "/some/second/path/?with-an-query-string=ask";
+    uri         const test_uri               = std::string(test_service_base) + "/some/second/path/?with-an-query-string=ask";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -518,7 +528,7 @@ TEST_F(authenticator_fixture, handle_allowed_unauthenticated_url)
         .WillRepeatedly(Return(test_auth_header_value));
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(AtLeast(1))
-        .WillRepeatedly(Return(test_uri));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // Should ask for allowed unauthenticated urls
     EXPECT_CALL(*auth_settings_mock, get_unauthenticated_urls_mock())
@@ -542,8 +552,7 @@ TEST_F(authenticator_fixture, handle_allowed_unauthenticated_url_with_variable_p
 
     // Request setup
     std::string const test_auth_header_value = "";
-    std::string const test_path              = std::string(test_service_base) + "/some/path/with-an-variable-for/testing";
-    std::string const test_uri               = std::string(test_service_base) + "/some/path/with-an-variable-for/testing";
+    uri         const test_uri               = std::string(test_service_base) + "/some/path/with-an-variable-for/testing";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -554,7 +563,7 @@ TEST_F(authenticator_fixture, handle_allowed_unauthenticated_url_with_variable_p
         .WillRepeatedly(Return(test_auth_header_value));
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(AtLeast(1))
-        .WillRepeatedly(Return(test_uri));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // Should ask for allowed unauthenticated urls
     EXPECT_CALL(*auth_settings_mock, get_unauthenticated_urls_mock())
@@ -578,8 +587,7 @@ TEST_F(authenticator_fixture, handle_failed_unauthenticated_url)
 
     // Request setup
     std::string const test_auth_header_value = "";
-    std::string const test_path              = std::string(test_service_base) + "/some/unknown/path";
-    std::string const test_uri               = std::string(test_service_base) + "/some/unknown/path";
+    uri         const test_uri               = std::string(test_service_base) + "/some/unknown/path";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -590,7 +598,7 @@ TEST_F(authenticator_fixture, handle_failed_unauthenticated_url)
         .WillRepeatedly(Return(test_auth_header_value));
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(AtLeast(1))
-        .WillRepeatedly(Return(test_uri));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // check for "no popup" header
     EXPECT_CALL(*test_request, has_http_header(::testing::StrCaseEq("WAGO-WDX-No-Auth-Popup")))
@@ -624,8 +632,7 @@ TEST_F(authenticator_fixture, handle_failed_unauthenticated_url_contained)
 
     // Request setup
     std::string const test_auth_header_value = "";
-    std::string const test_path              = std::string(test_service_base) + "/path/first";
-    std::string const test_uri               = std::string(test_service_base) + "/path/first";
+    uri         const test_uri               = std::string(test_service_base) + "/path/first";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -636,7 +643,7 @@ TEST_F(authenticator_fixture, handle_failed_unauthenticated_url_contained)
         .WillRepeatedly(Return(test_auth_header_value));
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(AtLeast(1))
-        .WillRepeatedly(Return(test_uri));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // check for "no popup" header
     EXPECT_CALL(*test_request, has_http_header(::testing::StrCaseEq("WAGO-WDX-No-Auth-Popup")))
@@ -670,8 +677,7 @@ TEST_F(authenticator_fixture, handle_failed_unauthenticated_url_empty_allowed)
 
     // Request setup
     std::string const test_auth_header_value = "";
-    std::string const test_path              = std::string(test_service_base) + "/some/path";
-    std::string const test_uri               = std::string(test_service_base) + "/some/path";
+    uri         const test_uri               = std::string(test_service_base) + "/some/path";
 
     // Create the request
     auto test_request = std::make_unique<mock_request>();
@@ -682,7 +688,7 @@ TEST_F(authenticator_fixture, handle_failed_unauthenticated_url_empty_allowed)
         .WillRepeatedly(Return(test_auth_header_value));
     EXPECT_CALL(*test_request, get_request_uri())
         .Times(AnyNumber())
-        .WillRepeatedly(Return(test_uri));
+        .WillRepeatedly(ReturnRef(test_uri));
 
     // check for "no popup" header
     EXPECT_CALL(*test_request, has_http_header(::testing::StrCaseEq("WAGO-WDX-No-Auth-Popup")))

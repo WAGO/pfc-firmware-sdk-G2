@@ -1,0 +1,35 @@
+## SECTION=wago_specific_paramprovider
+
+config PP_ONBOARDIO
+	bool
+	select HOST_CT_BUILD
+	select WDX_FILE
+	select GOOGLETEST
+	select LIBCOMMONHEADER
+	select WAGO_DAEMON_UTILS
+	select WDX_CORE
+	select WDX_CORE_TEST_LIB
+	select WDX_WDM
+	select WDX_WDM_CPP_HEADERS
+	select WDX_LINUX
+	select WDX_LINUX_CLIENT_LIB    if PP_ONBOARDIO_DAEMON
+	select LIBIOACCESS
+	prompt "pp_onboardio"
+	help
+	  Parameter provider that allows to configure display webserver
+
+config PP_ONBOARDIO_DAEMON
+	bool
+	default n
+	prompt "pp_onboardio daemon"
+	depends on PP_ONBOARDIO
+	help
+	  WAGO Parameter Service client daemon for pp_onboardio.
+
+config PP_ONBOARDIO_DAEMON_STARTSCRIPT
+	bool
+	default y
+	prompt "install daemon init script into /etc/init.d/"
+	depends on INITMETHOD_BBINIT
+	depends on PP_ONBOARDIO_DAEMON
+

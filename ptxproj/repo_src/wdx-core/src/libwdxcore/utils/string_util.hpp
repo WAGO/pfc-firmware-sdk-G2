@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -30,22 +30,57 @@
 namespace wago {
 
 /**
- * Strict conversion of string to integer.
+ * Strict conversion of string to 32-bit signed integer.
  * In contrast to std::stoi, only beginning +/- and digits are allowed.
+ * This function ensures consistent behavior across different architectures.
 */
-inline bool convert_to_int(std::string const &s, int &result)
+inline bool convert_to_int32(std::string const &s, int32_t &result)
 {
     try
     {
         size_t processed_chars;
-        result = stoi(s, &processed_chars);
-        return (processed_chars == s.size()); // detect if stoi ignored trailing non-digits
+        long stol_result = std::stol(s, &processed_chars);
+        if(    stol_result > std::numeric_limits<std::int32_t>::max()
+            || stol_result < std::numeric_limits<std::int32_t>::min())
+        {
+            return false;
+        }
+        result = static_cast<int32_t>(stol_result);
+        return (processed_chars == s.size()); // detect if stol ignored trailing non-digits
     }
     catch(...)
     {
         return false;
     }
 }
+
+/**
+ * Strict conversion of string to integer.
+ * In contrast to std::stoi, only beginning +/- and digits are allowed.
+*/
+inline bool convert_to_uint16(std::string const &s, uint16_t &result)
+{
+    try
+    {
+        size_t processed_chars;
+        if(s.size() > 0 && s[0] == '-')
+        {
+            return false;
+        }
+        unsigned long stoul_result = std::stoul(s, &processed_chars);
+        if(stoul_result > std::numeric_limits<std::uint16_t>::max())
+        {
+            return false;
+        }
+        result = static_cast<uint16_t>(stoul_result);
+        return (processed_chars == s.size()); // detect if stoul ignored trailing non-digits
+    }
+    catch(...)
+    {
+        return false;
+    }
+}
+
 
 /**
  * Strict conversion of string to integer.
@@ -213,7 +248,8 @@ inline std::string random_alpha(size_t const &length)
     if(!random_engine)
     {
         // obtain a seed from the system clock:
-        unsigned seed = std::chrono::system_clock::now().time_since_epoch().count();
+        auto const seed = static_cast<std::default_random_engine::result_type>(
+            std::chrono::system_clock::now().time_since_epoch().count());
         random_engine = std::make_unique<std::default_random_engine>(seed);
     }
 

@@ -20,6 +20,8 @@
 //------------------------------------------------------------------------------
 // include files
 //------------------------------------------------------------------------------
+#include "wago/authserv/http/http_method.hpp"
+
 #include <wc/std_includes.h>
 
 //------------------------------------------------------------------------------
@@ -32,6 +34,7 @@ constexpr char     const endpoint_auth[]            = "/authorize";
 constexpr char     const endpoint_token[]           = "/token";
 constexpr char     const endpoint_verify[]          = "/verify";
 constexpr char     const endpoint_password_change[] = "/password_change";
+constexpr char     const endpoint_revoke[]          = "/revoke";
 
 #define                  POST_CONTENT_TYPE          "application"
 #define                  POST_CONTENT_SUBTYPE       "x-www-form-urlencoded"
@@ -73,6 +76,17 @@ constexpr char const password_change_page_file_path[]        = HTML_TEMPLATE_LOC
 constexpr char const confirmation_page_file_path[]           = HTML_TEMPLATE_LOCATION "/confirmation.html.template";
 
 constexpr size_t const max_client_id_log_length              = 32U;
+
+static constexpr http::http_method const allowed_methods_token[] = {
+    http::http_method::options,
+    http::http_method::post
+};
+
+static constexpr http::http_method const allowed_methods_auth[] = {
+    http::http_method::options,
+    http::http_method::post,
+    http::http_method::get
+};
 
 } // Namespace authserv
 } // Namespace wago

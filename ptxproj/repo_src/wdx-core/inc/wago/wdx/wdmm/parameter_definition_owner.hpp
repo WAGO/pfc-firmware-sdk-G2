@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -13,11 +13,14 @@
 #ifndef INC_WAGO_WDX_WDMM_PARAMETER_DEFINITION_OWNER_HPP_
 #define INC_WAGO_WDX_WDMM_PARAMETER_DEFINITION_OWNER_HPP_
 
+#include "wago/wdx/wdmm/base_types.hpp"
+#include "wago/wdx/wdmm/parameter_definition.hpp"
+
+#include <wc/structuring.h>
+
 #include <string>
 #include <vector>
 #include <memory>
-#include "wago/wdx/wdmm/base_types.hpp"
-#include "wago/wdx/wdmm/parameter_definition.hpp"
 
 namespace wago {
 namespace wdx {
@@ -27,6 +30,10 @@ struct parameter_definition_override;
 
 struct parameter_definition_owner
 {
+    WC_DEFAULT_FIVE_VIRTUAL(parameter_definition_owner)
+
+    parameter_definition_owner() = default;
+
     name_t name;
     std::vector<name_t> includes;
     std::vector<std::shared_ptr<parameter_definition>> parameter_definitions;
@@ -41,13 +48,6 @@ struct parameter_definition_owner
     std::vector<name_t> resolved_includes;
     std::vector<std::shared_ptr<parameter_definition>> resolved_parameter_definitions;
     std::vector<std::shared_ptr<parameter_definition_override const>> resolved_overrides;
-
-    parameter_definition_owner()                                                    = default;
-    parameter_definition_owner(           parameter_definition_owner const  &other) = default;
-    parameter_definition_owner& operator=(parameter_definition_owner const  &other) = default;
-    parameter_definition_owner(           parameter_definition_owner       &&other) = default;
-    parameter_definition_owner& operator=(parameter_definition_owner       &&other) = default;
-    virtual ~parameter_definition_owner() noexcept                                  = default;
 };
 
 }

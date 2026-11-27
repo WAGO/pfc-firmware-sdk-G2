@@ -1,0 +1,10 @@
+## SECTION=elrest_specific_libs
+
+config LIBIOACCESS
+	tristate
+	select HOST_CT_BUILD
+	select GLIB
+	select HOST_GLIB
+	prompt "libioaccess"
+	help
+	  FIXME

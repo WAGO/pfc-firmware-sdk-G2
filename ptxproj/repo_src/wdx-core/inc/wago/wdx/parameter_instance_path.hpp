@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -28,9 +28,8 @@ using parameter_instance_path_t = std::string;
 /**
 The human-readable alternative to `parameter_instance_id`, to address a specific parameter(-instance) in a specific device.
  */
-struct parameter_instance_path
+struct parameter_instance_path final
 {
-    
     /**
     The path of the ParameterInstance. Its segments are delimited by '/'.
     If the ParameterInstance is defined in a Class, the full path is {basePath of class}/{instanceId}/{path of ParameterDefinition}.

@@ -5,7 +5,7 @@
 #
 # This file is part of project auth-service (PTXdist package wago-auth-service).
 #
-# Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+# Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 #
 # Contributors:
 #   PEn: WAGO GmbH & Co. KG
@@ -25,7 +25,7 @@ PACKAGES-$(PTXCONF_WAGO_AUTH_SERVICE) += wago-auth-service
 # Paths and names
 #
 WAGO_AUTH_SERVICE_BASE           := auth-service
-WAGO_AUTH_SERVICE_VERSION        := 2.3.2
+WAGO_AUTH_SERVICE_VERSION        := 2.5.3
 WAGO_AUTH_SERVICE_MD5            :=
 WAGO_AUTH_SERVICE                := wago-$(WAGO_AUTH_SERVICE_BASE)
 WAGO_AUTH_SERVICE_GIT_URL        := git@svgithub01001.wago.local:BU-Automation/auth-service

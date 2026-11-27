@@ -5,13 +5,13 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
 //------------------------------------------------------------------------------
 #include "parameter_instance_collection.hpp"
-#include "check_parameter_value.hpp"
+#include "check_values.hpp"
 #include "utils/string_util.hpp"
 
 #include <wc/log.h>
@@ -50,7 +50,7 @@ void parameter_instance_collection::add_instances(device_id                     
         auto *existing = get_instance(id);
         if(existing != nullptr)
         {
-            if(id.instance_id != DYNAMIC_PLACEHOLDER_INSTANCE_ID)
+            if(id.instance_id != dynamic_placeholder_instance_id)
             {
                 wc_log(log_level_t::warning, "Parameter instance " + to_short_description(id) + " already exists, ignoring");
             }
@@ -65,7 +65,7 @@ void parameter_instance_collection::add_instances(device_id                     
         {
             if(val.value != nullptr)
             {
-                auto status = check_parameter_value(val.value, instance->definition);
+                auto status = check_and_update_parameter_value(val.value, instance->definition);
                 if(has_error(status))
                 {
                     wc_log(log_level_t::warning, "Given " + instance->definition->path + " did not match model definition: " + status_code_strings[(int)status]);
@@ -77,7 +77,7 @@ void parameter_instance_collection::add_instances(device_id                     
             }
             instance->status_unavailable_if_not_provided = val.status_unavailable_if_not_provided;
         }
-        else if((definition->instance_key) && (id.instance_id != DYNAMIC_PLACEHOLDER_INSTANCE_ID))
+        else if((definition->instance_key) && (id.instance_id != dynamic_placeholder_instance_id))
         {
             instance_ok = false;
             wc_log(log_level_t::error, "No value for instance_key was found for static class '" + definition->class_def.lock()->base_path + "' in parameter_definition '" + definition->path + "' (id=" + std::to_string(definition->id) + "). Loading class instance was refused.");
@@ -149,7 +149,7 @@ parameter_instance* parameter_instance_collection::get_instance(parameter_instan
             {
                 return inst.get();
             }
-            else if(id.instance_id > 0 && inst->id.instance_id == DYNAMIC_PLACEHOLDER_INSTANCE_ID) // special case for placeholder parameter_instances of dynamic classes
+            else if(id.instance_id > 0 && inst->id.instance_id == dynamic_placeholder_instance_id) // special case for placeholder parameter_instances of dynamic classes
             {
                 return get_dynamic_instance(id, inst.get());
             }
@@ -165,7 +165,7 @@ parameter_instance* parameter_instance_collection::get_instance(path const &para
     {
         return nullptr;
     }
-    if(inst->id.instance_id == DYNAMIC_PLACEHOLDER_INSTANCE_ID) // special case for placeholder parameter_instances of dynamic classes
+    if(inst->id.instance_id == dynamic_placeholder_instance_id) // special case for placeholder parameter_instances of dynamic classes
     {
         return get_dynamic_instance(parameter_path, inst);
     }
@@ -211,8 +211,8 @@ parameter_instance* parameter_instance_collection::get_dynamic_instance(path con
         return nullptr;
     }
     string s = m.str(1);
-    int inst_id = 0;
-    if(!convert_to_int(s, inst_id))
+    uint16_t inst_id = 0;
+    if(!convert_to_uint16(s, inst_id))
     {
         return nullptr;
     }
@@ -252,7 +252,7 @@ std::vector<parameter_instance*> parameter_instance_collection::get_all_under_su
     return result;
 }
 
-path parameter_instance_collection::build_parameter_instance_path(parameter_instance* inst)
+path parameter_instance_collection::build_parameter_instance_path(parameter_instance const * inst)
 {
     auto base_path = inst->definition->class_def.expired() ? path("") : path(inst->definition->class_def.lock()->base_path);
     auto iid = inst->id.instance_id;

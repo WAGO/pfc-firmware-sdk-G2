@@ -49,30 +49,30 @@ namespace {
 void read_network_config_from_program_arguments(const prgconf_t& prgconf, network_config& config) {
   ::netconf::Status status;
   status = napi::MakeBridgeConfig(prgconf.bridge_config, config.bridge_config_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Make bridge config: " + status.ToString());
 
   status = napi::MakeIPConfigs(prgconf.ip_config, config.ip_configs_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Make IP configs: " + status.ToString());
 
   status = napi::MakeInterfaceConfigs(prgconf.interface_config, config.interface_configs_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Make interface configs: " + status.ToString());
 
   status = napi::MakeInterfaceStatuses(prgconf.interface_statuses, config.interface_statuses_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Make interface statuses: " + status.ToString());
 }
 
 void read_network_config_via_netconfd(network_config& config) {
   ::netconf::Status status = napi::GetBridgeConfig(config.bridge_config_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Get bridge config: " + status.ToString());
 
   status = napi::GetCurrentIPConfigs(config.ip_configs_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Get current IP configs: " + status.ToString());
 
   status = napi::GetInterfaceConfigs(config.interface_configs_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Get interface configs: " + status.ToString());
 
   status = napi::GetInterfaceStatuses(config.interface_statuses_);
-  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, status.ToString());
+  erh_assert(status.IsOk(), eStatusCode::INVALID_PARAMETER, "Get interface statuses: " + status.ToString());
 }
 
 }  // Anonymous namespace

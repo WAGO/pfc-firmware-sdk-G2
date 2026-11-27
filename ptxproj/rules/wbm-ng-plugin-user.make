@@ -16,7 +16,7 @@ PACKAGES-$(PTXCONF_WBM_NG_PLUGIN_USER) += wbm-ng-plugin-user
 #
 # Paths and names
 #
-WBM_NG_PLUGIN_USER_VERSION        := 2.0.0
+WBM_NG_PLUGIN_USER_VERSION        := 2.3.0
 WBM_NG_PLUGIN_USER                := wbm-user-$(WBM_NG_PLUGIN_USER_VERSION)
 WBM_NG_PLUGIN_USER_URL            := $(call jfrog_template_to_url, WBM_NG_PLUGIN_USER)
 WBM_NG_PLUGIN_USER_SUFFIX         := $(suffix $(WBM_NG_PLUGIN_USER_URL))
@@ -41,7 +41,7 @@ endif
 $(WBM_NG_PLUGIN_USER_SOURCE):
 	@$(call targetinfo)
 	$(call ptx/in-path, PTXDIST_PATH, scripts/wago/artifactory.sh) fetch \
-        '$(WBM_NG_PLUGIN_USER_URL)' '$@' '$(WBM_NG_PLUGIN_USER_MD5_FILE)'
+		'$(WBM_NG_PLUGIN_USER_URL)' '$@' '$(WBM_NG_PLUGIN_USER_MD5_FILE)'
 
 # ----------------------------------------------------------------------------
 # Extract
@@ -99,6 +99,12 @@ $(STATEDIR)/wbm-ng-plugin-user.targetinstall:
 		fi; \
 	done;
 
+	@$(call install_alternative, wbm-ng-plugin-user, 0, 0, 0440, /etc/config-tools/wbm-lib.sh)
+	@$(call install_alternative, wbm-ng-plugin-user, 0, 0, 0550, /etc/config-tools/wbm-groups)
+	@$(call install_alternative, wbm-ng-plugin-user, 0, 0, 0550, /etc/config-tools/wbm-users)
+	@$(call install_alternative, wbm-ng-plugin-user, 0, 0, 0550, /etc/config-tools/wbm-usermod)
+	@$(call install_alternative, wbm-ng-plugin-user, 0, 0, 0550, /etc/config-tools/wbm-useradd)
+	@$(call install_alternative, wbm-ng-plugin-user, 0, 0, 0550, /etc/config-tools/wbm-userdel)
 
 	@$(call install_finish, wbm-ng-plugin-user)
 	@$(call touch)

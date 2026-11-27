@@ -29,6 +29,8 @@
 
 #include <wago/wdx/parameter_service_backend_extended_i.hpp>
 
+#include <set>
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -44,7 +46,7 @@ class backend_proxy final : public abstract_proxy<wdx::parameter_service_backend
 private:
     managed_object_store_i    &object_store_m;
     registered_device_store_i &device_store_m;
-    wc_trace_channels           channel_m;
+    wc_trace_channels          channel_m;
 
 public:
     backend_proxy(managed_object_id                id,
@@ -82,44 +84,52 @@ public:
 
 // private utilities
 private:
+    std::set<wdx::register_device_request>          pending_device_requests_m;
+    std::set<wdx::model_provider_i *>               pending_model_providers_m;
+    std::set<wdx::device_description_provider_i *>  pending_device_description_providers_m;
+    std::set<wdx::device_extension_provider_i *>    pending_device_extension_providers_m;
+    std::set<wdx::parameter_provider_i *>           pending_parameter_providers_m;
+    std::set<wdx::parameter_provider_i *>           pending_serial_parameter_providers_m;
+    std::set<wdx::reregister_file_provider_request> pending_file_providers_m;
+    std::set<wdx::reregister_file_provider_request> pending_serial_file_providers_m;
 
-template <class Interface>
-std::vector<managed_object_id> get_provider_stub_ids(std::vector<Interface*> const &providers);
+    template <class Interface>
+    std::vector<managed_object_id> get_provider_stub_ids(std::vector<Interface*> const &providers);
 
-template<typename ResponseType = wdx::response>
-void create_providers_proxies(std::shared_ptr<promise<std::vector<ResponseType>>>       response_promise,
-                              size_t                                              const providers_count,
-                              method_id_type                                      const create_proxy_id,
-                              future_notifier<std::vector<managed_object_id>>&&         notifier);
+    template<typename ResponseType = wdx::response>
+    void create_providers_proxies(std::shared_ptr<promise<std::vector<ResponseType>>>       response_promise,
+                                  size_t                                              const providers_count,
+                                  method_id_type                                      const create_proxy_id,
+                                  future_notifier<std::vector<managed_object_id>>&&         notifier);
 
-template<typename ProviderType,
-         typename ResponseType = wdx::response>
-void remote_update_providers(std::shared_ptr<promise<std::vector<ResponseType>>>        response_promise,
-                             std::vector<managed_object_id>                      const &object_ids,
-                             std::vector<ProviderType*>                          const  providers,
-                             future_notifier<no_return>&&                               notifier);
+    template<typename ProviderType,
+            typename ResponseType = wdx::response>
+    void remote_update_providers(std::shared_ptr<promise<std::vector<ResponseType>>>        response_promise,
+                                 std::vector<managed_object_id>                      const &object_ids,
+                                 std::vector<ProviderType*>                          const  providers,
+                                 future_notifier<no_return>&&                               notifier);
 
-template<typename ResponseType,
-         typename ... ArgumentTypes>
-void remote_register_providers(std::shared_ptr<promise<std::vector<ResponseType>>>        response_promise,
-                               std::vector<managed_object_id>                      const &object_ids,
-                               method_id_type                                      const  register_id,
-                               wdx::provider_call_mode                             const  mode,
-                               future_notifier<std::vector<ResponseType>>&&               notifier,
-                               ArgumentTypes &...                                         args);
+    template<typename ResponseType,
+            typename ... ArgumentTypes>
+    void remote_register_providers(std::shared_ptr<promise<std::vector<ResponseType>>>        response_promise,
+                                   std::vector<managed_object_id>                      const &object_ids,
+                                   method_id_type                                      const  register_id,
+                                   wdx::provider_call_mode                             const  mode,
+                                   future_notifier<std::vector<ResponseType>>&&               notifier,
+                                   ArgumentTypes &...                                         args);
 
-template<typename ResponseType,
-         typename ProviderStubType,
-         typename ProviderType>
-future<std::vector<ResponseType>> register_providers(std::vector<ProviderType*> const providers,
-                                                     method_id_type             const create_proxy_id,
-                                                     method_id_type             const register_id,
-                                                     wdx::provider_call_mode    const mode,
-                                                     wc_trace_channels          const channel);
+    template<typename ResponseType,
+            typename ProviderStubType,
+            typename ProviderType>
+    future<std::vector<ResponseType>> register_providers(std::vector<ProviderType*> const providers,
+                                                         method_id_type             const create_proxy_id,
+                                                         method_id_type             const register_id,
+                                                         wdx::provider_call_mode    const mode,
+                                                         wc_trace_channels          const channel);
 
-template<typename ProviderType>
-void unregister_providers(std::vector<ProviderType*> const providers,
-                          method_id_type             const unregister_id);
+    template<typename ProviderType>
+    void unregister_providers(std::vector<ProviderType*> const providers,
+                              method_id_type             const unregister_id);
 
 };
 

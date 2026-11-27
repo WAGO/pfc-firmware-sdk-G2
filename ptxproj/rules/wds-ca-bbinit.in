@@ -1,0 +1,7 @@
+## SECTION=initmethod_bbinit
+
+config WDS_CA_STARTSCRIPT_BBINIT_LINK
+	string
+	depends on WDS_CA
+	prompt "wds-ca"
+	default "S99_wds-ca"

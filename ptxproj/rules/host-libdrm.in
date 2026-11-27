@@ -1,0 +1,6 @@
+## SECTION=hosttools_noprompt
+
+config HOST_LIBDRM
+	tristate
+	select HOST_LIBPCIACCESS
+

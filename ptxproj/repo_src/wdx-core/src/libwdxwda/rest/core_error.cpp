@@ -485,13 +485,13 @@ core_error::core_error(wdx::status_codes core_status,
                 http_status_m = http::http_status_code::bad_request;
                 if (resource_type == "method")
                 {
-                    title_m = "Failed to run " + resource_type;
-                    message_m     = "Wrong value type of argument provided for " + object_with_id + ".";
+                    title_m   = "Failed to run " + resource_type;
+                    message_m = "Wrong value type of argument provided for " + object_with_id + ".";
                 }
                 else
                 {
-                    title_m = "Failed to write" + resource_type;
-                    message_m     = "Wrong value type provided for" + object_with_id + ".";
+                    title_m   = "Failed to write " + resource_type;
+                    message_m = "Wrong value type provided for " + object_with_id + ".";
                 }
             }
             else
@@ -499,13 +499,13 @@ core_error::core_error(wdx::status_codes core_status,
                 http_status_m = http::http_status_code::internal_server_error;
                 if (resource_type == "method")
                 {
-                    title_m = "Error while running " + resource_type;
-                    message_m     = "Wrong value type of argument received from " + object_with_id + ".";
+                    title_m   = "Error while running " + resource_type;
+                    message_m = "Wrong value type of argument received from " + object_with_id + ".";
                 }
                 else
                 {
-                    title_m = "Failed to read" + resource_type;
-                    message_m     = "Wrong value type received for " + object_with_id + ".";
+                    title_m   = "Failed to read " + resource_type;
+                    message_m = "Wrong value type received for " + object_with_id + ".";
                 }
             }
             break;
@@ -516,13 +516,13 @@ core_error::core_error(wdx::status_codes core_status,
                 http_status_m = http::http_status_code::bad_request;
                 if (resource_type == "method")
                 {
-                    title_m = "Failed to run " + resource_type;
-                    message_m     = "Wrong value representation of argument provided for " + object_with_id + ".";
+                    title_m   = "Failed to run " + resource_type;
+                    message_m = "Wrong value representation of argument provided for " + object_with_id + ".";
                 }
                 else
                 {
-                    title_m = "Failed to write " + resource_type;
-                    message_m     = "Wrong value representation provided for " + object_with_id + ".";
+                    title_m   = "Failed to write " + resource_type;
+                    message_m = "Wrong value representation provided for " + object_with_id + ".";
                 }
             }
             else
@@ -530,13 +530,13 @@ core_error::core_error(wdx::status_codes core_status,
                 http_status_m = http::http_status_code::internal_server_error;
                 if (resource_type == "method")
                 {
-                    title_m = "Error while running " + resource_type;
-                    message_m     = "Wrong value representation of argument received from " + object_with_id + ".";
+                    title_m   = "Error while running " + resource_type;
+                    message_m = "Wrong value representation of argument received from " + object_with_id + ".";
                 }
                 else
                 {
-                    title_m = "Failed to read " + resource_type;
-                    message_m     = "Wrong value representation received for " + object_with_id + ".";
+                    title_m   = "Failed to read " + resource_type;
+                    message_m = "Wrong value representation received for " + object_with_id + ".";
                 }
             }
             break;
@@ -547,13 +547,13 @@ core_error::core_error(wdx::status_codes core_status,
                 http_status_m = http::http_status_code::bad_request;
                 if (resource_type == "method")
                 {
-                    title_m = "Failed to run " + resource_type;
-                    message_m     = "Wrong value pattern of argument provided for " + object_with_id + ".";
+                    title_m   = "Failed to run " + resource_type;
+                    message_m = "Wrong value pattern of argument provided for " + object_with_id + ".";
                 }
                 else
                 {
-                    title_m = "Failed to write " + resource_type;
-                    message_m     = "Wrong value pattern provided for " + object_with_id + ".";
+                    title_m   = "Failed to write " + resource_type;
+                    message_m = "Wrong value pattern provided for " + object_with_id + ".";
                 }
             }
             else
@@ -561,34 +561,46 @@ core_error::core_error(wdx::status_codes core_status,
                 http_status_m = http::http_status_code::internal_server_error;
                 if (resource_type == "method")
                 {
-                    title_m = "Error while running " + resource_type;
-                    message_m     = "Wrong value pattern of argument received from " + object_with_id + ".";
+                    title_m   = "Error while running " + resource_type;
+                    message_m = "Wrong value pattern of argument received from " + object_with_id + ".";
                 }
                 else
                 {
-                    title_m = "Failed to read " + resource_type;
-                    message_m     = "Wrong value pattern received for " + object_with_id + ".";
+                    title_m   = "Failed to read " + resource_type;
+                    message_m = "Wrong value pattern received for " + object_with_id + ".";
                 }
             }
             break;
 
         case wdx::status_codes::parameter_not_writeable: // FIXME: Check if HTTP 405 would be a better status code?
         case wdx::status_codes::instance_key_not_writeable:
-        case wdx::status_codes::ignored:
             http_status_m = http::http_status_code::bad_request;
             title_m       = "Failed to write " + resource_type;
             message_m     = object_with_id + " is not writeable.";
             break;
 
+        case wdx::status_codes::ignored:
+            http_status_m = http::http_status_code::bad_request;
+            if (resource_type == "method")
+            {
+                title_m   = "Failed to invoke " + resource_type;
+            }
+            else
+            {
+                title_m   = "Failed to write " + resource_type;
+            }
+            message_m = object_with_id + " is inactive on this device.";
+            break;
+
         case wdx::status_codes::missing_parameter_for_instantiation:
         //case wdx::status_codes::not_existing_for_instance:
-        http_status_m = http::http_status_code::bad_request;
+            http_status_m = http::http_status_code::bad_request;
             title_m       = "Failed to write " + resource_type;
             message_m     = "Instance of class " + object_with_id + " is missing a parameter.";
             break;
 
         case wdx::status_codes::not_existing_for_instance:
-        http_status_m = http::http_status_code::bad_request;
+            http_status_m = http::http_status_code::bad_request;
             title_m       = "Failed to write " + resource_type;
             message_m     = "Parameter " + object_with_id + " is not existing for this class instance.";
             break;
@@ -609,16 +621,16 @@ core_error::core_error(wdx::status_codes core_status,
             title_m       = resource_type + " not found";
             message_m     = object_with_id + " does not exist."
                           + (associated_object_with_id.empty()
-                          ? ""
-                          : (" " + associated_object_with_id + " does not exist."));
+                            ? ""
+                            : (" " + associated_object_with_id + " does not exist."));
             break;
         case wdx::status_codes::feature_not_available:
             http_status_m = http::http_status_code::not_found;
             title_m       = resource_type + " not found";
             message_m     = object_with_id + " is not available"
                           + (associated_object_with_id.empty()
-                          ? "."
-                          : (" for " + associated_object_with_id + "."));
+                            ? "."
+                            : (" for " + associated_object_with_id + "."));
             break;
         case wdx::status_codes::unknown_device_collection:
             http_status_m = http::http_status_code::not_found;
@@ -631,15 +643,15 @@ core_error::core_error(wdx::status_codes core_status,
                 associated_object_with_id.front() = static_cast<char>(::tolower(associated_object_with_id.front()));
                 message_m = object_with_id + " does not exist"
                           + (associated_object_with_id.empty()
-                          ? "."
-                          : (" on " + associated_object_with_id + "."));
+                            ? "."
+                            : (" on " + associated_object_with_id + "."));
             }
             else
             {
                 message_m = object_with_id + " does not exist."
                           + (associated_object_with_id.empty()
-                          ? "" 
-                          : (" " + associated_object_with_id + " does not exist."));
+                            ? "" 
+                            : (" " + associated_object_with_id + " does not exist."));
             }
             break;
 
@@ -658,20 +670,29 @@ core_error::core_error(wdx::status_codes core_status,
         case wdx::status_codes::parameter_value_unavailable:
             http_status_m = http::http_status_code::internal_server_error;
             title_m       = "Failed to read " + resource_type;
-            message_m     = "A domain specific error occurred on " + object_with_id + ".";
+            message_m     = (domain_status != domain_status_code_not_set
+                            ? "A domain specific error occurred on "
+                              : "An unexpected error occurred on ")
+                              + object_with_id + ".";
             break;
         case wdx::status_codes::could_not_set_parameter:
             http_status_m = http::http_status_code::internal_server_error;
             title_m       = "Failed to write " + resource_type;
-            message_m     = "A domain specific error occurred on " + object_with_id + ".";
+            message_m     = (domain_status != domain_status_code_not_set
+                            ? "A domain specific error occurred on "
+                              : "An unexpected error occurred on ")
+                              + object_with_id + ".";
             break;
         case wdx::status_codes::could_not_invoke_method:
             title_m       = "Failed to complete " + resource_type;
             http_status_m = http::http_status_code::internal_server_error;
-            message_m     = "A domain specific error occurred on " + object_with_id + "."
-                            + (associated_object_with_id.empty()
-                            ? ""
-                            : (" " + associated_object_with_id + " could not be invoked."));
+            message_m     = (domain_status != domain_status_code_not_set
+                            ? "A domain specific error occurred on "
+                              : "An unexpected error occurred on ")
+                              + object_with_id + "."
+                              + (associated_object_with_id.empty()
+                                ? ""
+                                : (" " + associated_object_with_id + " could not be invoked."));
             break;
 
         // Something went wrong and the client cannot do anything about it.

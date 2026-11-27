@@ -55,7 +55,8 @@ namespace {
 // Custom deleter for EVP_CIPHER_CTX
 struct EVP_CIPHER_CTX_Deleter {
     void operator()(EVP_CIPHER_CTX* ctx) const {
-        if (ctx) {
+        if (ctx)
+        {
             EVP_CIPHER_CTX_free(ctx);
         }
     }

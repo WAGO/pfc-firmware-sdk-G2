@@ -23,6 +23,7 @@
 #include "file_factory.hpp"
 #include "system_abstraction_file.hpp"
 #include "errno_utils.hpp"
+#include "linux_file.hpp"
 
 #include <wc/assertion.h>
 #include <wc/log.h>
@@ -319,6 +320,11 @@ future<wdx::file_read_response> regular_file_provider::read(uint64_t offset,
         wc_log(log_level_t::error, ("Failed read operation: Temporary data file for \"" + impl->m_file_path + "\" not accessible: " + e.what()).c_str());
         return resolved_future(wdx::file_read_response(wdx::status_codes::file_not_accessible));
     }
+}
+
+void regular_file_provider::cleanup_temp_file(std::string const &file_path) noexcept
+{
+    sal::filemanagement::get_instance().delete_old_temp_files(file_path, linux_file::temp_file_suffix);
 }
 
 bool is_complete_unsafe(file_provider_impl *impl)

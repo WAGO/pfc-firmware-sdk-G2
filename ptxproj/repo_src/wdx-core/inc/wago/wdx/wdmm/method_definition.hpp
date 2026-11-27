@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -13,9 +13,12 @@
 #ifndef INC_WAGO_WDX_WDMM_METHOD_DEFINITION_HPP_
 #define INC_WAGO_WDX_WDMM_METHOD_DEFINITION_HPP_
 
-#include <vector>
 #include "wago/wdx/wdmm/parameter_definition.hpp"
 #include "wago/wdx/wdmm/method_argument_definition.hpp"
+
+#include <wc/structuring.h>
+
+#include <vector>
 
 namespace wago {
 namespace wdx {
@@ -23,6 +26,10 @@ inline namespace wdmm {
 
 struct method_definition : public parameter_definition
 {
+    WC_DEFAULT_FIVE(method_definition, override)
+
+    method_definition() = default;
+
     std::vector<method_argument_definition> in_args;
     std::vector<method_argument_definition> out_args;
 };

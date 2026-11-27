@@ -46,11 +46,13 @@ public:
         wdx::device_id  id;
         std::string     order_number;
         std::string     firmware_version;
+        std::string     asset_bundle_url;
 
         explicit device_meta(wdx::register_device_request const &request) noexcept
         :id(request.device_id)
         ,order_number(request.order_number)
         ,firmware_version(request.firmware_version)
+        ,asset_bundle_url(request.asset_bundle_url)
         {}
     };
 

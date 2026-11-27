@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -21,6 +21,8 @@
 #include "wago/wdx/parameter_service_backend_extended_i.hpp"
 #include "wago/wdx/file_transfer/parameter_service_file_api_i.hpp"
 #include "wago/wdx/permissions_i.hpp"
+
+#include "wc/structuring.h"
 
 namespace wago {
 namespace wdx {
@@ -40,9 +42,9 @@ struct file_context
  */
 class parameter_service_i : public parameter_service_frontend_extended_i, public parameter_service_backend_extended_i, public parameter_service_file_api_i
 {
-    public:
-    
-   
+public:
+    WC_DEFAULT_FIVE(parameter_service_i, override)
+
     /**
      * Triggers the cleanup routines for resources with timeout.
      */
@@ -56,7 +58,7 @@ class parameter_service_i : public parameter_service_frontend_extended_i, public
 
     // FIXME: mutex should not be available outside of the service
     virtual std::mutex &get_internal_param_mutex_that_should_not_be_used_outside() = 0;
-    
+
     /**
      * Internal debugging utility. No guarantees.
      */
@@ -118,6 +120,7 @@ class parameter_service_i : public parameter_service_frontend_extended_i, public
                                                                                                       status_codes         &status) = 0;
     virtual bool has_file_id(file_id id) = 0;
     virtual file_context get_file_context(file_id id) = 0;
+    parameter_service_i() = default;
 };
 
 }

@@ -78,7 +78,8 @@ public:
         oauth_token_handler_mock.set_default_expectations();
     }
 
-    void expect_client_check(settings_store_i::oauth_client &client) {
+    void expect_client_check(settings_store_i::oauth_client &client)
+    {
         EXPECT_CALL(settings_store_mock, client_exists(client.id))
             .Times(AtLeast(1))
             .WillRepeatedly(
@@ -129,7 +130,7 @@ TEST_F(process_token_request_fixture, get_token_by_authorization_code)
                 "testuser"
             }));
     
-    EXPECT_CALL(oauth_token_handler_mock, generate_access_token(::testing::_, "testclient", "testscope", "testuser"))
+    EXPECT_CALL(oauth_token_handler_mock, generate_access_token(::testing::_, "testclient", "testscope", "testuser", ::testing::_))
         .Times(Exactly(1))
         .WillOnce(Return("testaccesstoken"));
 
@@ -214,7 +215,7 @@ TEST_F(process_token_request_fixture, get_token_by_password)
             Return(false)
         );
 
-    EXPECT_CALL(oauth_token_handler_mock, generate_access_token(::testing::_, "testclient", "testserver:testscope", "testuser"))
+    EXPECT_CALL(oauth_token_handler_mock, generate_access_token(::testing::_, "testclient", "testserver:testscope", "testuser", ::testing::_))
         .Times(Exactly(1))
         .WillOnce(Return("testaccesstoken"));
 
@@ -487,7 +488,7 @@ TEST_F(process_token_request_fixture, get_token_by_refresh_token)
                 "testuser"
             }));
     
-    EXPECT_CALL(oauth_token_handler_mock, generate_access_token(::testing::_, "testclient", "testscope", "testuser"))
+    EXPECT_CALL(oauth_token_handler_mock, generate_access_token(::testing::_, "testclient", "testscope", "testuser", ::testing::_))
         .Times(Exactly(1))
         .WillOnce(Return("testaccesstoken"));
 

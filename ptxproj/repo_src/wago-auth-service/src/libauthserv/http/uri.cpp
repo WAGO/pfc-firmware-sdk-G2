@@ -16,9 +16,9 @@
 //------------------------------------------------------------------------------
 
 #include "wago/authserv/http/uri.hpp"
-#include "utils/url_encode.hpp"
 
 #include <wc/log.h>
+#include <wc/url_encode.h>
 
 #include <algorithm>
 #include <regex>
@@ -96,9 +96,9 @@ std::map<std::string, std::string> uri::parse_query(std::string const &query)
     for(std::sregex_iterator match_it = query_begin; match_it != query_end; ++match_it)
     {
         std::smatch match           = *match_it;
-        std::string parameter_name  = match[1];
+        std::string parameter_name  = wc_url_decode(match[1]);
         std::string parameter_value = match[2];
-        WC_DEBUG_LOG("Found parameter \"" + parameter_name + "\" value: \"" + parameter_value + "\"");
+        WC_DEBUG_LOG("Found parameter \"" + parameter_name + "\" value: \"" + wc_url_decode(parameter_value) + "\"");
         query_params.emplace(std::move(parameter_name), std::move(parameter_value));
     }
     WC_DEBUG_LOG("Found " + std::to_string(query_params.size()) + " parameters");

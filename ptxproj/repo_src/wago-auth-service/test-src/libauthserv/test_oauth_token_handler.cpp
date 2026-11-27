@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -41,6 +41,9 @@
 #include <wc/assertion.h>
 
 #include <gtest/gtest.h>
+#include "wc/log.h"
+#include "log.hpp"
+#include <wago/tsr.hpp>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -52,6 +55,7 @@ using ::testing::WithoutArgs;
 using ::testing::Invoke;
 using ::testing::Return;
 using ::testing::ReturnRef;
+using ::testing::HasSubstr;
 
 namespace {
 constexpr uint32_t const key_lifetime_s                   = 600;
@@ -270,6 +274,14 @@ TEST_F(oauth_token_handler_fixture, auth_code_expired)
 
 TEST_F(oauth_token_handler_fixture, auth_code_double_use_fails)
 {
+    wago::test::tsr::build_tsr("e5246ec6-ca28-4869-bf01-512bc2048f63")
+        .set_objective("Tests that using an authorization code a second time fails.")
+        .set_description(
+            "- Generate an authorization code and validate it successfully\n"
+            "- Attempt to validate the same code again and verify it fails")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     oauth_token_handler token_handler(settings_store_mock);
     std::string const client_id     = "test_client";
     std::string const scopes        = "scope1 scope2";
@@ -317,7 +329,9 @@ TEST_F(oauth_token_handler_fixture, access_token_expired)
     EXPECT_EQ(scopes,    result.scopes);
 
     advance_system_time(1);
+    wago::authtest::add_expected_log(log_level_t::warning, HasSubstr("Failed to validate expired token [...]"));
     result = token_handler.validate_access_token(token);
+    wago::authtest::expect_all_log_done();
     EXPECT_TRUE(         result.valid);
     EXPECT_TRUE(         result.expired);
     EXPECT_EQ(0,         result.remaining_time_s);
@@ -377,6 +391,14 @@ TEST_F(oauth_token_handler_fixture, refresh_token_expired)
 
 TEST_F(oauth_token_handler_fixture, fail_on_falsy_auth_code)
 {
+    wago::test::tsr::build_tsr("7a6128c8-51a7-4d51-8dfe-fb69b39e22c0")
+        .set_objective("Tests that validation fails for an invalid authorization code.")
+        .set_description(
+            "- Attempt to validate a falsy/invalid authorization code\n"
+            "- Verify that validation reports the code as invalid")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     oauth_token_handler token_handler(settings_store_mock);
     std::string const client_id     = "test_client";
     std::string const scopes        = "scope1 scope2";
@@ -627,6 +649,124 @@ TEST_F(oauth_token_handler_fixture, invalidate_all_tokens)
     EXPECT_FALSE(result.valid);
     result = token_handler.validate_refresh_token(refresh_token);
     EXPECT_FALSE(result.valid);
+}
+
+TEST_F(oauth_token_handler_fixture, generate_access_token_with_refresh_token)
+{
+    oauth_token_handler token_handler(settings_store_mock);
+    std::string const client_id     = "test_client";
+    std::string const scopes        = "scope1 scope2";
+    std::string const user_name     = "testuser";
+    std::string const refresh_token = "test_refresh_token";
+
+    uint32_t const lifetime_s = default_access_token_lifetime_s;
+
+    // Test generating access token without refresh token (existing behavior)
+    auto token_without_refresh = token_handler.generate_access_token(lifetime_s, client_id, scopes, user_name);
+    EXPECT_GT(token_without_refresh.length(), 0);
+
+    // Test generating access token with refresh token (new functionality)
+    auto token_with_refresh = token_handler.generate_access_token(lifetime_s, client_id, scopes, user_name, refresh_token);
+    EXPECT_GT(token_with_refresh.length(), 0);
+
+    // Tokens should be different
+    EXPECT_NE(token_without_refresh, token_with_refresh);
+
+    // Both tokens should be valid
+    auto result1 = token_handler.validate_access_token(token_without_refresh);
+    EXPECT_TRUE(result1.valid);
+    EXPECT_EQ(client_id, result1.client_id);
+    EXPECT_EQ(scopes, result1.scopes);
+    EXPECT_EQ(user_name, result1.user_name);
+
+    auto result2 = token_handler.validate_access_token(token_with_refresh);
+    EXPECT_TRUE(result2.valid);
+    EXPECT_EQ(client_id, result2.client_id);
+    EXPECT_EQ(scopes, result2.scopes);
+    EXPECT_EQ(user_name, result2.user_name);
+}
+
+TEST_F(oauth_token_handler_fixture, revoke_token_success)
+{
+    oauth_token_handler token_handler(settings_store_mock);
+    std::string const client_id     = "test_client";
+    std::string const scopes        = "scope1 scope2";
+    std::string const user_name     = "testuser";
+
+    std::string const token = token_handler.generate_access_token(default_access_token_lifetime_s, client_id, scopes, user_name);
+    EXPECT_GT(token.length(), 0);
+
+    // Token should be valid before revocation
+    auto result = token_handler.validate_access_token(token);
+    EXPECT_TRUE(result.valid);
+
+    // Revoke token should work
+    EXPECT_NO_THROW(token_handler.revoke_token(token));
+
+    // Token should be invalid after revocation
+    result = token_handler.validate_access_token(token);
+    EXPECT_FALSE(result.valid);
+}
+
+TEST_F(oauth_token_handler_fixture, access_token_validates_refresh_token_blacklist)
+{
+    oauth_token_handler token_handler(settings_store_mock);
+    std::string const client_id     = "test_client";
+    std::string const scopes        = "scope1 scope2";
+    std::string const user_name     = "testuser";
+
+    // Generate refresh token first
+    std::string const refresh_token = token_handler.generate_refresh_token(default_refresh_token_lifetime_s, client_id, scopes, user_name);
+    EXPECT_GT(refresh_token.length(), 0);
+
+    // Generate access token with the refresh token
+    std::string const access_token = token_handler.generate_access_token(default_access_token_lifetime_s, client_id, scopes, user_name, refresh_token);
+    EXPECT_GT(access_token.length(), 0);
+
+    // Both tokens should be valid initially
+    auto refresh_result = token_handler.validate_refresh_token(refresh_token);
+    EXPECT_TRUE(refresh_result.valid);
+
+    auto access_result = token_handler.validate_access_token(access_token);
+    EXPECT_TRUE(access_result.valid);
+
+    // Revoke the refresh token
+    token_handler.revoke_token(refresh_token);
+
+    // Refresh token should be invalid
+    refresh_result = token_handler.validate_refresh_token(refresh_token);
+    EXPECT_FALSE(refresh_result.valid);
+
+    // Access token should also be invalid (because its associated refresh token is blacklisted)
+    access_result = token_handler.validate_access_token(access_token);
+    EXPECT_FALSE(access_result.valid);
+}
+
+TEST_F(oauth_token_handler_fixture, validate_token_with_empty_parameters)
+{
+    oauth_token_handler token_handler(settings_store_mock);
+    std::string const client_id     = "test_client";
+    std::string const scopes        = "scope1 scope2";
+    std::string const user_name     = "testuser";
+
+    std::string const access_token = token_handler.generate_access_token(default_access_token_lifetime_s, client_id, scopes, user_name);
+    EXPECT_GT(access_token.length(), 0);
+
+    std::string const refresh_token = token_handler.generate_refresh_token(default_refresh_token_lifetime_s, client_id, scopes, user_name);
+    EXPECT_GT(refresh_token.length(), 0);
+
+    // Test basic_check_token with empty type and expected_additional_data
+    auto result1 = token_handler.basic_check_token(access_token);
+    EXPECT_TRUE(result1.valid);
+    EXPECT_EQ(client_id, result1.client_id);
+    EXPECT_EQ(scopes, result1.scopes);
+    EXPECT_EQ(user_name, result1.user_name);
+
+    auto result2 = token_handler.basic_check_token(refresh_token);
+    EXPECT_TRUE(result2.valid);
+    EXPECT_EQ(client_id, result2.client_id);
+    EXPECT_EQ(scopes, result2.scopes);
+    EXPECT_EQ(user_name, result2.user_name);
 }
 
 //---- End of source file ------------------------------------------------------

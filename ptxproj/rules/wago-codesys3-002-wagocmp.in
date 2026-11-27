@@ -520,5 +520,31 @@ config CDS3_TSCIODRVCC100WDX
 	default n
 	select CDS3_INCLUDES
 	select CODESYS3
+	select LIBLIOCLIENT
 	help
 		IoDrv for CC100 based on WDx (currently elrest)
+        
+config CDS3_TSCSYSRETAINTYPCYCLICAL
+    bool "cds3-tscsysretaintypcyclical"
+    default n
+    select CDS3_INCLUDES
+    select CODESYS3
+    help
+        Retaintyp Cyclical(currently elrest)
+ 
+ config CDS3_TSCSYSAOPT
+    bool "cds3-tscsysaopt"
+    default n
+    select CDS3_INCLUDES
+    select CODESYS3
+    help
+        Library for AOPT LED control (currently elrest)
+        
+ config CDS3_TSCSYSWP410
+    bool "cds3-tscsyswp410"
+    default n
+    select CDS3_INCLUDES
+    select CODESYS3
+    help
+        Library for WP410 (currently elrest)
+

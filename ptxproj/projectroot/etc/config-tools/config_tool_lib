@@ -6,7 +6,7 @@
 #
 # This file is part of PTXdist package config-tools.
 #
-# Copyright (c) 2008-2022 WAGO GmbH & Co. KG
+# Copyright (c) 2008-2025 WAGO GmbH & Co. KG
 #-----------------------------------------------------------------------------#
 #-----------------------------------------------------------------------------#
 # Script:   config_tool_lib
@@ -125,7 +125,7 @@ KEYBOARD_LAYOUT=keyboard-layout
 GERMAN=German
 ENGLISH=English
 
-# definitions for ports 
+# definitions for ports
 NTPCLIENT_EXE=ntpclient
 CODESYS_WEBSERVER_EXE=webserver
 FTP_EXE=pure-ftpd
@@ -288,7 +288,7 @@ CDS_INITSCRIPT="/etc/init.d/runtime"
 CDS_HOME_DIR_ROOT="/home/codesys_root"
 CDS_HOME_DIR_LINK="/home/codesys"
 
-# Watchdog config file 
+# Watchdog config file
 CHECK_SYSTEM_WDT_CONFIG="/etc/watchdog.conf"
 
 # Check system config file
@@ -336,7 +336,7 @@ echo_error()
 #
 # Param 1: Error text
 #
-# Param 2: If this parameter is set, the syslog program name will get this as prefix 
+# Param 2: If this parameter is set, the syslog program name will get this as prefix
 #          If second parameter is not set, it must be set empty, otherwise the third can not be set
 #
 # Param 3: If not empty, then suppress set last error
@@ -458,7 +458,7 @@ report_end()
     local RESULT=0
 
     # Close JSON part if any content present
-    if [ -n "$JSON_REPORT" ]; then 
+    if [ -n "$JSON_REPORT" ]; then
        if [[ "$IS_ARRAY" == "array" ]]; then
           JSON_REPORT="$JSON_REPORT ]"
        else
@@ -893,12 +893,15 @@ get_read_lock()
     local TIMEOUT=$3
     local RESULT=0
 
-    if [ ! -e "$FILE" ]; then
+    if [[ ! "$FILEDESCRIPTOR" =~ ^[0-9]+$ ]]; then
+        RESULT=$INVALID_PARAMETER
+    elif [ ! -e "$FILE" ]; then
         RESULT=$CONFIG_FILE_MISSING
     fi
 
     if [ "$RESULT" -eq "0" ]; then
-        eval "exec $FILEDESCRIPTOR< \"$FILE\""
+        local QUOTED_FILE; printf -v QUOTED_FILE '%q' "$FILE"
+        eval "exec $FILEDESCRIPTOR< $QUOTED_FILE"
         RESULT=$(( $? != 0 ? $INTERNAL_ERROR : 0 ))
     fi
 
@@ -942,12 +945,15 @@ get_write_lock()
     local TIMEOUT=$3
     local RESULT=0
 
-    if [ ! -e "$FILE" ]; then
+    if [[ ! "$FILEDESCRIPTOR" =~ ^[0-9]+$ ]]; then
+        RESULT=$INVALID_PARAMETER
+    elif [ ! -e "$FILE" ]; then
         RESULT=$CONFIG_FILE_MISSING
     fi
 
     if [ "$RESULT" -eq "0" ]; then
-        eval "exec $FILEDESCRIPTOR> \"$FILE\""
+        local QUOTED_FILE; printf -v QUOTED_FILE '%q' "$FILE"
+        eval "exec $FILEDESCRIPTOR> $QUOTED_FILE"
         RESULT=$(( $? != 0 ? $INTERNAL_ERROR : 0 ))
     fi
 
@@ -991,12 +997,15 @@ get_readwrite_lock()
     local TIMEOUT=$3
     local RESULT=0
 
-    if [ ! -e "$FILE" ]; then
+    if [[ ! "$FILEDESCRIPTOR" =~ ^[0-9]+$ ]]; then
+        RESULT=$INVALID_PARAMETER
+    elif [ ! -e "$FILE" ]; then
         RESULT=$CONFIG_FILE_MISSING
     fi
 
     if [ "$RESULT" -eq "0" ]; then
-        eval "exec $FILEDESCRIPTOR<> \"$FILE\""
+        local QUOTED_FILE; printf -v QUOTED_FILE '%q' "$FILE"
+        eval "exec $FILEDESCRIPTOR<> $QUOTED_FILE"
         RESULT=$(( $? != 0 ? $INTERNAL_ERROR : 0 ))
     fi
 
@@ -1034,6 +1043,10 @@ release_lock()
 {
     local FILEDESCRIPTOR=$1
 
+    if [[ ! "$FILEDESCRIPTOR" =~ ^[0-9]+$ ]]; then
+        return $INVALID_PARAMETER
+    fi
+
     eval "exec $FILEDESCRIPTOR>&-"
 
     return 0
@@ -1045,11 +1058,11 @@ release_lock()
 WriteTraceMessage()
 {
   local message="$*"
-  local time=`date +'%Y-%m-%d, %H:%M:%S'`
-  
+  local time; time=$(date +'%Y-%m-%d, %H:%M:%S')
+
   if [ "$writeTraceMessages" = "$TRUE" ]; then
-    flock -x $TRACE_FILENAME echo "<"$time">" $message >> $TRACE_FILENAME
-    
+    flock -x $TRACE_FILENAME echo "<$time> $message" >> $TRACE_FILENAME
+
     # write buffered filesystem-blocks to disk
     sync
   fi
@@ -1087,7 +1100,7 @@ ReportError()
   WriteTraceMessage "Error:" $errorText $additionalString
 
   errorText="[$errorText] $additionalString"
-  report_error "$errorText" "$prefix" "suppress" 
+  report_error "$errorText" "$prefix" "suppress"
 }
 
 # Write error-text to file, which can be later read out by an display-funktion on frontend (e.b. WBM)
@@ -1095,7 +1108,7 @@ ReportError()
 SetLastError()
 {
   local errorText="$*"
-  local errorFile="$(mktemp)"
+  local errorFile; errorFile="$(mktemp)"
 
   print_dbg "SetLastError: ${errorText}"
 
@@ -1122,14 +1135,14 @@ GetParameterValue()
   local status=0
 
   for parameter in "$@"; do
-    
+
     local parameterName=${parameter%%=*}
 
     if [ "$searchedParameter" = "$parameterName" ]; then
       parameterValue=${parameter#*=}
       status=1
       break
-    fi  
+    fi
 
   done
 
@@ -1166,6 +1179,9 @@ GetParameterValue()
 #  done
   #echo "newParameterValue:"$parameterValue
 
+  # strip C0 control characters (incl. CR/LF) that decoding could have introduced, to prevent injection into downstream sinks
+  parameterValue=$(printf '%s' "$parameterValue" | tr -d '\000-\037')
+
   echo "$parameterValue"
   return $status
 }
@@ -1181,13 +1197,13 @@ UriEncode()
   string=$*
   #echo "string:"$string
 
-  # replace ":" with '%3A' 
+  # replace ":" with '%3A'
   string=`echo $string | sed 's/:/%3A/g'`
 
   # replace ' ' with '%20'
   string=`echo $string | sed 's/ /%20/g'`
 
-  # replace '/' with '%2F' 
+  # replace '/' with '%2F'
   string=`echo $string | sed 's/\//%2F/g'`
 
   # replace ',' with %2C'
@@ -1208,13 +1224,13 @@ UriDecode()
   string=$*
   #echo "string:"$string
 
-  # replace ":" with '%3A' 
+  # replace ":" with '%3A'
   string=`echo $string | sed 's/%3A/:/g'`
 
   # replace ' ' with '%20'
   string=`echo $string | sed 's/%20/ /g'`
 
-  # replace '/' with '%2F' 
+  # replace '/' with '%2F'
   string=`echo $string | sed 's/%2F/\//g'`
 
   # replace ',' with %2C'
@@ -1239,7 +1255,7 @@ DomainNameOk()
 
   # check if input-parameter is existing
   if [ -z "$domainName" ]; then
- 
+
     domainNameOk=$TRUE
 
   else
@@ -1267,7 +1283,7 @@ DomainNameOk()
           domainNameOk=$FALSE
         fi
 
-        # check if content of label is ok 
+        # check if content of label is ok
         echo $label | egrep "$LABEL_REGEX" > /dev/null
         if [ "$?" != "$SUCCESS" ]; then
           domainNameOk=$FALSE
@@ -1279,7 +1295,7 @@ DomainNameOk()
         if [ "$?" = "$SUCCESS" ]; then
           #filter rest-string behind the first '.'
           tempDomainName=${tempDomainName#*.}
-        else 
+        else
           # tempString should be empty (filter-command does sadly not automatically do so)
           tempDomainName=""
         fi
@@ -1293,37 +1309,37 @@ DomainNameOk()
 }
 
 #TODO: move to IPC's board-specific extensions
-# Get actual inactive system partition 
+# Get actual inactive system partition
 # I.e. for IPC hda3 if hda4 is actually used, hda4 if hda3 is actually used
 #-----------------------------------------------------------------------------#
 #function GetInactiveSystemPartitionIPC
 #{
 #  activePartition=`/etc/config-tools/get_filesystem_data active-partition`
-#  
+#
 #  echo $activePartition | grep "3$" > /dev/null 2> /dev/null
 #  if [ "$?" = "$SUCCESS" ]; then
 #    destinationPartition=`echo $activePartition | sed 's/3/4/g'`
 #  else
 #    destinationPartition=`echo $activePartition | sed 's/4/3/g'`
 #  fi
-#  
+#
 #  printf $destinationPartition
 #}
 
-# Get actual inactive system partition 
+# Get actual inactive system partition
 # I.e. for IPC hda3 if hda4 is actually used, hda4 if hda3 is actually used
 # For PAC200 ubi0_0 /ubi0_2
 #-----------------------------------------------------------------------------#
 function GetInactiveSystemPartition
 {
-  echo $(/usr/sbin/${BOARD_ID}_get_inactive_system_partition.sh)
+  /usr/sbin/${BOARD_ID}_get_inactive_system_partition.sh
 }
 
 # Get actual active system partition number
 #-----------------------------------------------------------------------------#
 function GetActiveSystemPartitionNumber
 {
-  local bootedRootPartition="$(readlink -f /dev/rootfs_active)"
+  local bootedRootPartition; bootedRootPartition="$(readlink -f /dev/rootfs_active)"
   if [ "$bootedRootPartition" == "$(readlink -f /dev/partition_rootfs.1)" ]; then
     echo 1
   elif [ "$bootedRootPartition" == "$(readlink -f /dev/partition_rootfs.2)" ]; then
@@ -1481,7 +1497,7 @@ function CheckEncryptionPassphrase
 
   local status=$SUCCESS
   local password=$1
-  
+
   CheckStringForASCII "$password" || return "$INVALID_PARAMETER"
 
   # check password complexity (only done if pwqcheck is available)
@@ -1492,16 +1508,17 @@ function CheckEncryptionPassphrase
 
 #-----------------------------------------------------------------------------#
 function GetBridgeConfig {
-  echo $($NETWORK_CONFIG --get --bridge-config --quiet)
+  $NETWORK_CONFIG --get --bridge-config --quiet
 }
 
 #-----------------------------------------------------------------------------#
 function GetInterfaceConfig {
-  echo $($NETWORK_CONFIG --get --interface-config --quiet)
+  $NETWORK_CONFIG --get --interface-config --quiet
 }
 
 #-----------------------------------------------------------------------------#
 function GetPorts {
+  local port
   for port in $(GetInterfaceConfig); do
     if [[ $port == device* ]]; then
       echo -n "${port##device=} "
@@ -1511,6 +1528,7 @@ function GetPorts {
 
 #-----------------------------------------------------------------------------#
 function GetBridges {
+  local bridge
   for bridge in $(GetBridgeConfig); do
     echo "${bridge%%=*} "
   done
@@ -1519,16 +1537,119 @@ function GetBridges {
 #-----------------------------------------------------------------------------#
 function GetLegacyPorts {
   local ports=""
+  local bridge
   for bridge in $(GetBridges); do
-    if [ $bridge == "br0" ]; then
+    if [ "$bridge" == "br0" ]; then
         ports="$ports X1"
-    elif [ $bridge == "br1" ]; then
+    elif [ "$bridge" == "br1" ]; then
         ports="$ports X2"
     fi
   done
 
   echo $ports
 }
+
+#-----------------------------------------------------------------------------#
+function CheckResolvConfFilePermissions {
+  local postfix="${1:-}"
+  local status=$SUCCESS
+
+  local file_properties; file_properties=$(ls -l "${RESOLV_CONF_FILENAME}" 2>/dev/null)
+
+  if [[ ! ${file_properties} ]]; then
+    report_error "Cannot access ${RESOLV_CONF_FILENAME} $postfix" "${LOG_PREFIX:-}" "suppress"
+    return $INTERNAL_ERROR
+  fi
+
+  local -a file_properties_array
+  read -ra file_properties_array <<< "$file_properties"
+
+  if [[ ${file_properties_array[0]} != "-rw-r--r--" ]]; then
+    report_error "Incorrect file permissions for ${RESOLV_CONF_FILENAME} $postfix" "${LOG_PREFIX:-}" "suppress"
+    status=$INTERNAL_ERROR
+  fi
+
+  if [[ ${file_properties_array[2]} != "root" ]]; then
+    report_error "Incorrect file owner for ${RESOLV_CONF_FILENAME} $postfix" "${LOG_PREFIX:-}" "suppress"
+    status=$INTERNAL_ERROR
+  fi
+
+  if [[ ${file_properties_array[3]} != "root" ]]; then
+    report_error "Incorrect file group for ${RESOLV_CONF_FILENAME} $postfix" "${LOG_PREFIX:-}" "suppress"
+    status=$INTERNAL_ERROR
+  fi
+
+  return $status
+}
+
+#-----------------------------------------------------------------------------#
+function WriteResolvConfFile {
+
+    local resolv_conf_source_file="$1"
+
+    cp "$resolv_conf_source_file" "$RESOLV_CONF_FILENAME.tmp"
+    sync
+
+    mv "$RESOLV_CONF_FILENAME.tmp" "$RESOLV_CONF_FILENAME"
+    chmod 644 "$RESOLV_CONF_FILENAME"
+    chown root:root "$RESOLV_CONF_FILENAME"
+    sync
+
+    report_info "Updated $RESOLV_CONF_FILENAME"
+}
+
+#-----------------------------------------------------------------------------#
+RESOLV_CONF_DATA_LOCK_FILE="/var/lock/resolv_conf.lock"
+RESOLV_CONF_DATA_LOCK_FD=9
+RESOLV_CONF_DATA_LOCK_TIMEOUT=10
+
+function ResolvConfCreateLock {
+    local result=0
+
+    # Touch only and do not overwrite/replace by a new file or new file content to keep active locks
+    touch "$RESOLV_CONF_DATA_LOCK_FILE"
+    result=$?
+    if [[ $result != 0 ]]; then
+        report_error "Failed to create lock file \"$RESOLV_CONF_DATA_LOCK_FILE\""
+    fi
+
+    return $result
+}
+
+function ResolvConfExclusiveLock {
+    local result=0
+
+    if [[ ! -e "$RESOLV_CONF_DATA_LOCK_FILE" ]]; then
+        ResolvConfCreateLock
+        result=$?
+        if [[ $result != 0 ]]; then
+            return $result
+        fi
+    fi
+    local timeout=$RESOLV_CONF_DATA_LOCK_TIMEOUT
+    get_write_lock "$RESOLV_CONF_DATA_LOCK_FD" "$RESOLV_CONF_DATA_LOCK_FILE" $timeout
+    result=$?
+
+    if [[ $result -ne 0 ]]; then
+        report_error "Failed to get exclusive lock for \"$RESOLV_CONF_DATA_LOCK_FILE\""
+    fi
+
+    return $result
+}
+
+function ResolvConfReleaseLock {
+    local result=0
+
+    release_lock "$RESOLV_CONF_DATA_LOCK_FD"
+    result=$?
+
+    if [[ $result -ne 0 ]]; then
+        report_error "Failed to release lock for \"$RESOLV_CONF_DATA_LOCK_FILE\""
+    fi
+
+    return $result
+}
+
 
 #### Begin D3I Implementation #######
 # Groups of ASCII special characters except ']' and '-'

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -47,7 +47,7 @@ using std::to_string;
 
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
-GNUC_ATTRIBUTE(weak) void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a-3 "Marked as weak: Maybe replaced"
+GNUC_ATTRIBUTE(weak) void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a-3 CERT_CPP-DCL60-a "Marked as weak: Maybe replaced"
                                   char const * const szFile,
                                   char const * const szFunction,
                                   int const line)

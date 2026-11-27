@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,6 +14,7 @@
 ///
 ///  \author   MaHe: WAGO GmbH & Co. KG
 ///  \author   PEn:  WAGO GmbH & Co. KG
+///  \author   MaWi: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------
@@ -159,6 +160,10 @@ json serialize_to_json(const wdx::device_response &device)
     {
         j.emplace("busPosition", device.id.slot);
     }
+    if (!device.asset_bundle_url.empty())
+    {
+        j.emplace("assetBundleUrl", device.asset_bundle_url);
+    }
 
     return j;
 }
@@ -179,10 +184,17 @@ json serialize_to_json(const std::shared_ptr<wdx::parameter_value> value)
         // Due to some client limitations, we need to provide an alternative value
         // for at least >53bit values. To keep the API as consistent as possible
         // we will provide a "stringValue" for every numeric value.
-        // FIXME: there should be a helper method somewhere to detect, if a datatype is numeric/integer/float.
-        if((data_type.find("int") != std::string::npos) || (data_type.find("float") != std::string::npos))
+        if(value->has_string_value_representation())
         {
-            j.emplace("stringValue", value->get_json());
+            if(value->is_array())
+            {
+                json arr = value->get_string_value_array_representation();
+                j.emplace("stringValue", arr);
+            }
+            else
+            {
+                j.emplace("stringValue", value->get_string_value_representation());
+            }
         }
     }
     else
@@ -477,6 +489,12 @@ json serialize_to_json(const parameter_resource& parameter_response)
         attributes.emplace("deprecated", true);
     }
 
+    // add inactive attribute only, if a parameter IS inactive
+    if(definition != nullptr && definition->overrideables.inactive)
+    {
+        attributes.emplace("inactive", true);
+    }
+
     // needed for '?parameter-errors-as-data-attributes=true' only
     if(parameter_response.has_errors())
     {
@@ -531,7 +549,8 @@ json serialize_to_json(const set_parameter_resource& parameter_response)
     json j{
         {"id",   parameter_response.get_id()},
         {"type", parameter_response.get_type()},
-        {"links",parameter_response.get_links()}
+        {"links",parameter_response.get_links()},
+        {"meta", serialize_to_json(parameter_response.get_error_like_meta())}
     };
     auto value = parameter_response.get_data().value;
     json attributes{
@@ -601,6 +620,12 @@ json serialize_to_json(const method_resource& method_response)
         attributes.emplace("deprecated", true);
     }
 
+    // add inactive attribute only, if a method IS inactive
+    if(definition != nullptr && definition->overrideables.inactive)
+    {
+        attributes.emplace("inactive", true);
+    }
+
     j.emplace("attributes", attributes);
     if(method_response.has_relationships())
     {
@@ -641,7 +666,8 @@ json serialize_to_json(const method_invocation_document& invocation)
     json j{
         {"data", serialize_to_json(invocation.get_data())},
     };
-    if(invocation.has_links()) {
+    if(invocation.has_links())
+    {
         j.emplace("links", invocation.get_links());
     }
 
@@ -697,7 +723,8 @@ json serialize_to_json(const method_invocation_collection_document& invocations)
 
     json j;
     j.emplace("data", serialize_to_json(invocations.get_data()));
-    if(invocations.has_links()) {
+    if(invocations.has_links())
+    {
         j.emplace("links", invocations.get_links());
     }
 
@@ -709,16 +736,20 @@ json serialize_to_json(const monitoring_list_document& monitoring_list)
     WC_DEBUG_LOG("Serialize monitor list result.");
 
     json j;
-    if(!monitoring_list.has_errors()) {
+    if(!monitoring_list.has_errors())
+    {
         j.emplace("data",     serialize_to_json(monitoring_list.get_data()));
     }
-    if(monitoring_list.has_links()) {
+    if(monitoring_list.has_links())
+    {
         j.emplace("links",                      monitoring_list.get_links());
     }
-    if(monitoring_list.has_included_data<parameter_resource>() && !monitoring_list.has_errors()) {
+    if(monitoring_list.has_included_data<parameter_resource>() && !monitoring_list.has_errors())
+    {
         j.emplace("included", serialize_to_json(monitoring_list.get_included_data<parameter_resource>()));
     }
-    if(monitoring_list.has_errors()) {
+    if(monitoring_list.has_errors())
+    {
         j.emplace("errors",   serialize_to_json(monitoring_list.get_errors()));
     }
 
@@ -730,13 +761,16 @@ json serialize_to_json(const monitoring_list_collection_document& monitoring_lis
     WC_DEBUG_LOG("Serialize monitor list collection result.");
 
     json j;
-    if(!monitoring_lists.has_errors()) {
+    if(!monitoring_lists.has_errors())
+    {
         j.emplace("data",   serialize_to_json(monitoring_lists.get_data()));
     };
-    if(monitoring_lists.has_links()) {
+    if(monitoring_lists.has_links())
+    {
         j.emplace("links",                    monitoring_lists.get_links());
     }
-    if(monitoring_lists.has_errors()) {
+    if(monitoring_lists.has_errors())
+    {
         j.emplace("errors", serialize_to_json(monitoring_lists.get_errors()));
     }
 
@@ -771,7 +805,8 @@ json serialize_to_json(const enum_definition_document& enum_definition)
     {
         j.emplace("data",   serialize_to_json(enum_definition.get_data()));
     }
-    if(enum_definition.has_links()) {
+    if(enum_definition.has_links())
+    {
         j.emplace("links",                    enum_definition.get_links());
     }
 
@@ -994,9 +1029,19 @@ json serialize_to_json(const method_arg_definition_resource& arg_def)
         {"attributes", {
             {"name",                        definition->name},
             {"dataType", wda_ipc::to_string(definition->value_type)},
-            {"dataRank", wda_ipc::to_string(definition->value_rank)}
+            {"dataRank", wda_ipc::to_string(definition->value_rank)},
+            {"optional",                    definition->optional}
         }}
     };
+    if(definition->default_value)
+    {
+        json default_value_json = serialize_to_json(definition->default_value);
+        j.at("attributes").emplace("defaultValue", default_value_json.at("value"));
+        if(default_value_json.contains("stringValue"))
+        {
+            j.at("attributes").emplace("defaultStringValue", default_value_json.at("stringValue"));
+        }
+    }
     if(arg_def.has_relationships())
     {
         j.emplace("relationships", serialize_to_json(arg_def.get_relationships()));
@@ -1063,6 +1108,12 @@ json serialize_to_json(const parameter_definition_resource& parameter_def)
     //     j.at("attributes").emplace("domainSpecificStatusCodes", ???);
     // }
 
+    // add processVariable attribute if a parameter is declared as beta/deprecated
+    if(parameter_def.get_data().get_definition()->is_process_variable)
+    {
+        j.at("attributes").emplace("processVariable", true);
+    }
+
     // add beta/deprecated attribute if a parameter is declared as beta/deprecated
     if(parameter_def.get_data().get_definition()->is_beta)
     {
@@ -1115,7 +1166,8 @@ json serialize_to_json(const class_instance_collection_document& class_instances
 json serialize_to_json(const class_instance_resource& class_instance)
 {
     auto const data = class_instance.get_data();
-    if (data.is_dangling()) {
+    if (data.is_dangling())
+    {
         return nullptr;
     }
     json j{
@@ -1206,7 +1258,8 @@ void deserialize_from_json(json const &j, create_monitoring_list_request &value)
         throw http::http_exception("Missing \"timeout\" attribute.", http_status_code::bad_request);
     }
     uint16_t timeout_value;
-    try {
+    try
+    {
         // json .get<uint16_t>() does not check any ranges and does not generate a parsing error (e.g. for -1)
         std::string const timeout_value_string = j.at("attributes").at("timeout").dump();
         size_t conversion_pos;
@@ -1239,7 +1292,7 @@ void deserialize_from_json(json const &j, std::map<std::string, std::shared_ptr<
     {
         std::shared_ptr<wdx::parameter_value> value;
         deserialize_from_json(element.value(), value);
-        wc_log(log_level_t::debug, "Deserialized method argument \"" + element.key() + "\"");
+        WC_DEBUG_LOG("Deserialized method argument \"" + element.key() + "\"");
         new_map.emplace(element.key(), value);
     }
 }
@@ -1553,6 +1606,48 @@ void deserialize_from_json(json const &j, std::string &value)
     value = j.get<std::string>();
 }
 
+std::string get_json_string_value(json const &j)
+{
+    std::string str_value;
+    if(j.at("stringValue").is_string())
+    {
+        str_value = j.at("stringValue").get<std::string>();
+        if(!json::accept(str_value))
+        {
+            str_value = json(str_value).dump();
+        }
+    }
+    else if(j.at("stringValue").is_array())
+    {
+        json result_array = json::array();
+        for(auto const &elem : j.at("stringValue"))
+        {
+            if(elem.is_string())
+            {
+                std::string elem_str = elem.get<std::string>();
+                if(json::accept(elem_str))
+                {
+                    result_array.push_back(json::parse(elem_str));
+                }
+                else
+                {
+                    result_array.push_back(elem_str);
+                }
+            }
+            else
+            {
+                result_array.push_back(elem);
+            }
+        }
+        str_value = result_array.dump();
+    }
+    else
+    {
+        str_value = j.at("stringValue").dump();
+    }
+    return str_value;
+}
+
 void deserialize_from_json(json const &j, std::shared_ptr<wdx::parameter_value> &value)
 {
     // Check value object structure
@@ -1566,19 +1661,23 @@ void deserialize_from_json(json const &j, std::shared_ptr<wdx::parameter_value> 
     std::shared_ptr<wdx::parameter_value> parsed_value = nullptr;
     wdx::parameter_value_rank  rank = wdx::parameter_value_rank::scalar;
     wdx::parameter_value_types type = wdx::parameter_value_types::unknown;
-    if(j.contains("dataType")) {
+    if(j.contains("dataType"))
+    {
         std::string data_type = j.at("dataType");
         // FIXME: we should be able to construct the enum by its string value!
     }
-    if(j.contains("value")) {
+    if(j.contains("value"))
+    {
         std::string raw_value = j.at("value").dump();
         parsed_value = wdx::parameter_value::create_with_json(type, rank, raw_value);
     }
-    if(j.contains("stringValue")) {
+    if(j.contains("stringValue"))
+    {
         std::string type_str = wda_ipc::to_string(type);
-        std::string str_value = j.at("stringValue");
+        std::string str_value = get_json_string_value(j);
         auto value_by_string = wdx::parameter_value::create_with_json(type, rank, str_value);
-        if(parsed_value != nullptr) {
+        if(parsed_value != nullptr)
+        {
             // FIXME: we cannot to this equality check until we get function for that from the core!
             //if(*parsed_value == *value_by_string)
             if(false) //NOLINT (see above)

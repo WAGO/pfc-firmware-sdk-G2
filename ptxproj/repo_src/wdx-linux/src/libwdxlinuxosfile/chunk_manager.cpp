@@ -19,6 +19,7 @@
 
 #include <wc/log.h>
 
+#include <algorithm>
 #include <string>
 #include <cmath>
 #include <stdexcept>
@@ -28,6 +29,9 @@ namespace wdx {
 namespace linuxos {
 namespace file {
 namespace {
+
+constexpr size_t min_parallel_chunks = 10;
+
 
 size_t calculate_sqrt_file_capacity(size_t file_capacity)
 {
@@ -39,7 +43,7 @@ size_t calculate_sqrt_file_capacity(size_t file_capacity)
 chunk_manager::chunk_manager(size_t file_capacity)
 : m_file_capacity(file_capacity)
 , m_received_size(0)
-, m_sqrt_file_capacity(calculate_sqrt_file_capacity(file_capacity))
+, m_max_parallel_chunks(std::max(min_parallel_chunks, calculate_sqrt_file_capacity(file_capacity)))
 {
     WC_DEBUG_LOG("Created new chunk map");
     m_chunk_map.clear();
@@ -50,7 +54,7 @@ void chunk_manager::add_chunk(size_t offset, size_t data_length)
     m_chunk_map[offset] = data_length;
     m_received_size += data_length;
     WC_DEBUG_LOG(("Added new chunk at offset " + std::to_string(offset) + " for length " + std::to_string(data_length)).c_str());
-    if(get_size() > m_sqrt_file_capacity)
+    if(get_size() > m_max_parallel_chunks)
     {
         bool const optimized = optimize();
         if (!optimized)

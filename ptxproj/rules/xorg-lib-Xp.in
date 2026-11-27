@@ -1,0 +1,12 @@
+## SECTION=multimedia_xorg_lib
+
+config XORG_LIB_XP
+	tristate
+	prompt "libXp"
+	select XORG_LIB_X11
+	select XORG_LIB_XEXT
+	select XORG_LIB_XAU
+	select XORGPROTO
+	help
+	  libXp - X Print Client Library: libXp provides public APIs to allow
+	  client applications to render to non-display devices.

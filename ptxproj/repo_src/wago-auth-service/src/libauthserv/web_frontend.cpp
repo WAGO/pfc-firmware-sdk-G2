@@ -23,6 +23,7 @@
 #include "settings_store.hpp"
 #include "wago/authserv/http/request_i.hpp"
 #include "wago/authserv/http/http_status_code.hpp"
+#include "http/cors_handler.hpp"
 #include "http/head_response.hpp"
 #include "http/http_exception.hpp"
 #include "system_abstraction.hpp"
@@ -30,6 +31,8 @@
 #include "authorize.hpp"
 #include "token.hpp"
 #include "verify.hpp"
+#include "revoke.hpp"
+#include "oauth_error.hpp"
 #include "password_change.hpp"
 #include "response_helper.hpp"
 
@@ -111,6 +114,10 @@ void web_frontend::handle(std::unique_ptr<request_i> unique_request) noexcept
             {
                 handle_password_change(request);
             }
+            else if(endpoint == endpoint_revoke)
+            {
+                handle_revoke(*request);
+            }
             else
             {
                 request->respond(http::head_response(http::http_status_code::not_found));
@@ -152,8 +159,19 @@ void web_frontend::handle_authorize(std::shared_ptr<request_i> request)
 {
     // Implementation should satisfy RFC 6749:
     // https://www.rfc-editor.org/rfc/rfc6749
+    std::vector<http::http_method> allowed_methods(std::begin(allowed_methods_auth), std::end(allowed_methods_auth));
+    // NOTE: CORS headers are added unconditionally before the method switch so that
+    // the browser can read the response for actual (non-preflight) cross-origin requests
+    // (e.g. GET/POST) in addition to OPTIONS preflight responses.
+    http::cors_handler::add_cors_response_headers(*request, allowed_methods, "", "");
     switch(request->get_method())
     {
+        case http::http_method::options:
+        {
+            request->respond(*http::cors_handler::get_options_response(*request, allowed_methods));
+        }
+        break;
+
         case http::http_method::post:
         {
             if(!request->is_content_type_matching(post_content_type, post_content_subtype))
@@ -171,6 +189,7 @@ void web_frontend::handle_authorize(std::shared_ptr<request_i> request)
         break;
 
         default:
+            request->add_response_header("Allow", http::cors_handler::get_allow_header(allowed_methods).c_str());
             request->respond(http::head_response(http::http_status_code::method_not_allowed));
     }
 
@@ -180,8 +199,16 @@ void web_frontend::handle_token(request_i &request)
 {
     // Implementation should satisfy RFC 6749:
     // https://www.rfc-editor.org/rfc/rfc6749
+    std::vector<http::http_method> allowed_methods(std::begin(allowed_methods_token), std::end(allowed_methods_token));
+    http::cors_handler::add_cors_response_headers(request, allowed_methods, "", "");
     switch(request.get_method())
     {
+        case http::http_method::options:
+        {
+            request.respond(*http::cors_handler::get_options_response(request, allowed_methods));
+        }
+        break;
+
         case http::http_method::post:
         {
             if(!request.is_content_type_matching(post_content_type, post_content_subtype))
@@ -196,6 +223,7 @@ void web_frontend::handle_token(request_i &request)
         break;
 
         default:
+            request.add_response_header("Allow", http::cors_handler::get_allow_header(allowed_methods).c_str());
             request.respond(http::head_response(http::http_status_code::method_not_allowed));
     }
 }
@@ -205,8 +233,12 @@ void web_frontend::handle_verify(request_i &request)
     // Implementation should satisfy RFC 7662:
     // https://www.rfc-editor.org/rfc/rfc7662
 
+    // NOTE: This endpoint intentionally has no CORS/OPTIONS handling because it is
+    // restricted to localhost only and therefore cannot be the target of a browser
+    // cross-origin request.
     // ONLY localhost is allowed to verify tokens.
-    if(!request.is_localhost()) {
+    if(!request.is_localhost())
+    {
         request.respond(http::head_response(http::http_status_code::forbidden));
         return;
     }
@@ -236,10 +268,51 @@ void web_frontend::handle_verify(request_i &request)
     }
 }
 
+void web_frontend::handle_revoke(request_i &request)
+{
+    // Implementation should satisfy RFC 7009:
+    // https://www.rfc-editor.org/rfc/rfc7009
+    std::vector<http::http_method> allowed_methods(std::begin(allowed_methods_token), std::end(allowed_methods_token));
+    http::cors_handler::add_cors_response_headers(request, allowed_methods, "", "");
+    switch(request.get_method())
+    {
+        case http::http_method::options:
+        {
+            request.respond(*http::cors_handler::get_options_response(request, allowed_methods));
+        }
+        break;
+
+        case http::http_method::post:
+        {
+            if(!request.is_content_type_matching(post_content_type, post_content_subtype))
+            {
+                request.respond(http::head_response(http::http_status_code::unsupported_media_type));
+            }
+            else
+            {
+                process_revoke_request(request, *oauth_token_handler_m, *settings_store_m);
+            }
+        }
+        break;
+
+        default:
+            request.add_response_header("Allow", http::cors_handler::get_allow_header(allowed_methods).c_str());
+            request.respond(http::head_response(http::http_status_code::method_not_allowed));
+    }
+}
+
 void web_frontend::handle_password_change(std::shared_ptr<request_i> request)
 {
+    std::vector<http::http_method> allowed_methods(std::begin(allowed_methods_auth), std::end(allowed_methods_auth));
+    http::cors_handler::add_cors_response_headers(*request, allowed_methods, "", "");
     switch(request->get_method())
     {
+        case http::http_method::options:
+        {
+            request->respond(*http::cors_handler::get_options_response(*request, allowed_methods));
+        }
+        break;
+
         case http::http_method::post:
         {
             if(!request->is_content_type_matching(post_content_type, post_content_subtype))
@@ -257,6 +330,7 @@ void web_frontend::handle_password_change(std::shared_ptr<request_i> request)
         break;
 
         default:
+            request->add_response_header("Allow", http::cors_handler::get_allow_header(allowed_methods).c_str());
             request->respond(http::head_response(http::http_status_code::method_not_allowed));
     }
 }

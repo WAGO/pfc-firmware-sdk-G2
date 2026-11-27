@@ -30,8 +30,10 @@
 
 #include "common/log.hpp"
 
-std::string to_string(log_level_t const log_level) {
-    switch(log_level) {
+std::string to_string(log_level_t const log_level)
+{
+    switch(log_level)
+    {
         case log_level::fatal: return "FATAL";
         case log_level::error: return "ERROR";
         case log_level::warning: return "WARN";

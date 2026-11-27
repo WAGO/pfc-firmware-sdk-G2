@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -30,16 +30,18 @@
 
 constexpr char const test_wdm[] = R"#(
 {
-    "WDMMVersion": "1.3.0",
+    "WDMMVersion": "1.8.0",
     "Name": "WAGO",
     "Classes": [
         {
             "ID": "EthernetPort",
+            "Doc": "Documentation of EthernetPort class",
             "BasePath": "Network/EthernetPorts",
             "BaseID": 2008,
             "Parameters": [
                 {
                     "Path": "Name",
+                    "Doc": "Documentation of Name parameter",
                     "ID": 1041,
                     "Type": "String"
                 },
@@ -291,6 +293,18 @@ constexpr char const test_wdm[] = R"#(
             ]
         },
         {
+            "ID": "DynamicReadOnlyDerivedClass",
+            "Includes": ["DynamicReadOnlyClass"],
+            "Parameters": [
+                {
+                    "Path": "SomeLevel/StatusParam2",
+                    "ID": 20009,
+                    "Type": "String",
+                    "OnlyOnline": true
+                }
+            ]
+        },
+        {
             "ID": "DynamicSpecialClassB",
             "Includes": ["DynamicClass"],
             "Parameters": [
@@ -310,6 +324,7 @@ constexpr char const test_wdm[] = R"#(
         {
             "ID": "BetaClass",
             "BasePath": "BetaClasses",
+            "Beta": true,
             "BaseID": 10025,
             "Parameters": [
                 {
@@ -318,6 +333,11 @@ constexpr char const test_wdm[] = R"#(
                     "Type": "String"
                 }
             ]
+        },
+        {
+            "ID": "NonBetaClass",
+            "BasePath": "NonBetaClasses",
+            "BaseID": 10043
         },
         {
             "ID": "DeprecatedClass",
@@ -388,8 +408,9 @@ constexpr char const test_wdm[] = R"#(
     "Features": [
         {
             "ID": "TestFeature",
+            "Doc": "Documentation of TestFeature",
             "Notes": "Nur zum Testen",
-            "Classes": ["TestClass", "TestBaseClass", "DynamicClass", "DynamicSpecialClass", "DynamicSpecialClassB", "DynamicReadOnlyClass"],
+            "Classes": ["TestClass", "TestBaseClass", "DynamicClass", "DynamicSpecialClass", "DynamicSpecialClassB", "DynamicReadOnlyClass", "DynamicReadOnlyDerivedClass"],
             "Parameters": [
                 {
                     "ID": 10000,
@@ -661,7 +682,7 @@ constexpr char const test_wdm[] = R"#(
                     "Type": "String"
                 }
             ],
-            "Classes": ["BetaClass"]
+            "Classes": ["BetaClass", "NonBetaClass"]
         },
         {
             "ID": "DeprecatedFeature",
@@ -800,7 +821,8 @@ constexpr char const test_wdm[] = R"#(
                     "OutArgs": [
                         {
                             "Name": "WaitTime",
-                            "Type": "UInt16"
+                            "Type": "UInt16",
+                            "Unit": "s"
                         }
                     ],
                     "StatusCodes": [

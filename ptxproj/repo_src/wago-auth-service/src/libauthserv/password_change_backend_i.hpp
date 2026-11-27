@@ -29,6 +29,8 @@
 
 #include <wago/future.hpp>
 
+#include "response_helper_i.hpp"
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -37,8 +39,22 @@ namespace authserv {
 
 class password_change_error : public std::runtime_error
 {
+    private:
+        bool user_error;
+
     public:
-        using runtime_error::runtime_error;
+        password_change_error(std::string message, bool user_error = false)
+            : runtime_error(message)
+            , user_error(user_error)
+        {}
+
+        response_helper_i::error_type type() const
+        {
+            if (!user_error) { return response_helper_i::internal_error; }
+            // TODO return response_helper_i::invalid_new_password;
+            //      when the error is related to the new password criteria
+            return response_helper_i::invalid_request;
+        }
 };
 
 class password_change_backend_i

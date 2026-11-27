@@ -84,7 +84,16 @@ SetConfig()
         SetLastError "Invalid parameter value, $parname = $parvalue"
         exit $INVALID_PARAMETER
     fi
-    sed -i "/^$parname=/c$parname=\"$parvalue\"" $filename
+    sed -i "/^$parname=/c$parname=\"$parvalue\"" "$filename"
+}
+
+NormalizeDecimal()
+{
+    local value=$1
+    while [ "${#value}" -gt 1 ] && [ "${value#0}" != "$value" ]; do
+        value=${value#0}
+    done
+    echo "$value"
 }
 
 #-------------- main-programm ------------------------#
@@ -123,16 +132,16 @@ if [ "$1" = "update" ]; then
 fi
 
 # filter input parmeter of input-string
-newState=`GetParameterValue state $*`
-newPort=`GetParameterValue port $*`
-newUpdateTime=`GetParameterValue update-time $*`
-newTimeServer1=`GetParameterValue time-server-1 $*`
+newState=`GetParameterValue state "$@"`
+newPort=`GetParameterValue port "$@"`
+newUpdateTime=`GetParameterValue update-time "$@"`
+newTimeServer1=`GetParameterValue time-server-1 "$@"`
 newTimeServer1Found=$?
-newTimeServer2=`GetParameterValue time-server-2 $*`
+newTimeServer2=`GetParameterValue time-server-2 "$@"`
 newTimeServer2Found=$?
-newTimeServer3=`GetParameterValue time-server-3 $*`
+newTimeServer3=`GetParameterValue time-server-3 "$@"`
 newTimeServer3Found=$?
-newTimeServer4=`GetParameterValue time-server-4 $*`
+newTimeServer4=`GetParameterValue time-server-4 "$@"`
 newTimeServer4Found=$?
 
 . $NTPCLIENT_CONFIG
@@ -141,18 +150,36 @@ actualState=$NTP_STATE
 actualPort=$NTP_PORT
 actualUpdateTime=$NTP_UPDATE_TIME
 
-# check user input (only necessary for update time and port)
-if [ -n "$newUpdateTime" ] && [ "$newUpdateTime" -lt "$MIN_UPDATE_TIME" ]; then
-    SetLastError "Update time invalid (minimum" $MIN_UPDATE_TIME "sec)"
-    exit $INVALID_PARAMETER
+# Validate numeric inputs without relying on shell integer parsing because of security reasons
+if [ -n "$newUpdateTime" ]; then
+    case $newUpdateTime in
+        *[!0-9]*)
+            SetLastError "Update time invalid (must be an integer of at least $MIN_UPDATE_TIME sec)."
+            exit $INVALID_PARAMETER
+        ;;
+    esac
+    normalizedUpdateTime=$(NormalizeDecimal "$newUpdateTime")
+    if [ "${#normalizedUpdateTime}" -lt 2 ] || { [ "${#normalizedUpdateTime}" -eq 2 ] && [ "$normalizedUpdateTime" -lt "$MIN_UPDATE_TIME" ]; }; then
+        SetLastError "Update time invalid (minimum $MIN_UPDATE_TIME sec)."
+        exit $INVALID_PARAMETER
+    fi
 fi
 
-if [ -n "$newPort" ] && [ "$newPort" -lt "0" -o "$newPort" -gt "65535" ]; then
-    SetLastError "Port invalid (must be a value between 0 and 65535)."
-    exit $INVALID_PARAMETER
+if [ -n "$newPort" ]; then
+    case $newPort in
+        *[!0-9]*)
+            SetLastError "Port invalid (must be an integer between 0 and 65535)."
+            exit $INVALID_PARAMETER
+        ;;
+    esac
+    normalizedPort=$(NormalizeDecimal "$newPort")
+    if [ "${#normalizedPort}" -gt 5 ] || { [ "${#normalizedPort}" -eq 5 ] && [ "$normalizedPort" -gt 65535 ]; }; then
+        SetLastError "Port invalid (must be a value between 0 and 65535)."
+        exit $INVALID_PARAMETER
+    fi
 fi
 
-if [ -n "$newState" ] && [ $newState != "enabled" -a $newState != "disabled" ]; then
+if [ -n "$newState" ] && [ "$newState" != "enabled" ] && [ "$newState" != "disabled" ]; then
     SetLastError "State ($newState) invalid. Must be enabled or disabled"
     exit $INVALID_PARAMETER
 fi
@@ -161,8 +188,8 @@ cp $NTPCLIENT_CONFIG $NTPCLIENT_CONFIG.tmp
 cp $NTPSTATIC_LIST $NTPSTATIC_LIST.tmp
 
 # if a value for port is denoted and new value differs from old value -> change port 
-if [ "$status" = "$SUCCESS" -a -n "$newPort" -a "$actualPort" != "$newPort" ]; then
-    SetConfig NTP_PORT $newPort $NTPCLIENT_CONFIG.tmp
+if [ "$status" = "$SUCCESS" ] && [ -n "$newPort" ] && [ "$actualPort" != "$newPort" ]; then
+    SetConfig NTP_PORT "$newPort" "$NTPCLIENT_CONFIG.tmp"
     status=$?
 fi
 
@@ -185,14 +212,14 @@ if [ "$status" = "$SUCCESS" ] && [ "$newTimeServer4Found" -ne "0" ]; then
 fi
 
 # if a value for update-time is denoted and new value differs from old value -> change update-time 
-if [ "$status" = "$SUCCESS" ] && [ -n "$newUpdateTime" -a "$actualUpdateTime" != "$newUpdateTime" ]; then
-    SetConfig NTP_UPDATE_TIME $newUpdateTime $NTPCLIENT_CONFIG.tmp
+if [ "$status" = "$SUCCESS" ] && [ -n "$newUpdateTime" ] && [ "$actualUpdateTime" != "$newUpdateTime" ]; then
+    SetConfig NTP_UPDATE_TIME "$newUpdateTime" "$NTPCLIENT_CONFIG.tmp"
     status=$?
 fi
 
 # if a value for state is denoted and new value differs from old value -> change state 
 state=$actualState
-if [ "$status" = "$SUCCESS" ] && [ -n "$newState" -a "$actualState" != "$newState" ]; then
+if [ "$status" = "$SUCCESS" ] && [ -n "$newState" ] && [ "$actualState" != "$newState" ]; then
     SetConfig NTP_STATE $newState $NTPCLIENT_CONFIG.tmp
     state=$newState
     status=$?

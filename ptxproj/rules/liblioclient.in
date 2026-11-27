@@ -1,0 +1,23 @@
+## SECTION=elrest_specific_libs
+
+config LIBLIOCLIENT
+	tristate
+	prompt "liblioclient"
+	select LIBIOACCESS
+	select HOST_CT_BUILD
+	select WDX_LINUX
+	select WDX_LINUX_COM_LIB
+	select WDX_WDM
+	select WDX_WDM_CPP_HEADERS
+	help
+	  Client library for WDx parameter and local IO access
+
+if LIBLIOCLIENT
+
+config LIBLIOCLIENTTEST
+	tristate
+	prompt "liblioclient Test App"
+	help
+	  Test application for the client library for WDx parameter and local IO access
+
+endif

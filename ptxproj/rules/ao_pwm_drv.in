@@ -1,0 +1,8 @@
+## SECTION=elrest_specific_drivers
+
+config AO_PWM_DRV
+	tristate
+	select KERNEL
+	prompt "ao_pwm_drv"
+	help
+	  FIXME

@@ -20,12 +20,12 @@
 //------------------------------------------------------------------------------
 #include "service_request.hpp"
 #include "system_abstraction.hpp"
-#include "utils/url_encode.hpp"
 #include "http/head_response.hpp"
 
 #include <wc/assertion.h>
 #include <wc/structuring.h>
 #include <wc/log.h>
+#include <wc/url_encode.h>
 
 #include <string>
 #include <vector>
@@ -167,7 +167,7 @@ bool service_request::has_query_parameter(std::string const & name) const
 
 std::string service_request::get_query_parameter(std::string const & name, bool decode) const
 {
-    return decode ? decode_url(query_parameters_m.at(name)) : query_parameters_m.at(name);
+    return decode ? wc_url_decode(query_parameters_m.at(name)) : query_parameters_m.at(name);
 }
 
 bool service_request::has_form_parameter(std::string const & name) const
@@ -177,7 +177,7 @@ bool service_request::has_form_parameter(std::string const & name) const
 
 std::string service_request::get_form_parameter(std::string const & name, bool decode) const
 {
-    return decode ? decode_url(form_parameters_m.at(name)) : form_parameters_m.at(name);
+    return decode ? wc_url_decode(form_parameters_m.at(name)) : form_parameters_m.at(name);
 }
 
 bool service_request::has_http_header(std::string const &header_name) const

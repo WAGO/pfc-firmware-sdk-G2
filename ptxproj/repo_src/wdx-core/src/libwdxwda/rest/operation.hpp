@@ -155,6 +155,7 @@ public:
     static future<unique_ptr<response_i>> not_supported_content_type(operation_i * operation, std::shared_ptr<request> req);
     static future<unique_ptr<response_i>> method_not_allowed(operation_i * operation, std::shared_ptr<request> req);
     static future<unique_ptr<response_i>> get_head(operation_i * operation, std::shared_ptr<request> req);
+    static future<unique_ptr<response_i>> get_head_from_get(operation_handler_t get_handler, operation_i * operation, std::shared_ptr<request> req);
 
 private:
     service_identity_i        const &service_identity_m;

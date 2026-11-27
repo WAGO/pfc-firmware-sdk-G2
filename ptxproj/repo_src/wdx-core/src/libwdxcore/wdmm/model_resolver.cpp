@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -13,7 +13,7 @@
 #include "wago/wdx/parameter_exception.hpp"
 #include "model_resolver.hpp"
 #include "utils/algo_helpers.hpp"
-#include "instances/check_parameter_value.hpp"
+#include "instances/check_values.hpp"
 #include "wago/wdx/wdmm/method_definition.hpp"
 #include "class_instantiation_internal.hpp"
 #include "parameter_definition_override.hpp"
@@ -49,7 +49,6 @@ void model_resolver::resolve_includes(device_model& model)
                     wc_log(log_level_t::warning, "Class '" + class_name + "' already referenced by feature '" + existing_feature_def->name + "', overwriting with feature '" + feature->name + "'.");
                 }
                 class_def->feature_def = feature;
-                class_def->is_beta = feature->is_beta; // FIXME: This is not automatically true
             }
             else
             {
@@ -73,7 +72,10 @@ void model_resolver::resolve_includes(device_model& model)
                 wc_log(log_level_t::warning, "Unknown Class '" + c + "' in feature '" + feature->name + "'");
                 continue;
             }
-            cls->instantiations_parameter->feature_def = cls->feature_def;
+            if(cls->is_base())
+            {
+                cls->instantiations_parameter->feature_def = cls->feature_def;
+            }
         }
         resolve_includes<feature_definition>(*feature, model.features);
     }
@@ -211,10 +213,13 @@ void model_resolver::prepare_attributes(std::vector<shared_ptr<parameter_definit
             pd->is_beta       = pd->class_def.lock()->is_beta;
             pd->is_deprecated = pd->class_def.lock()->is_deprecated;
         }
-        else if(!pd->feature_def.expired())
+        else if(!pd->feature_def.expired() && pd->value_type != parameter_value_types::instantiations)
         {
             pd->is_beta       = pd->feature_def.lock()->is_beta;
             pd->is_deprecated = pd->feature_def.lock()->is_deprecated;
+        }
+        else if(pd->value_type == parameter_value_types::instantiations) {
+            wc_log(log_level_t::debug, "Ignore meta data for parameter definition '" + pd->path + "' (id=" + std::to_string(pd->id) + ")");
         }
         else
         {
@@ -310,7 +315,7 @@ void model_resolver::prepare_attributes(std::vector<shared_ptr<parameter_definit
         if(pd->overrideables.default_value)
         {
             pd->overrideables.default_value->set_type_internal(pd->value_type, pd->value_rank);
-            auto status = check_parameter_value(pd->overrideables.default_value, pd.get());
+            auto status = check_and_update_parameter_value(pd->overrideables.default_value, pd.get());
             if(has_error(status))
             {
                 wc_log(log_level_t::warning, "Given default_value did not match parameter definition '" + pd->path + "' (id=" + std::to_string(pd->id) + ")");
@@ -352,6 +357,29 @@ void model_resolver::prepare_attributes(std::vector<shared_ptr<parameter_definit
                         wc_log(log_level_t::warning, "Arg definition '" + d.name + "' of method '" + pd->path + "' (id=" + std::to_string(pd->id) + ") with InstanceRef has no RefClass. Method will not be usable.");
                     }
                 }
+                else if(d.value_type == parameter_value_types::instance_identity_ref)
+                {
+                    if(!d.ref_classes.empty())
+                    {
+                        for(auto const &ref_class: d.ref_classes)
+                        {
+                            std::weak_ptr<class_definition> ref_class_def = model.find_class_definition(ref_class);
+                            auto class_def = ref_class_def.lock();
+                            if(class_def != nullptr)
+                            {
+                                d.ref_classes_def.push_back(ref_class_def);
+                            }
+                            else
+                            {
+                                wc_log(log_level_t::notice, "Unknown referenced Class '" + ref_class + "' for Arg of method '" + pd->path + "' (id=" + std::to_string(pd->id) + "). Method will not be usable with class '" + ref_class + "'.");
+                            }
+                        }
+                    }
+                    else
+                    {
+                        wc_log(log_level_t::warning, "Arg definition '" + d.name + "' of method '" + pd->path + "' (id=" + std::to_string(pd->id) + ") with InstanceIdentityRef has no RefClasses. Method will not be usable.");
+                    }
+                }
             };
 
             for(auto& d : md->in_args)
@@ -359,7 +387,7 @@ void model_resolver::prepare_attributes(std::vector<shared_ptr<parameter_definit
                 set_enum_def(d);
                 if(d.default_value)
                 {
-                    auto status = check_parameter_value(d.default_value, &d);
+                    auto status = check_and_update_parameter_value(d.default_value, &d);
                     if(has_error(status))
                     {
                         wc_log(log_level_t::warning, "Given default_value of in_args did not match argument definition '"+ pd->path + "' (id=" + std::to_string(pd->id) + ")");

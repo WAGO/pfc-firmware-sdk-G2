@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -42,20 +42,6 @@ namespace rest {
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-template class basic_document<generic_resource>;
-template class basic_document<service_identity_resource>;
-template class basic_document<device_resource>;
-template class basic_document<parameter_resource>;
-template class basic_document<set_parameter_resource>;
-template class basic_document<method_resource>;
-template class basic_document<method_invocation_resource>;
-template class basic_document<monitoring_list_resource>;
-template class basic_document<enum_definition_resource>;
-template class basic_document<feature_resource>;
-template class basic_document<method_definition_resource>;
-template class basic_document<method_arg_definition_resource>;
-template class basic_document<parameter_definition_resource>;
-template class basic_document<class_instance_resource>;
 
 template <class T>
 basic_document<T>::basic_document(map<string, string> const  &meta,
@@ -64,10 +50,10 @@ basic_document<T>::basic_document(map<string, string> const  &meta,
 { }
 
 template <class T>
-basic_document<T>::basic_document(string const               &base_path,
-                                  string const               &query,
+basic_document<T>::basic_document(string              const  &base_path,
+                                  string              const  &query,
                                   map<string, string> const  &meta,
-                                  T      const              &&data)
+                                  T                   const &&data)
 : base_path_m(base_path)
 , query_m(query)
 , meta_m(meta)
@@ -140,6 +126,21 @@ vector<parameter_resource> monitoring_list_document::get_included_data() const
 {
     return data_m.get_data().get_related_resources("parameters");
 }
+
+template class basic_document<generic_resource>;
+template class basic_document<service_identity_resource>;
+template class basic_document<device_resource>;
+template class basic_document<parameter_resource>;
+template class basic_document<set_parameter_resource>;
+template class basic_document<method_resource>;
+template class basic_document<method_invocation_resource>;
+template class basic_document<monitoring_list_resource>;
+template class basic_document<enum_definition_resource>;
+template class basic_document<feature_resource>;
+template class basic_document<method_definition_resource>;
+template class basic_document<method_arg_definition_resource>;
+template class basic_document<parameter_definition_resource>;
+template class basic_document<class_instance_resource>;
 
 } // Namespace rest
 } // Namespace wda

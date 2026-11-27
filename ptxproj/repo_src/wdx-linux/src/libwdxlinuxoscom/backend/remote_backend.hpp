@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -53,10 +53,19 @@ private:
     std::unique_ptr<receiver_i>                receiver_m;
     parameter_provider_pointers                registered_parameter_providers_m;
     file_provider_pointers                     registered_file_providers_m;
+    std::string                                asset_bundle_directory_m;
+    std::string                                asset_bundle_base_url_m;
 
 public:
-    remote_backend(wdx::parameter_service_backend_extended_i &original_backend, std::unique_ptr<manager> manager_);
-    remote_backend(wdx::parameter_service_backend_extended_i &original_backend, std::unique_ptr<receiver_i> receiver, managed_object_store_i &store);
+    remote_backend(wdx::parameter_service_backend_extended_i &original_backend, 
+                   std::unique_ptr<manager> manager_, 
+                   std::string const &asset_bundle_directory, 
+                   std::string const &asset_bundle_base_url);
+    remote_backend(wdx::parameter_service_backend_extended_i &original_backend, 
+                   std::unique_ptr<receiver_i> receiver, 
+                   managed_object_store_i &store,
+                   std::string const &asset_bundle_directory, 
+                   std::string const &asset_bundle_base_url);
 
     ~remote_backend() noexcept override;
 

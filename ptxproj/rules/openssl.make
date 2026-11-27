@@ -16,15 +16,16 @@ PACKAGES-$(PTXCONF_OPENSSL) += openssl
 #
 # Paths and names
 #
-OPENSSL_VERSION		:= 3.2.4
-OPENSSL_MD5		:= c236c9117e54765d0daecc9a213a25cc
-OPENSSL			:= openssl-$(OPENSSL_VERSION)
+OPENSSL_VERSION		:= 3.6.5
+OPENSSL_MD5				:= e1df3c3fea55e3dc8bcb6b422f436fbc
+OPENSSL						:= openssl-$(OPENSSL_VERSION)
 OPENSSL_SUFFIX		:= tar.gz
-OPENSSL_URL		:= \
+OPENSSL_URL				:= \
+	https://github.com/openssl/openssl/releases/download/$(OPENSSL)/$(OPENSSL).$(OPENSSL_SUFFIX) \
 	https://www.openssl.org/source/$(OPENSSL).$(OPENSSL_SUFFIX) \
 	https://www.openssl.org/source/old/$(basename $(OPENSSL_VERSION))/$(OPENSSL).$(OPENSSL_SUFFIX)
 OPENSSL_SOURCE		:= $(SRCDIR)/$(OPENSSL).$(OPENSSL_SUFFIX)
-OPENSSL_DIR		:= $(BUILDDIR)/$(OPENSSL)
+OPENSSL_DIR				:= $(BUILDDIR)/$(OPENSSL)
 OPENSSL_LICENSE		:= Apache-2.0
 OPENSSL_LICENSE_FILES	:= \
 	file://LICENSE.txt;md5=c75985e733726beaba57bc5253e96d04
@@ -44,11 +45,11 @@ OPENSSL_ARCH-$(PTXCONF_ARCH_ARM64)	:= debian-arm64
 
 ifdef PTXCONF_ENDIAN_LITTLE
 OPENSSL_ARCH-$(PTXCONF_ARCH_ARM)	:= debian-armel
-OPENSSL_ARCH-$(PTXCONF_ARCH_MIPS)	:= debian-mipsel
+OPENSSL_ARCH-$(PTXCONF_ARCH_MIPS)	:= debian-$(call ptx/ifdef,PTXCONF_ARCH_LP64,mips64el,mipsel)
 OPENSSL_ARCH-$(PTXCONF_ARCH_SH_SH3)	:= debian-sh3
 OPENSSL_ARCH-$(PTXCONF_ARCH_SH_SH4)	:= debian-sh4
 else
-OPENSSL_ARCH-$(PTXCONF_ARCH_MIPS)	:= debian-mips
+OPENSSL_ARCH-$(PTXCONF_ARCH_MIPS)	:= debian-$(call ptx/ifdef,PTXCONF_ARCH_LP64,mips64,mips)
 OPENSSL_ARCH-$(PTXCONF_ARCH_SH_SH3)	:= debian-sh3eb
 OPENSSL_ARCH-$(PTXCONF_ARCH_SH_SH4)	:= debian-sh4eb
 endif
@@ -108,6 +109,10 @@ endif
 
 	@$(call install_alternative, openssl, 0, 0, 0644, \
 		/usr/lib/ssl/openssl.cnf)
+ifdef PTXCONF_OPENSSL_LEGACY
+	@$(call install_alternative, openssl, 0, 0, 0644, \
+		/usr/lib/ossl-modules/legacy.so)
+endif
 
 	@$(call install_lib, openssl, 0, 0, 0644, libssl)
 	@$(call install_lib, openssl, 0, 0, 0644, libcrypto)

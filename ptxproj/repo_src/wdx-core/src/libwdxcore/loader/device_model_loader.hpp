@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -26,7 +26,7 @@ using namespace wago::wdx::wdmm;
 
 namespace wago {
 namespace wdx {
-namespace wdmm {
+inline namespace wdmm {
 
 class device_model_loader
 {

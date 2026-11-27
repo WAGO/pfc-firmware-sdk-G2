@@ -1,0 +1,22 @@
+## SECTION=elrest_specific_applications
+
+config SIMPLEPAINT
+	tristate
+	prompt "simplepaint"
+	select QT5 if SIMPLEPAINT_USE_QT5
+	select QT6 if SIMPLEPAINT_USE_QT6
+	help
+	  simple QT6 paint program
+
+if SIMPLEPAINT
+choice
+	prompt "QT_VERSION_USED"
+		config SIMPLEPAINT_USE_QT5
+			bool
+			prompt "QT5"
+
+		config SIMPLEPAINT_USE_QT6
+			bool
+			prompt "QT6"
+endchoice
+endif

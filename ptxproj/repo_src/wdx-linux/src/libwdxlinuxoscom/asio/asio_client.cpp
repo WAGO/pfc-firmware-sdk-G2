@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -20,13 +20,16 @@
 // include files
 //------------------------------------------------------------------------------
 #include "asio_client.hpp"
+#include "socket_connector.hpp"
 #include "wago/wdx/linuxos/com/exception.hpp"
 #include "system_abstraction_com.hpp"
 #include "file_notifier.hpp"
 
 #include <wc/log.h>
 
+#include <chrono>
 #include <memory>
+#include <thread>
 #include <unistd.h>
 
 //------------------------------------------------------------------------------
@@ -42,6 +45,7 @@ namespace com {
 //------------------------------------------------------------------------------
 constexpr size_t const g_prevent_busy_waiting_timeout_ms =  100000;
 constexpr size_t const await_cleanup_of_dying_server_ms  = 1000000;
+constexpr size_t const default_connect_retry_timeout_ms  =    1000;
 
 //------------------------------------------------------------------------------
 // function implementation
@@ -59,6 +63,15 @@ asio_client::asio_client(std::string const &connection_name,
 asio_client::asio_client(std::string                 const &connection_name,
                          std::string                 const &socket_path,
                          std::shared_ptr<io_context>        context)
+: asio_client(connection_name, socket_path, std::move(context), std::make_shared<socket_connector>(), default_connect_retry_timeout_ms)
+{ }
+
+// NOLINTNEXTLINE(modernize-pass-by-value)
+asio_client::asio_client(std::string                          const &connection_name,
+                         std::string                          const &socket_path,
+                         std::shared_ptr<io_context>                 context,
+                         std::shared_ptr<socket_connector_i>         connector,
+                         uint32_t                                    retry_timeout_ms)
 : asio_context(std::move(context))
 , connection_name_m(connection_name)
 , endpoint_m(socket_path)
@@ -66,6 +79,8 @@ asio_client::asio_client(std::string                 const &connection_name,
 , is_connected_m(false)
 , mutex_m(std::make_shared<std::mutex>())
 , on_connect_m(nullptr)
+, socket_connector_m(std::move(connector))
+, retry_timeout_ms_m(retry_timeout_ms)
 { }
 
 asio_client::~asio_client() noexcept = default;
@@ -117,7 +132,7 @@ void asio_client::wait_for_socket()
         }
         if(success)
         {
-             do_connect_socket();
+            do_connect_socket();
         }
         else
         {
@@ -135,7 +150,21 @@ void asio_client::wait_for_socket()
 
 void asio_client::do_connect_socket()
 {
-    connection_m->get_socket().async_connect(endpoint_m, [this](error_code code){
+    auto &socket = connection_m->get_socket();
+    if(!socket.is_open())
+    {
+        boost::system::error_code ec;
+        socket.open(protocol(), ec);
+        if(ec)
+        {
+            throw wdx::linuxos::com::exception("Failed to open socket: " + ec.message());
+        }
+        if(linuxos::sal::filesystem::get_instance().fcntl(socket.native_handle(), F_SETFD, FD_CLOEXEC) < 0)
+        {
+            throw wdx::linuxos::com::exception("Failed to set \"socket close on execution\" flag (FD_CLOEXEC) on socket");
+        }
+    }
+    socket_connector_m->async_connect(socket, endpoint_m, [this](error_code code){
         if(!code)
         {
             wc_log(info, (SERVICE_LOG_PREFIX "Connection established (" + connection_name_m + ")").c_str());
@@ -149,19 +178,23 @@ void asio_client::do_connect_socket()
                 on_connect_m();
             }
         }
-        else if(code == boost::asio::error::connection_refused)
+        else if((code == boost::system::errc::connection_refused)
+             || (code == boost::system::errc::no_such_file_or_directory)
+             || (code == boost::system::errc::permission_denied))
         {
-            // case should only happen when paramd was killed or died
-            wc_log(info, SERVICE_LOG_PREFIX "Connection refused: Try again in 1 second");
-            if(::sleep(1) != 0)
-            {
-                WC_DEBUG_LOG("sleep was interrupted.");
-            }
+            std::string const log_message = (code == boost::system::errc::connection_refused)
+                                          ? (SERVICE_LOG_PREFIX "Connection refused: Try again in "    + std::to_string(retry_timeout_ms_m) + "ms")
+                                          : (code == boost::system::errc::no_such_file_or_directory)
+                                          ? (SERVICE_LOG_PREFIX "Socket file not found: Try again in " + std::to_string(retry_timeout_ms_m) + "ms")
+                                          : (SERVICE_LOG_PREFIX "Permission denied: Try again in " + std::to_string(retry_timeout_ms_m) + "ms");
+            wc_log(info, log_message.c_str());
+            std::this_thread::sleep_for(std::chrono::milliseconds(retry_timeout_ms_m));
             do_connect_internal();
         }
         else
         {
-            std::string const error_message = SERVICE_LOG_PREFIX "Failed to establish connection (" + connection_name_m + "): " + code.message();
+            std::string const error_message = SERVICE_LOG_PREFIX "Failed to establish connection (" + connection_name_m + "): "
+                                            + code.message() + " (code: " + std::to_string(code.value()) + ", category: " + code.category().name() + ")";
             wc_log(error, error_message.c_str());
             throw wdx::linuxos::com::exception(error_message);
         }
@@ -206,6 +239,10 @@ std::shared_ptr<receiver_i> asio_client::get_receiver(std::shared_ptr<asio_adapt
 void asio_client::on_disconnect(std::shared_ptr<asio_adapter>)
 {
     is_connected_m = false;
+    if(receiver_m)
+    {
+        receiver_m->on_disconnected();
+    }
     connection_m->close([this](){
         try_reconnect();
     });

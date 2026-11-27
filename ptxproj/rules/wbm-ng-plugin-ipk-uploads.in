@@ -25,9 +25,6 @@ config WBM_NG_PLUGIN_IPK_UPLOADS
 	# as it provided the required wbm menu entry point
 	select WBM_NG_PLUGIN_NETWORKING
 
-	# Depends on a configtool to check for recent ipk Uploads
-	select CT_GET_WBM_UPLOADS
-
 	help
 	 "Plugin to the Modular WBM that contains the 'Software Uploads' Page"
 

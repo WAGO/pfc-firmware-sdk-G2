@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -28,6 +28,8 @@
 #include <string>
 #include <vector>
 
+#include <wc/structuring.h>
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -44,6 +46,7 @@ using std::vector;
 //------------------------------------------------------------------------------
 class json_api : public serializer_i, public deserializer_i
 {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(json_api)
 private:
     string const content_type_m;
 

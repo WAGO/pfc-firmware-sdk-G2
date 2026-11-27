@@ -57,7 +57,7 @@ public:
                                               std::string const &file_suffix,
                                               std::string       &result_file_path) override;
     void delete_old_temp_files(std::string const &file_path_prefix,
-                               std::string const &file_suffix) override;
+                               std::string const &file_suffix) noexcept override;
     int fchmod(file_descriptor fd,
                mode_t          mode) noexcept override;
     int fchown(file_descriptor fd,
@@ -121,7 +121,7 @@ file_descriptor filemanagement_impl::create_and_open_temp_file(std::string const
 }
 
 void filemanagement_impl::delete_old_temp_files(std::string const &file_path_prefix,
-                                                std::string const &file_suffix)
+                                                std::string const &file_suffix) noexcept
 {
     std::string file_path = file_path_prefix.substr(0, file_path_prefix.find_last_of('/'));
     std::string file_name = file_path_prefix.substr(file_path_prefix.find_last_of('/') + 1, file_path_prefix.size());

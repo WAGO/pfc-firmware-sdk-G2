@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -214,7 +214,7 @@ class settings_store_i;
 /// \brief Main class for WAGO Parameter Service.
 ///
 /// An instance of this class is a complete parameter service for a head station.
-class parameter_service
+class parameter_service final
 {
 private:
     std::shared_ptr<wdx::parameter_service_i>        core_m;
@@ -229,7 +229,7 @@ private:
     std::unique_ptr<wdx::parameter_provider_i>                       settings_provider_m;
 
 private:
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(parameter_service)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(parameter_service)
 
 public:
     /// \brief Simple function to get the WDM content.

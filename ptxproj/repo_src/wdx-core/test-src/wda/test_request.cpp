@@ -53,8 +53,10 @@ using wago::wdx::wda::rest::request;
 using wago::wdx::wda::rest::serializer_i;
 using wago::wdx::wda::rest::deserializer_i;
 using wago::wdx::wda::http::http_method;
+using wago::wdx::wda::http::uri;
 using std::string;
-using ::testing::ReturnRef;
+
+using testing::ReturnRef;
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -109,18 +111,18 @@ TEST_F(request_fixture, get_method)
 
 TEST_F(request_fixture, get_request_uri)
 {
-    std::string request_uri   = "/test-url/a/request/uri";
+    uri const request_uri   = "/test-url/a/request/uri";
 
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(Exactly(1))
-        .WillRepeatedly(Return(request_uri));
+        .WillRepeatedly(ReturnRef(request_uri));
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
     EXPECT_EQ(request_uri, my_request.get_request_uri().as_string());
 }
 
 TEST_F(request_fixture, get_query_parameter)
 {
-    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_, ::testing::_))
+    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return(value));;
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
@@ -284,7 +286,7 @@ TEST_F(request_fixture, get_include_parameters)
     EXPECT_CALL(*request_mock, has_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return(true));
-    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_, ::testing::_))
+    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return("firstrelated,secondrelated.nestedrelated"));
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
@@ -303,7 +305,7 @@ TEST_F(request_fixture, get_pagination_parameters_with_given_values)
     EXPECT_CALL(*request_mock, has_query_parameter(::testing::_))
         .Times(Exactly(2))
         .WillRepeatedly(Return(true));
-    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_, ::testing::_))
+    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_))
         .Times(Exactly(2))
         .WillRepeatedly(Return("10"));
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
@@ -319,7 +321,7 @@ TEST_F(request_fixture, get_result_behavior)
         .Times(Exactly(5))
         .WillOnce(Return(false))
         .WillRepeatedly(Return(true));
-    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_, ::testing::_))
+    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_))
         .Times(Exactly(4))
         .WillOnce(Return("auto"))
         .WillOnce(Return("async"))
@@ -335,11 +337,11 @@ TEST_F(request_fixture, get_result_behavior)
 
 TEST_F(request_fixture, get_filter_queries)
 {
-    std::string query = "?a=true&b&x&filter[a]=123&foo&filter[other]=false";
+    uri const query = "?a=true&b&x&filter[a]=123&foo&filter[other]=false";
 
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(1)
-        .WillRepeatedly(Return(query));
+        .WillRepeatedly(ReturnRef(query));
 
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
 
@@ -353,11 +355,11 @@ TEST_F(request_fixture, get_filter_queries)
 
 TEST_F(request_fixture, get_filter_queries_missing_filter_name)
 {
-    std::string query = "?filter[a]=x&filter[]=z";
+    uri const query = "?filter[a]=x&filter[]=z";
 
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(1)
-        .WillRepeatedly(Return(query));
+        .WillRepeatedly(ReturnRef(query));
 
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
 
@@ -369,11 +371,11 @@ TEST_F(request_fixture, get_filter_queries_missing_filter_name)
 
 TEST_F(request_fixture, get_filter_queries_missing_closing_square_bracket)
 {
-    std::string query = "?filter[abc&filter[a]=x";
+    uri const query = "?filter[abc&filter[a]=x";
 
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(1)
-        .WillRepeatedly(Return(query));
+        .WillRepeatedly(ReturnRef(query));
 
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
 
@@ -385,11 +387,11 @@ TEST_F(request_fixture, get_filter_queries_missing_closing_square_bracket)
 
 TEST_F(request_fixture, get_filter_queries_empty_query)
 {
-    std::string query = "";
+    uri const query = "";
 
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(1)
-        .WillRepeatedly(Return(query));
+        .WillRepeatedly(ReturnRef(query));
 
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
 
@@ -399,18 +401,19 @@ TEST_F(request_fixture, get_filter_queries_empty_query)
 
 TEST_F(request_fixture, get_filter_queries_missing_equal_character)
 {
-    std::string query = "?filter[c]&filter[a]=x&filter[b]z";
+    uri const query = "?filter[c]&filter[a]=x&filter[b]z";
 
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(1)
-        .WillRepeatedly(Return(query));
+        .WillRepeatedly(ReturnRef(query));
 
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
 
     auto filters = my_request.get_filter_queries();
-    EXPECT_EQ(1, filters.size());
+    EXPECT_EQ(2,   filters.size());
     EXPECT_TRUE(filters.count("a"));
     EXPECT_EQ("x", filters.at("a"));
+    EXPECT_EQ("",  filters.at("c"));
 }
 
 TEST_F(request_fixture, get_pagination_parameters_default)
@@ -432,7 +435,7 @@ TEST_F(request_fixture, get_errors_as_data_attributes_parameter)
     EXPECT_CALL(*request_mock, has_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return(true));
-    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_, ::testing::_))
+    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return("true"));
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);
@@ -445,7 +448,7 @@ TEST_F(request_fixture, get_deferred_parameters_as_errors)
     EXPECT_CALL(*request_mock, has_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return(true));
-    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_, ::testing::_))
+    EXPECT_CALL(*request_mock, get_query_parameter(::testing::_))
         .Times(Exactly(1))
         .WillRepeatedly(Return("treu"));
     request my_request(std::move(request_mock), *serializer, *deserializer, path_parameters);

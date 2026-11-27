@@ -451,7 +451,14 @@ if [[ "1" != "$testmode" ]]; then
           { openssl enc -d -aes-256-cfb -md sha512 -pass fd:3 <"${file}${enc}" >"${file}" 3<< EOF
 ${passphrase}
 EOF
-	  } || status="$ENCRYPTED_FILE"
+	      } || status="$ENCRYPTED_FILE"
+          case "${file}" in
+            *.tgz)
+              if [[ "$status" -eq "$SUCCESS" ]] && ! tar -tzf "${file}" &>/dev/null; then
+                status="$ENCRYPTED_FILE"
+              fi
+              ;;
+          esac
         fi
       done
     fi

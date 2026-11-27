@@ -1,0 +1,358 @@
+#!/usr/bin/env bash
+
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) WAGO GmbH & Co. KG
+
+set -e
+
+PERSISTENT_LOGGING_STORE_MOUNTPOINT="/log"
+PERSISTENT_LOGGING_STORE_FILE="/home/log.ext4"
+
+# We want at least 4M usable space but
+# because ext4 has some overhead we have to allocate more space
+PERSISTENT_LOGGING_DEFAULT_STORE_SIZE="7M"
+
+# '/log' is also a log path but is specially treated
+PERSISTENT_LOGGING_LOG_PATHS="
+  /var/log
+  /home/log
+  /home/wago/log
+"
+
+create_logging_store_file ()
+{
+  if [ -e "${PERSISTENT_LOGGING_STORE_FILE}" ]
+  then
+    return 0
+  fi
+
+  echo "Creating ext4 file at \"${PERSISTENT_LOGGING_STORE_FILE}\"..."
+  (
+    trap 'rm "${PERSISTENT_LOGGING_STORE_FILE}"' EXIT
+
+    truncate -s "${1:-${PERSISTENT_LOGGING_DEFAULT_STORE_SIZE}}" "${PERSISTENT_LOGGING_STORE_FILE}"
+    mkfs.ext4 -v "${PERSISTENT_LOGGING_STORE_FILE}"
+
+    trap - EXIT
+  )
+}
+
+mount_logging_store_file ()
+{
+  mount -o loop,defaults,nosuid,nodev,noexec "${PERSISTENT_LOGGING_STORE_FILE}" "${PERSISTENT_LOGGING_STORE_MOUNTPOINT}" "$@"
+  return $?
+}
+
+mount_log_store_to ()
+{
+  local dest="${1:?}"
+  shift 1
+
+  local src=""
+  src="${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"/"${dest}"
+
+  mount -o bind,defaults,nosuid,nodev,noexec "${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"/"${dest}" "${dest}" "$@"
+  return $?
+}
+
+store_logs_from ()
+{
+  local src="${1:?}"
+
+  local dest=""
+  dest="${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"/"${src}"
+
+  # Because we change filesystems here, a move would copy and delete files
+  # breaking any already opened file descriptors so instead they are copied.
+  echo "Copying contents of '${src}' to '${dest}'..."
+  mkdir -p "${dest}"
+  cp --archive --update "${src}"/. "${dest}" --verbose
+}
+
+# because this is used in traps 'set -e' has no effect here
+# this is only used in traps
+# shellcheck disable=SC2329
+remove_mountpoint ()
+{
+  local path="${1:?}"
+  if mountpoint --quiet "${path}"
+  then
+    umount -f "${path}" || exit 1
+  fi
+  rm -rf -- "${path:?}"
+}
+
+store_logs_from_logging_store_file ()
+# go into a subshell to set a trap only in this function's scope
+(
+  local src=""
+  src="$(mktemp -d /tmp/"$(basename "${PERSISTENT_LOGGING_STORE_FILE}")".XXXXXX)"
+  trap 'remove_mountpoint "${src}"' EXIT
+  mount -o loop,defaults,nosuid,nodev,noexec "${PERSISTENT_LOGGING_STORE_FILE}" "${src}"
+
+  local dest="${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"
+
+  echo "Copying contents of '${src}' to '${dest}'..."
+  cp --archive --update "${src}"/. "${dest}" --verbose
+)
+
+store_logs_from_logging_store_mountpoint ()
+# go into a subshell to set a trap only in this function's scope
+(
+  local src="${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"
+
+  local dest=""
+  dest="$(mktemp -d /tmp/"$(basename "${PERSISTENT_LOGGING_STORE_FILE}")".XXXXXX)"
+  trap 'remove_mountpoint "${dest}"' EXIT
+  mount -o loop,defaults,nosuid,nodev,noexec "${PERSISTENT_LOGGING_STORE_FILE}" "${dest}"
+
+  echo "Copying contents of '${src}' to '${dest}'..."
+  cp --archive --update "${src}"/. "${dest}" --verbose
+)
+
+get_log_partition_size ()
+# go in a subshell to avoid global sourcing
+(
+
+  # shellcheck disable=SC1090
+  # shellcheck disable=SC1091
+  . "/etc/config-tools/board_specific_defines" &&
+  . "/usr/sbin/${BOARD_ID}_defines" ||
+  return 0
+
+  i=0
+  for label in "${EMMC_PARTITION_LABELS[@]}"
+  do
+    case "${label}" in
+      *log*)
+        echo "${EMMC_PARTITION_SIZES[$i]}M"
+        return 0
+        ;;
+      *)
+        ;;
+    esac
+
+    i=$(( i + 1 ))
+  done
+)
+
+setup_logging_file_as_store ()
+{
+  echo "Creating mountpoint at '${PERSISTENT_LOGGING_STORE_MOUNTPOINT}'..."
+  create_logging_store_file "$(get_log_partition_size)"
+  if [ -d "${PERSISTENT_LOGGING_STORE_MOUNTPOINT}" ]
+  then
+    store_logs_from_logging_store_mountpoint ||
+      echo "[ WARN ] Transfer of logs from '${PERSISTENT_LOGGING_STORE_MOUNTPOINT}' to '${PERSISTENT_LOGGING_STORE_FILE}' failed, proceeding" >&2
+  fi
+  mount_logging_store_file --mkdir --verbose
+}
+
+setup_log_store ()
+{
+  # After this, any already opened file descriptors will write to the old inodes.
+  # Because they are hidden by the mount, they aren't visible as long as the mount persists.
+  # It is recommended to signal the running process to reopen any file descriptors.
+  # E.g. syslog-ng: 'kill -USR1 SYSLOG-NG-PID'.
+
+  if ! mountpoint "${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"
+  then
+    setup_logging_file_as_store
+  elif [ -e "${PERSISTENT_LOGGING_STORE_FILE}" ]
+  then
+    ( store_logs_from_logging_store_file && rm -- "${PERSISTENT_LOGGING_STORE_FILE:?}" ) ||
+      echo "[ WARN ] Transfer of logs from '${PERSISTENT_LOGGING_STORE_FILE}' to '${PERSISTENT_LOGGING_STORE_MOUNTPOINT}' failed, proceeding" >&2
+  fi
+
+  for log_path in ${PERSISTENT_LOGGING_LOG_PATHS}
+  do
+    if [ ! -e "${log_path}" ]
+    then
+      echo "'${log_path}' does not exist, skipping"
+      continue
+    fi
+
+    if ! mount_log_store_to "${log_path}" --fake --onlyonce
+    then
+      echo "Mountpoint is already set up at '${log_path}', skipping"
+      continue
+    fi
+
+    store_logs_from "${log_path}" ||
+      echo "[ WARN ] Transfer of logs from '${log_path}' to the persistent path failed, proceeding" >&2
+
+    mount_log_store_to "${log_path}" --verbose
+  done
+}
+
+teardown_log_store ()
+{
+  # To avoid breaking any opened file descriptors on the mounted filesystem, umount is done lazy.
+  # After this, the already opened file descriptors will write to the old inodes.
+  # Because the umount already hides the filesystem, they can't be read as long as before.
+  # It is recommended to signal the running process to reopen any file descriptors.
+  # E.g. syslog-ng: 'kill -USR1 SYSLOG-NG-PID'.
+
+  for log_path in ${PERSISTENT_LOGGING_LOG_PATHS}
+  do
+    if ! mount_log_store_to "${log_path}" --fake --onlyonce
+    then
+      umount "${log_path}" --lazy --verbose
+    fi
+  done
+
+  if ! mount_logging_store_file --fake --onlyonce
+  then
+    umount "${PERSISTENT_LOGGING_STORE_MOUNTPOINT}" --lazy --verbose
+  fi
+}
+
+get_mounted_source ()
+{
+  local path="${1:?}"
+  mount | awk -v p="${path}" '$3 == p { s = $1 } END { print s }'
+}
+
+get_active_filesystem_type ()
+{
+  local path="${1:?}"
+  mount | awk -v p="${path}" '$3 == p { t = $5 } END { print t }'
+}
+
+check_mountpoint ()
+{
+  local path="${1:?}"
+  local ok_check_prefix="[ OK ] '${path}':"
+  local fail_check_prefix="[ FAIL ] '${path}':"
+
+  echo "Checking '${path}'..."
+
+  # there must be a mount active for the logs, rootfs won't persist over fwupdates
+  if mountpoint "${path}" --quiet
+  then
+    echo "${ok_check_prefix}" "Mountpoint is set up at '${path}'"
+  else
+    echo "${fail_check_prefix}" "No mountpoint at '${path}'" >&2
+    return 1
+  fi
+
+  # the top most mount has to be an ext4 type, tmpfs won't persist
+  local filesystem_type=""
+  filesystem_type="$(get_active_filesystem_type "${path}")"
+  if [ "${filesystem_type}" = "ext4" ]
+  then
+    echo "${ok_check_prefix}" "Filesystem of '${path}' is 'ext4'"
+  else
+    echo "${fail_check_prefix}" "Filesystem of '${path}' is not 'ext4' but '${filesystem_type}'" >&2
+    return 1
+  fi
+
+  # either /dev/.. or /home/log.ext4 has to be used
+  local mounted_source=""
+  mounted_source="$(get_mounted_source "${path}")"
+  if [ -b "${mounted_source}" ]
+  then
+    echo "${ok_check_prefix}" "Blockdevice '${mounted_source}' stores files under '${path}'"
+  elif [ "${mounted_source}" = "${PERSISTENT_LOGGING_STORE_FILE}" ]
+  then
+    echo "${ok_check_prefix}" "File '${mounted_source}' stores files under '${path}'"
+  else
+    echo "${fail_check_prefix}" "Source '${mounted_source}' used for '${path}' is not persistent" >&2
+    return 1
+  fi
+}
+
+let_syslog_ng_reopen_log_files ()
+{
+  if [ -r /var/run/syslog-ng.pid ]
+  then
+    read -r PID < /var/run/syslog-ng.pid
+    if kill -0 "$PID" 2>/dev/null
+    then
+      kill -USR1 "$PID"
+    fi
+  fi
+}
+
+let_lighttpd_reopen_log_files ()
+{
+  local PID=""
+  if PID=$(pidof lighttpd)
+  then
+    if kill -0 "$PID" 2>/dev/null
+    then
+      kill -HUP "$PID"
+    fi
+  fi
+}
+
+let_services_reopen_log_files ()
+{
+  let_syslog_ng_reopen_log_files
+  let_lighttpd_reopen_log_files
+}
+
+stop ()
+{
+  teardown_log_store
+}
+
+start ()
+# go into a subshell to set a trap only in this function's scope
+(
+  trap stop EXIT
+
+  setup_log_store
+
+  trap - EXIT
+)
+
+status ()
+{
+  check_mountpoint "${PERSISTENT_LOGGING_STORE_MOUNTPOINT}"
+
+  local result=0
+  for log_path in ${PERSISTENT_LOGGING_LOG_PATHS}
+  do
+    if ! check_mountpoint "${log_path}"
+    then
+      result=1
+      continue
+    fi
+  done
+  return $result
+}
+
+# ------------------------------------------------------------------------------
+
+case $1 in
+  start)
+    start
+    let_services_reopen_log_files
+    ;;
+
+  stop)
+    stop
+    let_services_reopen_log_files
+    ;;
+
+  restart)
+    stop
+    start
+    let_services_reopen_log_files
+    ;;
+
+  status)
+    status
+    ;;
+
+  *)
+    echo "Usage: $(basename "$0") {start|stop|restart|status}"
+    exit 1
+    ;;
+esac
+
+exit 0

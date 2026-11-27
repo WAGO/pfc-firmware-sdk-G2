@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,13 +16,18 @@
 ///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "utils.hpp"
 #include "call_core_frontend.hpp"
 
 #include <wc/log.h>
 
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -47,7 +52,14 @@ future<unique_ptr<response_i>> operation::get_all_enum_definitions(operation_i *
     ] (std::vector<wdx::enum_definition_response> &&core_responses) {
 
         auto enum_defs = apply_paging(core_responses, page_limit, page_offset);
-        enum_definition_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(enum_defs), page_offset, page_limit, core_responses.size());
+        if(core_responses.size() > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: responses count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_core_responses = static_cast<unsigned>(core_responses.size());
+        enum_definition_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(enum_defs), page_offset, page_limit, total_core_responses);
 
         return std::make_unique<response<enum_definition_collection_document>>(http_status_code::ok, serializer, std::move(document));
     };

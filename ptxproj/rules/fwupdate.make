@@ -16,7 +16,7 @@ PACKAGES-$(PTXCONF_FWUPDATE) += fwupdate
 #
 # Paths and names
 #
-FWUPDATE_VERSION        := 0.1.0
+FWUPDATE_VERSION        := 0.1.1
 FWUPDATE_MD5            :=
 FWUPDATE                := fwupdate
 FWUPDATE_BUILDCONFIG    := Release

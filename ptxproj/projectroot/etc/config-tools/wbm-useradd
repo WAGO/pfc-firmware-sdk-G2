@@ -1,0 +1,270 @@
+#!/usr/bin/env bash
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) 2026 WAGO Kontakttechnik GmbH & Co. KG
+
+#-----------------------------------------------------------------------------#
+# Script:   /etc/config-tools/wbm-useradd
+#
+# Brief:    Create a new user account via WBM with an initial password and group memberships.
+#           A home directory is created under /home/<username>.
+#           The default shell is /bin/sh; SSH access is controlled
+#           separately via the 'sshlogin' PAM group gate.
+#
+# Usage:    wbm-useradd <username> <password> <group>[,<group>...]
+#
+# Author:   WAGO Kontakttechnik GmbH & Co. KG
+#-----------------------------------------------------------------------------#
+
+# load general definitions and functions
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+  echo "config_tool_lib missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/config_tool_lib
+
+if [ ! -f "/etc/config-tools/wbm-lib.sh" ]; then
+  echo "wbm-lib.sh missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/wbm-lib.sh
+
+set -o errexit
+set -o errtrace
+set -o nounset
+set -o pipefail
+
+
+#-------------- functions ------------------------#
+
+
+function show_help
+{
+  echo
+  echo "* Create a new user account via WBM *"
+  echo
+  echo "Usage: wbm-useradd <username> <password> <group>[,<group>...]"
+  echo
+  echo "  The password is supplied as the second argument."
+  echo "  At least one group must be specified; multiple groups are comma-separated."
+  echo "  A home directory is created under /home/<username>."
+  echo "  The login shell is /bin/sh."
+  echo "  SSH access requires membership in the 'sshlogin' group (PAM gate)."
+  echo "  Username pattern: ^[a-z_][a-z0-9_-]{0,31}$"
+  echo "  Password pattern: 1-100 chars, letters/digits or ! \" # \$ % & ' ( ) * + , . / : ; < = > ? @ [ ] ^ _ \` { | } ~ -"
+  echo "  Duplicate check is case-insensitive."
+  # shellcheck disable=SC2154
+  echo "  Groups: ${SUPPORTED_GROUPS[*]}"
+  echo
+}
+
+
+
+
+#-------------- main-programm ------------------------#
+
+
+# Validate a WBM username against the allowed pattern and length.
+# Pattern: ^[a-z_][a-z0-9_-]{0,31}$ (max 32 chars, no leading digit/hyphen).
+# Exits with INVALID_PARAMETER if the name is invalid.
+function validate_username
+{
+  local name; name="${1}"
+
+  if [[ ! "${name}" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+    # shellcheck disable=SC2154
+    die_error "${INVALID_PARAMETER}" "invalid username: ${name}" \
+      "Invalid username '${name}'. Use lowercase letters, digits, '_' or '-'; max 32 chars; must not start with a digit or '-'."
+  fi
+}
+
+
+# Validate a WBM password against the allowed character set and length.
+# Pattern: ^[]a-zA-Z0-9!"#$%&'()*+,./:;<=>?@[^_`{|}~-]{1,100}$
+# Length policy is intentionally permissive here; passwdqc's pwqcheck (if
+# installed) enforces a stricter minimum length/complexity on top of this.
+# Exits with INVALID_PARAMETER if the password does not match.
+function validate_password
+{
+  local password; password="${1}"
+  local pattern
+  pattern='^[]a-zA-Z0-9!"#$%&'"'"'()*+,./:;<=>?@[^_`{|}~-]{1,100}$'
+
+  # shellcheck disable=SC2154
+  [[ "${password}" =~ ${pattern} ]] || die_error "${INVALID_PARAMETER}" "invalid password format" \
+    "Password must be 1-100 characters: letters, digits, or ! \" # \$ % & ' ( ) * + , . / : ; < = > ? @ [ ] ^ _ \` { | } ~ -"
+}
+
+
+# Return 0 if a case-insensitive match for <name> exists in /etc/passwd; 1 otherwise.
+function user_exists_icase
+{
+  local name; name="${1}"
+  local lower; lower=$(printf '%s' "${name}" | tr '[:upper:]' '[:lower:]')
+  local entry
+  local e_lower
+
+  while IFS=: read -r entry _; do
+    e_lower=$(printf '%s' "${entry}" | tr '[:upper:]' '[:lower:]')
+    [[ "${e_lower}" == "${lower}" ]] && return 0
+  done < /etc/passwd
+
+  return 1
+}
+
+
+# Validate format and reject duplicate names (case-insensitive check against /etc/passwd).
+function validate_new_username
+{
+  local username; username="${1}"
+
+  validate_username "${username}"
+
+  if user_exists_icase "${username}"; then
+    # shellcheck disable=SC2154
+    die_error "${INVALID_PARAMETER}" "username taken: ${username}" \
+      "Username '${username}' is reserved or already exists (case-insensitive check)."
+  fi
+}
+
+
+# Reverse the %xx encoding that configtools.php applies before single-quoting
+# arguments ($→%24, *→%2a, `→%60, "→%22, space→%20, +→%2b, '→%27, %→%25).
+# Prints the decoded password to stdout.
+function decode_wbm_password
+{
+  local _dl _bt _sq
+  _dl='$'; _bt=$'\x60'; _sq=$'\''
+  local pw; pw="${1}"
+  pw="${pw//%24/${_dl}}"
+  pw="${pw//%2a/*}"
+  pw="${pw//%60/${_bt}}"
+  pw="${pw//%22/\"}"
+  pw="${pw//%20/ }"
+  pw="${pw//%2b/+}"
+  pw="${pw//%27/${_sq}}"
+  pw="${pw//%25/%}"
+  printf '%s' "${pw}"
+}
+
+
+# Create the user account, hash the password, and set it.
+# Hash is computed first so it can be passed directly via useradd -p,
+# avoiding a separate usermod call and simplifying rollback.
+function create_account
+{
+  local username; username="${1}"
+  local password; password="${2}"
+
+  # useradd -p requires a pre-hashed password; it has no option to accept a
+  # plaintext password directly. We therefore hash with mkpasswd first.
+  # sha512 is hardcoded because mkpasswd does not read /etc/login.defs
+  # (ENCRYPT_METHOD), unlike the shadow-utils passwd/useradd commands.
+  #
+  # No -N/--no-user-group: USERGROUPS_ENAB=yes in login.defs means useradd
+  # creates a private primary group for each user. This is intentional —
+  # there is no suitable shared default group on the target (no 'users' GID 100,
+  # no GROUP= in /etc/default/useradd). userdel -r cleans up the group
+  # automatically when it has no remaining members.
+  local pw_hash
+  # shellcheck disable=SC2154
+  pw_hash=$(mkpasswd -m sha512 <<< "${password}") || \
+    die_error "${SHELL_ERROR}" "mkpasswd ${username}" "Failed to hash password for '${username}'."  # --method
+
+  # shellcheck disable=SC2154
+  useradd -m -s /bin/sh -p "${pw_hash}" -- "${username}" || \
+    die_error "${SHELL_ERROR}" "useradd ${username}" "Failed to create user '${username}'."  # --create-home --shell --password
+}
+
+
+# Assign initial group memberships for a newly created account.
+# Groups must already have been validated by the caller.
+# Auto-adds to 'wbm' if any WBM_REQUIRED_GROUPS are present.
+# Auto-adds to 'sshlogin' if any SSH_REQUIRED_GROUPS are present (best-effort).
+function add_initial_groups
+{
+  local user; user="${1}"
+  shift
+  local g
+  for g in "$@"; do
+    add_user_to_group "${user}" "${g}"
+  done
+
+  # Auto-add to wbm: membership in wbmadmin or wbmuser implies WBM login access.
+  for g in "$@"; do
+    # shellcheck disable=SC2154
+    if [[ " ${WBM_REQUIRED_GROUPS[*]} " == *" ${g} "* ]]; then
+      add_user_to_group "${user}" "wbm"
+      break
+    fi
+  done
+
+  # Auto-add to sshlogin: membership in fwupdate or wagoupload implies SSH access.
+  # Best-effort: skip silently when the sshlogin group is absent on this system.
+  if grep -q '^sshlogin:' /etc/group; then
+    for g in "$@"; do
+      # shellcheck disable=SC2154
+      if [[ " ${SSH_REQUIRED_GROUPS[*]} " == *" ${g} "* ]]; then
+        add_user_to_group "${user}" "sshlogin"
+        break
+      fi
+    done
+  fi
+}
+
+
+function main
+{
+  if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    show_help
+    # shellcheck disable=SC2154
+    exit "${SUCCESS}"
+  fi
+
+  # shellcheck disable=SC2154
+  [[ "$#" -eq 3 ]] || die_error "${MISSING_PARAMETER}" "expected: <username> <password> <group>[,<group>...]" \
+    "Usage: wbm-useradd <username> <password> <group>[,<group>...]"
+
+  local username; username="${1}"
+  validate_new_username "${username}"
+
+  local password
+  password=$(decode_wbm_password "${2}")
+  # shellcheck disable=SC2154
+  [[ -n "${password}" ]] || die_error "${INVALID_PARAMETER}" "empty password" \
+    "Password must not be empty."
+  validate_password "${password}"
+  # Dictionary/quality enforcement only; no-op on images without passwdqc's pwqcheck.
+  # shellcheck disable=SC2154
+  CheckEncryptionPassphrase "${password}" || \
+    die_error "${INVALID_PARAMETER}" "password quality check" \
+      "Password does not meet quality requirements."
+
+  split_group_list "${3}"
+  local g
+  # shellcheck disable=SC2154  # SPLIT_GROUPS is set by split_group_list (wbm-lib.sh)
+  for g in "${SPLIT_GROUPS[@]}"; do
+    validate_group "${g}"
+  done
+
+  create_account "${username}" "${password}"
+  # shellcheck disable=SC2154
+  add_initial_groups "${username}" "${SPLIT_GROUPS[@]}"
+
+  # shellcheck disable=SC2154
+  exit "${SUCCESS}"
+}
+
+# Run main under an exclusive lock to prevent TOCTOU races on duplicate checks.
+# Shared with wbm-userdel and wbm-usermod so all mutations are serialised.
+(
+  # shellcheck disable=SC2154
+  flock -x 9 || exit "${SHELL_ERROR}"  # --exclusive
+  main "$@"
+) 9>/var/lock/wbm-users.lock

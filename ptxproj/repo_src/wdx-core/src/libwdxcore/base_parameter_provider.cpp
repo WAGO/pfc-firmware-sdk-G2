@@ -50,12 +50,14 @@ wago::future<method_invocation_response> base_parameter_provider::invoke_method(
     return resolved_future(method_invocation_response());
 }
 
-wago::future<file_id_response> base_parameter_provider::create_parameter_upload_id(parameter_id_t context) {
+wago::future<file_id_response> base_parameter_provider::create_parameter_upload_id(parameter_id_t context)
+{
     (void)(context);
     return resolved_future(file_id_response());
 }
 
-wago::future<response> base_parameter_provider::remove_parameter_upload_id(file_id id, parameter_id_t context) {
+wago::future<response> base_parameter_provider::remove_parameter_upload_id(file_id id, parameter_id_t context)
+{
     (void)(id);
     (void)(context);
     return resolved_future(response());

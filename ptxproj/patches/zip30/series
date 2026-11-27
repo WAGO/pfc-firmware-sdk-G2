@@ -1,0 +1,3 @@
+zip-2.32-use-cross-cpp.diff
+zip-2.32-assembler-filename.diff
+0001-unix-configure-use-_Static_assert-to-do-correct-dete.patch

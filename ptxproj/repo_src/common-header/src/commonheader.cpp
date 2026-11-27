@@ -5,7 +5,7 @@
 //
 // This file is part of project common-header.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -25,3 +25,4 @@
 #include "wc/std_includes.h"
 #include "wc/structuring.h"
 #include "wc/trace.h"
+#include "wc/url_encode.h"

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -22,10 +22,10 @@ using namespace std;
 
 namespace wago {
 namespace wdx {
-namespace wdmm {
+inline namespace wdmm {
 
 std::regex    const version_regex("^(\\d+)\\.(\\d+)\\.(\\d+)$", std::regex::optimize); // parasoft-suppress CERT_CPP-ERR58-a-2 CERT_CPP-ERR50-f-3 "Does only throw if pattern is invalid, but pattern is constant"
-model_version const device_model::implemented_wdmm = { 1, 3, 0 };
+model_version const device_model::implemented_wdmm = { 1, 8, 0 };
 
 
 inline uint16_t extract_version_no(std::string const &version_no)
@@ -49,11 +49,11 @@ void device_model::check_model_version(std::string const version)
     {
         uint16_t const device_model_major  = extract_version_no(version_match[1]);
         uint16_t const device_model_minor  = extract_version_no(version_match[2]);
-        uint16_t const device_model_bugfix = extract_version_no(version_match[3]);
+        extract_version_no(version_match[3]);
+        // validate bugfix number extraction, but ignore the actual value, since it does not affect compatibility
         if((device_model_major           > device_model::implemented_wdmm.major)
             || ((device_model_major     == device_model::implemented_wdmm.major)
-                && (device_model_minor   > device_model::implemented_wdmm.minor))
-                /* Bugfix version does not matter, model has to be compatible */ )
+                && (device_model_minor   > device_model::implemented_wdmm.minor)))
         {
             throw parameter_exception(status_codes::wdmm_version_not_supported);
         }
@@ -63,9 +63,6 @@ void device_model::check_model_version(std::string const version)
         throw parameter_exception(status_codes::wdmm_version_not_supported, "Error parsing model version");
     }
 }
-
-device_model::~device_model() noexcept
-{}
 
 shared_ptr<parameter_definition> device_model::find_definition(parameter_id_t const &definition_id) const
 {

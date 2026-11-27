@@ -40,7 +40,10 @@ class MacDistributor : public IMacDistributor {
 
   bool IsMacAddressAssignmentMultiple(uint32_t mac_count, uint32_t port_count) const;
   bool IsMacAddressAssignmentFull(uint32_t mac_count, uint32_t port_count) const;
+  bool UsePnCompatibleLastBridgeMacLayout(const NetDevs &net_devs, const NetDevPtr &last_bridge) const;
+  NetDevPtr GetLastBridge(const NetDevs &net_devs) const;
 
+  uint32_t GetAssignedPortCount(const NetDevPtr &net_dev) const;
   bool BridgeHasMoreThenOneAssignedPort(NetDevPtr& net_dev) const;
   bool BridgeHasOneAssignedPort(NetDevPtr& net_dev) const;
 

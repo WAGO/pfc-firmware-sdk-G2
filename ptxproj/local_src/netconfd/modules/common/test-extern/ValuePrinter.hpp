@@ -101,6 +101,9 @@ inline void PrintTo(const StatusCode& status_code, std::ostream* os) {
     case ::netconf::StatusCode::BACKUP_VERSION:
       print("BACKUP_VERSION");
       break;
+    case ::netconf::StatusCode::BACKUP_FILE_INVALID:
+      print("BACKUP_FILE_INVALID");
+      break;
     case ::netconf::StatusCode::DIP_NOT_AVAILABLE:
       print("DIP_NOT_AVAILABLE");
       break;

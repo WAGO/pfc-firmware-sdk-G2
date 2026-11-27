@@ -25,15 +25,54 @@ function Log
 
 IPWATCHD_CONF="/etc/ipwatchd.conf"
 IPWATCHD="/etc/init.d/ipwatchd"
+IPWATCHD_LOCK="/var/run/update_ipwatchd.lock"
 
 BRCTL=/sbin/brctl
 TAIL=/usr/bin/tail
 CUT=/usr/bin/cut
+FLOCK=/usr/bin/flock
+MKTEMP=/bin/mktemp
 
 function update_ipwatchd() {
-    local bridges=($($BRCTL show | $TAIL -n +2 | $CUT -d$'\t' -f1))
+    local bridges=()
+    local bridge
+    local bridge_list
+    local config_backup
+    local config_new
 
-    cat <<-*heredoc* > $IPWATCHD_CONF.new
+    exec 9>"$IPWATCHD_LOCK"
+    if ! $FLOCK -x 9; then
+        Log "Unable to acquire IPWatchD configuration lock"
+        return 1
+    fi
+
+    bridge_list=$($MKTEMP "${IPWATCHD_CONF}.bridges.XXXXXX")
+    if [[ -z $bridge_list ]]; then
+        Log "Unable to create temporary bridge list"
+        return 1
+    fi
+
+    if ! $BRCTL show > "$bridge_list"; then
+        Log "Unable to query bridge interfaces"
+        rm -f "$bridge_list"
+        return 1
+    fi
+
+    config_new=$($MKTEMP "${IPWATCHD_CONF}.new.XXXXXX")
+    if [[ -z $config_new ]]; then
+        Log "Unable to create temporary IPWatchD configuration"
+        rm -f "$bridge_list"
+        return 1
+    fi
+
+    while IFS= read -r bridge; do
+        if [[ $bridge =~ ^br[0-9]+$ ]]; then
+            bridges+=("$bridge")
+        fi
+    done < <($TAIL -n +2 "$bridge_list" | $CUT -d$'\t' -f1)
+    rm -f "$bridge_list"
+
+    cat <<-*heredoc* > "$config_new"
 # Note: This file is generated and will be overriden
 # IPwatchD configuration file to support gratuitous ARP for WAGO PFC200.
 # See ipwatchd.conf(5) for more details
@@ -44,120 +83,63 @@ iface_configuration manual
 
 *heredoc*
 
-    Log "Acitvate IPWatchD for interfaces: ${bridges[*]}"
+    Log "Activate IPWatchD for interfaces: ${bridges[*]}"
 
     for bridge in "${bridges[@]}"; do
-        echo "iface $bridge passive" >> $IPWATCHD_CONF.new
+        echo "iface $bridge passive" >> "$config_new"
     done
 
-    cat <<-*heredoc* >> $IPWATCHD_CONF.new
+    cat <<-*heredoc* >> "$config_new"
 
 defend_interval 10
 user_script /usr/sbin/ipwatchd-script
 syslog_facility daemon
 *heredoc*
 
-    diff -q $IPWATCHD_CONF.new $IPWATCHD_CONF > /dev/null
-    if [ "$?" -eq 1 ]; then
-        sync
-        mv $IPWATCHD_CONF.new $IPWATCHD_CONF
-        sync
-        $IPWATCHD restart &> /dev/null
-    else
-        rm $IPWATCHD_CONF.new
+    diff -q "$config_new" "$IPWATCHD_CONF" > /dev/null
+    local diff_status=$?
+    if [[ $diff_status -eq 0 ]]; then
+        rm -f "$config_new"
+        return 0
     fi
 
+    if [[ $diff_status -ne 1 ]]; then
+        Log "Unable to compare IPWatchD configuration"
+        rm -f "$config_new"
+        return 1
+    fi
+
+    config_backup=$($MKTEMP "${IPWATCHD_CONF}.backup.XXXXXX")
+    if [[ -z $config_backup ]] || ! cp -p "$IPWATCHD_CONF" "$config_backup"; then
+        Log "Unable to back up current IPWatchD configuration"
+        rm -f "$config_new" "$config_backup"
+        return 1
+    fi
+
+    sync -f "$config_new"
+    if ! mv "$config_new" "$IPWATCHD_CONF"; then
+        Log "Unable to install new IPWatchD configuration"
+        rm -f "$config_new" "$config_backup"
+        return 1
+    fi
+    sync -f "$IPWATCHD_CONF"
+
+    if ! $IPWATCHD restart 9>&- &> /dev/null; then
+        Log "Unable to restart IPWatchD"
+
+        if ! mv "$config_backup" "$IPWATCHD_CONF"; then
+            Log "Unable to restore previous IPWatchD configuration"
+            return 1
+        fi
+        sync -f "$IPWATCHD_CONF"
+
+        if ! $IPWATCHD restart 9>&- &> /dev/null; then
+            Log "Unable to restart IPWatchD with previous configuration"
+        fi
+        return 1
+    fi
+
+    rm -f "$config_backup"
 }
 
 update_ipwatchd
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

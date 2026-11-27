@@ -113,8 +113,23 @@ $(STATEDIR)/wds-ca.targetinstall:
 
 	@$(call install_copy, wds-ca, 0, 0, 0750, $(PTXDIST_SYSROOT_TARGET)/etc/config-tools/wds-ca-config, /etc/config-tools/wds-ca)
 
+# #
+# # busybox init
+# #
+ifdef PTXCONF_INITMETHOD_BBINIT
 	@$(call install_alternative, wds-ca, 0, 0, 0755, /etc/init.d/wds-ca)
-	@$(call install_link, wds-ca, /etc/init.d/wds-ca, /etc/rc.d/S99_wds-ca)
+ifneq ($(call remove_quotes, $(PTXCONF_WDS_CA_STARTSCRIPT_BBINIT_LINK)),)
+ifndef PTXCONF_WDS_CA_ACTIVE_BY_DEFAULT
+	@$(call install_link, wds-ca, \
+		/etc/init.d/wds-ca, \
+		/etc/rc.d/disabled/$(PTXCONF_WDS_CA_STARTSCRIPT_BBINIT_LINK))
+else
+	@$(call install_link, wds-ca, \
+		/etc/init.d/wds-ca, \
+		/etc/rc.d/$(PTXCONF_WDS_CA_STARTSCRIPT_BBINIT_LINK))
+endif # PTXCONF_WDS_CA_ACTIVE_BY_DEFAULT
+endif # PTXCONF_WDS_CA_STARTSCRIPT_BBINIT_LINK
+endif # PTXCONF_INITMETHOD_BBINIT
 
 ifdef PTXCONF_CT_SETTINGS_BACKUP
 	@$(call install_alternative, wds-ca, 0, 0, 0750, /etc/config-tools/backup-restore/backup_wds)

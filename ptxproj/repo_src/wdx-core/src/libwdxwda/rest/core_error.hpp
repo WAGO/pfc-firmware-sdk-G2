@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -45,8 +45,8 @@ private:
 public:
     template <class WdaResponse>
     explicit core_error(WdaResponse const &response);
-    template <class WdaResposne, class WdaRequest>
-    core_error(WdaResposne const &response,
+    template <class WdaResponse, class WdaRequest>
+    core_error(WdaResponse const &response,
                WdaRequest  const &request);
     core_error(wdx::status_codes core_status,
                std::string       message,

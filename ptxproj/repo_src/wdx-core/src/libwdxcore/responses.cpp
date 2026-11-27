@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -58,17 +58,19 @@ void response_with_domain_specific_status_code::set_domain_specific_data(uint16_
 
 }
 
-device_response::device_response(device_id   const &id_,
-                                 std::string const &order_number_,
-                                 std::string const &firmware_version_,
-                                 bool               has_beta_parameters_,
-                                 bool               has_deprecated_parameters_)
+device_response::device_response(device_id   id_,
+                                 std::string order_number_,
+                                 std::string firmware_version_,
+                                 bool        has_beta_parameters_,
+                                 bool        has_deprecated_parameters_,
+                                 std::string asset_bundle_url_)
 : response(status_codes::success)
-, id(id_)
-, order_number(order_number_)
-, firmware_version(firmware_version_)
+, id(std::move(id_))
+, order_number(std::move(order_number_))
+, firmware_version(std::move(firmware_version_))
 , has_beta_parameters(has_beta_parameters_)
 , has_deprecated_parameters(has_deprecated_parameters_)
+, asset_bundle_url(std::move(asset_bundle_url_))
 { }
 
 value_response::value_response(status_codes error, std::string error_message)
@@ -177,7 +179,7 @@ method_invocation_named_response::method_invocation_named_response(uint16_t doma
 
 method_invocation_response::method_invocation_response(std::vector<std::shared_ptr<parameter_value>> out_args_to_set)
 : response_with_domain_specific_status_code(status_codes::success)
-, out_args(out_args_to_set)
+, out_args(std::move(out_args_to_set))
 { }
 
 method_invocation_response::method_invocation_response(uint16_t domain_specific_status_code_to_set, std::string error_message)
@@ -210,13 +212,13 @@ parameter_selector_response::parameter_selector_response(std::vector<parameter_s
 { }
 
 device_selector_response::device_selector_response(std::vector<device_selector> selected_devices_)
-: response(status = status_codes::success)
+: response(status_codes::success)
 , selected_devices (std::move(selected_devices_))
 { }
 
-wdd_response::wdd_response(wdd_bundle_content_t const &content_)
+wdd_response::wdd_response(wdd_bundle_content_t content_)
 : response(status_codes::success)
-, content(content_)
+, content(std::move(content_))
 { }
 
 wdd_response wdd_response::from_pure_wdd(wdd_content_t const &wdd_content)
@@ -225,8 +227,8 @@ wdd_response wdd_response::from_pure_wdd(wdd_content_t const &wdd_content)
     return wdd_response(wdd_content);
 }
 
-wdm_response::wdm_response(wdm_content_t const &content_)
-: wdm_content(content_)
+wdm_response::wdm_response(wdm_content_t content_)
+: wdm_content(std::move(content_))
 {
     status = status_codes::success;
 }

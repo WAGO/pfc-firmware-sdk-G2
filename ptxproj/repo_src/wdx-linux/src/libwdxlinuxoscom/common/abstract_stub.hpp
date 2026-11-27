@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -36,6 +36,7 @@
 #include <wc/log.h>
 #include <wago/future.hpp>
 
+#include <atomic>
 #include <sstream>
 #include <type_traits>
 #include <exception>
@@ -58,7 +59,7 @@ class driver_i;
 /// 
 /// If a stub implementation is required for an interface, you should derive from 
 /// the template class for that interface and only implement the handle_call method 
-/// by yourself, which handles the redirecion of incoming calls.
+/// by yourself, which handles the redirection of incoming calls.
 template<class Interface>
 class abstract_stub : public managed_object {
     WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(abstract_stub)
@@ -67,8 +68,10 @@ public:
     using interface = Interface;
 
 protected:
-    interface              &target_m;
-    wc_trace_channels const  channel_m;
+    interface                          &target_m;
+    wc_trace_channels const             channel_m;
+    std::shared_ptr<std::atomic<bool>>  active_m;
+    std::shared_ptr<std::mutex>         active_mutex_m;
 
 private:
     struct base_container
@@ -124,9 +127,9 @@ public:
                   sender_i                &sender,
                   driver_i                &driver,
                   interface               &target,
-                  wc_trace_channels  const  channel = wc_trace_channels::invalid);
+                  wc_trace_channels const  channel = wc_trace_channels::invalid);
 
-    ~abstract_stub() noexcept override = default;
+    ~abstract_stub() noexcept override;
 
     void handle_message(data_istream &message) override;
 
@@ -191,33 +194,45 @@ private:
             open_target_calls_m.emplace(call_id, open_call);
         }
         auto &open_future = open_call->get_future();
-        open_future.set_notifier([this, method_id, call_id, status](auto &&actual_value) {
-            if (clean_open_call(call_id))
+        open_future.set_notifier([this, active_mutex = active_mutex_m, active = active_m, method_id, call_id, status](auto &&actual_value) {
+            if(*active)
             {
-                // value can now be sent directly
-                encode_and_send_return_value(method_id, call_id, status, std::move(actual_value));
-            }
-        });
-        open_future.set_exception_notifier([this, method_id, call_id] (std::exception_ptr e_ptr) {
-            try 
-            {
-                if(e_ptr)
+                std::lock_guard<std::mutex> lock(*active_mutex);
+                if(*active)
                 {
-                    std::rethrow_exception(e_ptr);
+                    if (clean_open_call(call_id))
+                    {
+                        // value can now be sent directly
+                        encode_and_send_return_value(method_id, call_id, status, std::move(actual_value));
+                    }
                 }
             }
-            catch (std::exception const &e)
-            {
-                std::string error_message = std::string(SERVICE_LOG_PREFIX "Exception notifier called: ") + e.what();
-                wc_log(log_level_t::error, error_message.c_str());
-                
-                if (clean_open_call(call_id)) {
-                    // Handle a throwing provider or IPC implementation (unexpected!)
-                    encode_and_send_return_value(method_id, call_id, ipc_status::unexpected_exception, std::move(error_message));
-                }
-            }  
         });
-
+        open_future.set_exception_notifier([this, active_mutex = active_mutex_m, active = active_m, method_id, call_id] (std::exception_ptr e_ptr) {
+            if(*active)
+            {
+                std::lock_guard<std::mutex> lock(*active_mutex);
+                if(*active)
+                {
+                    try 
+                    {
+                        if(e_ptr)
+                        {
+                            std::rethrow_exception(e_ptr);
+                        }
+                    }
+                    catch (std::exception const &e)
+                    {
+                        std::string error_message = std::string(SERVICE_LOG_PREFIX "Exception notifier called: ") + e.what();
+                        wc_log(log_level_t::error, error_message.c_str());
+                        if (clean_open_call(call_id)) {
+                            // Handle a throwing provider or IPC implementation (unexpected!)
+                            encode_and_send_return_value(method_id, call_id, ipc_status::unexpected_exception, std::move(error_message));
+                        }
+                    }
+                }
+            }
+        });
     }
 
     /// Encode and send a value directly.
@@ -258,11 +273,29 @@ abstract_stub<I>::abstract_stub(managed_object_id                  id,
                                 sender_i                          &sender,
                                 driver_i                          &driver,
                                 abstract_stub<I>::interface       &target,
-                                wc_trace_channels            const  channel)
+                                wc_trace_channels           const  channel)
 : managed_object(id, connection_name, sender, driver)
 , target_m(target)
 , channel_m(channel)
+, active_m(std::make_shared<std::atomic<bool>>(true))
+, active_mutex_m(std::make_shared<std::mutex>())
 {}
+
+template<class I>
+abstract_stub<I>::~abstract_stub() noexcept
+{
+    try
+    {
+        std::lock_guard<std::mutex> lock(*active_mutex_m);
+        (*active_m) = false;
+    }
+    catch(std::exception &e)
+    {
+        std::string error_message = std::string(SERVICE_LOG_PREFIX "Exception caught in destructor: ") + e.what();
+        wc_log(log_level_t::error, error_message.c_str());
+        WC_FAIL(error_message.c_str());
+    }
+}
 
 template <class I>
 void abstract_stub<I>::handle_message(data_istream &message)

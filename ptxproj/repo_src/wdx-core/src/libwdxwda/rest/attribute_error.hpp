@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -38,8 +38,8 @@ class attribute_error : public data_error
 private:
     std::string const attribute_name_m;
 public:
-    template <class WdaResposne, class WdaRequest>
-    attribute_error(WdaResposne const &response, 
+    template <class WdaResponse, class WdaRequest>
+    attribute_error(WdaResponse const &response, 
                     WdaRequest  const &request,
                     int                request_data_index,
                     std::string        request_attribute)
@@ -47,8 +47,8 @@ public:
     , attribute_name_m(std::move(request_attribute))
     {}
 
-    template <class WdaResposne, class WdaRequest>
-    attribute_error(WdaResposne const &response, 
+    template <class WdaResponse, class WdaRequest>
+    attribute_error(WdaResponse const &response, 
                     WdaRequest  const &request,
                     std::string        request_attribute)
     : data_error(response, request)

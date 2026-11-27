@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -47,7 +47,7 @@ protocol::acceptor open_new_socket(std::string const &socket_path,
                                    io_context        &context,
                                    uid_t              socket_owner,
                                    gid_t              socket_group);
-#ifdef SYSTEMD_INTEGRATION
+#if SYSTEMD_INTEGRATION
 protocol::acceptor get_systemd_socket(std::string const &socket_name,
                                       io_context        &context);
 #endif
@@ -75,7 +75,7 @@ asio_server::asio_server(std::string const &connection_name,
     else
     {
         wc_log(log_level_t::info, (SERVICE_LOG_PREFIX "IPC socket name given, try to find socket file descriptor: \"" + socket + "\"").c_str());
-#ifdef SYSTEMD_INTEGRATION
+#if SYSTEMD_INTEGRATION
         acceptor_m = get_systemd_socket(socket, *context_m);
 
 #else // no SYSTEMD_INTEGRATION (legacy daemon)
@@ -130,20 +130,29 @@ void asio_server::do_accept(connection_handler<receiver_i> handler)
         on_accept(code, new_connection, handler);
     });
 }
+
 void asio_server::on_accept(error_code                     const &code,
                             std::shared_ptr<asio_adapter>         new_connection,
                             connection_handler<receiver_i>        handler)
 {
     if(!code)
     {
-        auto mutex   = std::make_shared<std::mutex>();
-        auto adapter = std::make_unique<protected_adapter>(new_connection, mutex);
+        if(linuxos::sal::filesystem::get_instance().fcntl(new_connection->get_socket().native_handle(), F_SETFD, FD_CLOEXEC) < 0)
+        {
+            wc_log(log_level_t::warning, SERVICE_LOG_PREFIX "Failed to set \"socket close on execution\" flag (FD_CLOEXEC) "
+                                                            "for new connection (" + connection_name_m + "): " +
+                                                            errno_to_string(errno) + " (errno: " + std::to_string(errno) + ")");
+        }
+        auto   mutex            = std::make_shared<std::mutex>();
+        auto   adapter          = std::make_unique<protected_adapter>(new_connection, mutex);
+        size_t connection_count;
         {
             std::lock_guard<std::mutex> lock(connections_mutex_m);
             connections_m.emplace(new_connection, handler(std::move(adapter)));
+            connection_count = connections_m.size();
         }
         wc_log(info, (SERVICE_LOG_PREFIX "New connection established (" + connection_name_m + "), current connection count: " +
-                      std::to_string(connections_m.size())).c_str());
+                      std::to_string(connection_count)).c_str());
         new_connection->receive([this, new_connection](message_data const &new_message, std::string new_error_message){
             on_receive(new_message, new_error_message, new_connection);
         });
@@ -154,6 +163,7 @@ void asio_server::on_accept(error_code                     const &code,
     }
     do_accept(std::move(handler));
 }
+
 std::shared_ptr<receiver_i> asio_server::get_receiver(std::shared_ptr<asio_adapter> adapter)
 {
     std::shared_ptr<receiver_i> receiver;
@@ -168,11 +178,23 @@ void asio_server::on_disconnect(std::shared_ptr<asio_adapter> adapter)
 {
     // TODO: check if we need to protect the sender interface which
     //       may still be used from another thread.
+    size_t connection_count;
+    std::shared_ptr<receiver_i> receiver;
     {
         std::lock_guard<std::mutex> lock(connections_mutex_m);
-        connections_m.erase(adapter);
+        auto it = connections_m.find(adapter);
+        if(it != connections_m.end())
+        {
+            receiver = it->second;
+            connections_m.erase(it);
+        }
+        connection_count = connections_m.size();
     }
-    wc_log(info, (SERVICE_LOG_PREFIX "Current connection count (" + connection_name_m + "): " + std::to_string(connections_m.size())).c_str());
+    if(receiver)
+    {
+        receiver->on_disconnected();
+    }
+    wc_log(info, (SERVICE_LOG_PREFIX "Current connection count (" + connection_name_m + "): " + std::to_string(connection_count)).c_str());
 }
 
 //------------------------------------------------------------------------------
@@ -236,10 +258,15 @@ protocol::acceptor open_new_socket(std::string const &socket_path,
                                  "("  + std::to_string( errno) + ")");
     }
 
+    if(linuxos::sal::filesystem::get_instance().fcntl(acceptor.native_handle(), F_SETFD, FD_CLOEXEC) < 0)
+    {
+        throw std::runtime_error("Failed to set \"socket close on execution\" flag (FD_CLOEXEC)");
+    }
+
     return acceptor;
 }
 
-#ifdef SYSTEMD_INTEGRATION
+#if SYSTEMD_INTEGRATION
 protocol::acceptor get_systemd_socket(std::string const &socket_name,
                                       io_context        &context)
 {
@@ -257,24 +284,20 @@ protocol::acceptor get_systemd_socket(std::string const &socket_name,
     }
     if(!acceptor.non_blocking())
     {
-        wc_log(log_level_t::warning, SERVICE_LOG_PREFIX "Acceptor has a blocking socket, try to change.");
+        wc_log(log_level_t::info, SERVICE_LOG_PREFIX "Acceptor has a blocking socket, try to change.");
 
-        auto &fs = linuxos::sal::filesystem::get_instance();
-        int flags = fs.fcntl(socket_fd, F_GETFL, 0);
-        if(flags < 0)
+        boost::system::error_code ec;
+        acceptor.non_blocking(true, ec);
+        if(ec)
         {
-            throw std::runtime_error(SERVICE_LOG_PREFIX "Error on getting flags for "
-                                     "socket \"" + socket_name + "\""
-                                     ": " + errno_to_string(errno) + " "
-                                     "("  + std::to_string( errno) + ")");
+            throw std::runtime_error(SERVICE_LOG_PREFIX "Error changing to non-blocking mode for "
+                                     "socket \"" + socket_name + "\": " + ec.message());
         }
-        if(fs.fcntl(socket_fd, F_SETFL, flags | O_NONBLOCK) < 0)
-        {
-            throw std::runtime_error(SERVICE_LOG_PREFIX "Error changing flags for "
-                                     "socket \"" + socket_name + "\""
-                                     ": " + errno_to_string(errno) + " "
-                                     "("  + std::to_string( errno) + ")");
-        }
+    }
+
+    if(linuxos::sal::filesystem::get_instance().fcntl(acceptor.native_handle(), F_SETFD, FD_CLOEXEC) < 0)
+    {
+        throw std::runtime_error("Failed to set \"socket close on execution\" flag (FD_CLOEXEC) on systemd socket");
     }
 
     return acceptor;

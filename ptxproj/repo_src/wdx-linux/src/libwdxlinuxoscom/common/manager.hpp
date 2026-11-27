@@ -89,6 +89,7 @@ public:
 
     // receiver_i
     void receive(message_data message) override;
+    void on_disconnected() override;
 };
 
 

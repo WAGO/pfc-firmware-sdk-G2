@@ -68,7 +68,7 @@ public:
     ///
     /// \return 
     ///   The HTTP request URI.
-    virtual uri get_request_uri() const = 0;
+    virtual uri const &get_request_uri() const = 0;
 
     /// Checks if a query parameter is present
     ///
@@ -76,21 +76,17 @@ public:
     ///    The name of the query parameter to check for.
     /// \return
     ///    True, if the query parameter is present.
-    virtual bool has_query_parameter(std::string const & name) const = 0;
+    virtual bool has_query_parameter(std::string const &name) const = 0;
 
     /// Get a query parameter value by its name
     ///
     /// \param name
     ///    The name of the query parameter to get the value for.
-    /// \param decode
-    ///    Set to `true` to get the actual value, set to `false` to get
-    ///    the original, URL encoded value instead.
     /// \return
     ///    The value of the query parameter or empty string if no value is 
     ///    assigned
     /// \throw std::out_of_range query parameter has not been set
-    virtual std::string get_query_parameter(std::string const & name,
-                                            bool                decode = true) const = 0;
+    virtual std::string get_query_parameter(std::string const &name) const = 0;
 
     /// Get a specific HTTP header field value.
     ///
@@ -99,7 +95,7 @@ public:
     ///    The name may be provided in mixed cases using either '-' or '_' 
     ///    as word separator.
     /// \return 
-    ///    True, if The HTTP header is exsisting the the request.
+    ///    True, if The HTTP header is existing in the request.
     virtual bool has_http_header(std::string const &header_name) const = 0;
 
     /// Get a specific HTTP header field value.

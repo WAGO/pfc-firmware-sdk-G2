@@ -131,10 +131,12 @@ public:
     , value_rejected(false)
     , error_message("")
     {
-        try {
+        try
+        {
             value_str = value->get_boolean() ? "true" : "false";
         }
-        catch (...) {
+        catch (...)
+        {
             value_str = std::to_string(value->get_uint64());
         }
     }
@@ -198,7 +200,8 @@ public:
         {
             res.arg.push_back(param.request);
             res.settings_store_request.emplace(param.param, param.value_str);
-            if(param.value_rejected) {
+            if(param.value_rejected)
+            {
                 res.settings_store_response.emplace(param.param, param.error_message);
             }
             res.expected_response.push_back(param.response);

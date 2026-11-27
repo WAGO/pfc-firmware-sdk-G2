@@ -1,0 +1,17 @@
+# auto-generated file
+# do not edit manually, otherwise remote logging may stop working
+
+destination d_remote_log_server_supported_by_wago {
+  network("syslog.example.com"
+    port(514)
+    transport("udp")
+  );
+};
+
+log {
+  source(s_early);
+  source(s_local);
+  source(s_kernellog);
+  source(s_udp);
+  destination(d_remote_log_server_supported_by_wago);
+};

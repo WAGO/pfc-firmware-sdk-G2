@@ -72,9 +72,9 @@ public:
     MOCK_CONST_METHOD0(is_https, bool(void));
     MOCK_CONST_METHOD0(is_localhost, bool(void));
     MOCK_CONST_METHOD0(get_method, http_method(void));
-    MOCK_CONST_METHOD0(get_request_uri, wago::wdx::wda::http::uri());
-    MOCK_CONST_METHOD1(has_query_parameter, bool(std::string const & name));
-    MOCK_CONST_METHOD2(get_query_parameter, std::string(std::string const & name, bool decode));
+    MOCK_CONST_METHOD0(get_request_uri, wago::wdx::wda::http::uri const&());
+    MOCK_CONST_METHOD1(has_query_parameter, bool(std::string const &name));
+    MOCK_CONST_METHOD1(get_query_parameter, std::string(std::string const &name));
     MOCK_CONST_METHOD1(has_http_header, bool(std::string const &header_name));
     MOCK_CONST_METHOD1(get_http_header, std::string(std::string const &header_name));
     MOCK_CONST_METHOD0(get_accepted_types, std::string(void));
@@ -109,7 +109,7 @@ public:
             .Times(0);
         EXPECT_CALL(*this, has_query_parameter(::testing::_))
             .Times(0);
-        EXPECT_CALL(*this, get_query_parameter(::testing::_, ::testing::_))
+        EXPECT_CALL(*this, get_query_parameter(::testing::_))
             .Times(0);
         EXPECT_CALL(*this, has_http_header(::testing::_))
             .Times(0);

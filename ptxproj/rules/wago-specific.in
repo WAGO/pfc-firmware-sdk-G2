@@ -67,6 +67,7 @@ menuconfig PLC_CODESYS
 		Builds and installs the codesys runtime system.
 
 if PLC_CODESYS
+source "generated/wago_specific_codesys_2.in"
 endif
 
 
@@ -110,6 +111,9 @@ menu "Device                        "
 source "generated/wago_specific_device.in"
 endmenu
 
+menu "Examples                      "
+source "generated/wago_specific_examples.in"
+endmenu
 
 menu "Frontend config (web/console) "
 source "generated/wago_specific_config.in"

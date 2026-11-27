@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2019-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -90,7 +90,7 @@ enum class http_status_code: uint16_t
     ok                            = 200,
     created                       = 201,
     accepted                      = 202,
-    non_authorative_information   = 203,
+    non_authoritative_information = 203,
     no_content                    = 204,
     reset_content                 = 205,
     partial_content               = 206,
@@ -121,7 +121,7 @@ enum class http_status_code: uint16_t
     uri_too_long                  = 414,
     unsupported_media_type        = 415,
     range_not_satisfiable         = 416,
-    expectattion_failed           = 417,
+    expectation_failed            = 417,
     im_a_teapot                   = 418,
     upgrade_required              = 426,
 
@@ -189,7 +189,7 @@ constexpr char const * get_http_status_code_text(http_status_code const status_c
         case http_status_code::accepted:
             http_status_code_text = "Accepted";
             break;
-        case http_status_code::non_authorative_information:
+        case http_status_code::non_authoritative_information:
             http_status_code_text = "Non-Authoritative Information";
             break;
         case http_status_code::no_content:
@@ -276,7 +276,7 @@ constexpr char const * get_http_status_code_text(http_status_code const status_c
         case http_status_code::range_not_satisfiable:
             http_status_code_text = "Range Not Satisfiable";
             break;
-        case http_status_code::expectattion_failed:
+        case http_status_code::expectation_failed:
             http_status_code_text = "Expectation Failed";
             break;
         case http_status_code::im_a_teapot:

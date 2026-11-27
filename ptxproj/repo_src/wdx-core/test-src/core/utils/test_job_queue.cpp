@@ -175,7 +175,10 @@ TEST_F(job_queue_test_fixture, cancel_after_start_done)
         test_queue->enqueue_job(std::make_shared<test_job>(start_marker, cancel_marker, allow_start, allow_cancel));
     });
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    while(!start_marker)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     *allow_start = true;
     worker.join();
     test_queue->cancel_jobs();
@@ -195,14 +198,24 @@ TEST_F(job_queue_test_fixture, long_running_cancel)
         test_queue->enqueue_job(std::make_shared<test_job>(start_marker, cancel_marker, allow_start, allow_cancel));
     });
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    while(!start_marker)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     std::thread cancelor([this](){
         test_queue->cancel_jobs();
     });
+
+    // Wait until the cancel is in progress (cancel_marker set, jobs_mutex held)
+    // before releasing start(); otherwise start() may complete and call
+    // on_complete(), which blocks on jobs_mutex held by the long-running cancel.
+    while(!cancel_marker)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
     *allow_start = true;
     starter.join();
 
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
     *allow_cancel = true;
     cancelor.join();
 
@@ -244,7 +257,11 @@ TEST_F(job_queue_test_fixture, enqueue_multiple_jobs_from_different_threads)
     std::thread worker([this, &start_marker=start_marker_1, &cancel_marker=cancel_marker_1, allow_start](){
         test_queue->enqueue_job(std::make_shared<test_job>(start_marker, cancel_marker, allow_start));
     });
-    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+
+    while(!start_marker_1)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
 
     std::thread starter_1([this, &start_marker=start_marker_2, &cancel_marker=cancel_marker_2, allow_start](){
         test_queue->enqueue_job(std::make_shared<test_job>(start_marker, cancel_marker, allow_start));

@@ -14,8 +14,8 @@ PACKAGES-$(PTXCONF_RUNC) += runc
 #
 # Paths and names
 #
-RUNC_VERSION	:= 1.1.12
-RUNC_MD5			:= e77fb3f6d3070da60f58688bde3e7583
+RUNC_VERSION	:= 1.3.4
+RUNC_MD5			:= d25e577c5ad0f32cf23ceadf8e181b87
 RUNC_GITCOMMIT:= 51d5e94601ceffbbd85688df1c928ecccbfa4685
 RUNC					:= runc-$(RUNC_VERSION)
 RUNC_SUFFIX		:= tar.gz

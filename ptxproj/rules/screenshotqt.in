@@ -1,0 +1,22 @@
+## SECTION=elrest_specific_applications
+
+config SCREENSHOTQT
+	tristate
+	prompt "screenshotqt"
+	select QT5 if SCREENSHOTQT_USE_QT5
+	select QT6 if SCREENSHOTQT_USE_QT6
+	help
+	  QT based screenshot utility
+
+if SCREENSHOTQT
+choice
+	prompt "QT_VERSION_USED"
+		config SCREENSHOTQT_USE_QT5
+			bool
+			prompt "QT5"
+
+		config SCREENSHOTQT_USE_QT6
+			bool
+			prompt "QT6"
+endchoice
+endif

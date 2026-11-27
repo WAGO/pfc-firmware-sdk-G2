@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config SMDUMP
+	tristate
+	prompt "smdump"
+	help
+	  Dump content of Cortex-M4 shared memory

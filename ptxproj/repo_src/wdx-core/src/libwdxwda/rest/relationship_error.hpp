@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -40,24 +40,24 @@ private:
     int         const relationship_index_m;
 public:
 
-    template <class WdaResposne, class WdaRequest>
-    relationship_error(WdaResposne const &response, 
+    template <class WdaResponse, class WdaRequest>
+    relationship_error(WdaResponse const &response, 
                        WdaRequest  const &request,
                        int                request_data_index,
                        std::string        request_relationship,
                        int                request_relationship_index = -1)
     : data_error(response, request, request_data_index)
-    , relationship_name_m(request_relationship)
+    , relationship_name_m(std::move(request_relationship))
     , relationship_index_m(request_relationship_index)
     { }
 
-    template <class WdaResposne, class WdaRequest>
-    relationship_error(WdaResposne const &response, 
+    template <class WdaResponse, class WdaRequest>
+    relationship_error(WdaResponse const &response, 
                        WdaRequest  const &request,
                        std::string        request_relationship,
                        int                request_relationship_index = -1)
     : data_error(response, request)
-    , relationship_name_m(request_relationship)
+    , relationship_name_m(std::move(request_relationship))
     , relationship_index_m(request_relationship_index)
     { }
 
@@ -72,10 +72,10 @@ public:
     : data_error(core_status,
                  message,
                  domain_status,
-                 resource_type,
-                 resource_id,
+                 std::move(resource_type),
+                 std::move(resource_id),
                  request_data_index)
-    , relationship_name_m(request_relationship)
+    , relationship_name_m(std::move(request_relationship))
     , relationship_index_m(request_relationship_index)
     { }
 

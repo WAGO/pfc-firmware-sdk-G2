@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -46,7 +46,7 @@ private:
                      std::vector<value_declaration> const &values,
                      bool                                  force_status_unavailable_if_not_provided = false);
     
-    static void apply_overrides(parameter_definition_owner* definition_owner, bool warn = false);
+    static void apply_overrides(parameter_definition_owner* definition_owner);
     static bool apply_override(parameter_definition_override const& override, std::vector<std::shared_ptr<parameter_definition>>& definitions);
 
     void load_description(std::string &wdd_content);

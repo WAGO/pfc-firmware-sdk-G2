@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -13,27 +13,29 @@
 #ifndef INC_WAGO_WDX_WDMM_METHOD_ARGUMENT_DEFINITION_HPP_
 #define INC_WAGO_WDX_WDMM_METHOD_ARGUMENT_DEFINITION_HPP_
 
-#include <string>
-#include <memory>
 #include "wago/wdx/wdmm/base_types.hpp"
 #include "wago/wdx/parameter_value.hpp"
+#include "wago/wdx/wdmm/base_definition.hpp"
+
+#include <wc/structuring.h>
+
+#include <string>
+#include <memory>
 
 namespace wago {
 namespace wdx {
 inline namespace wdmm {
 
-struct method_argument_definition
+struct method_argument_definition : public base_attributes
 {
+    WC_DEFAULT_FIVE(method_argument_definition, override)
+
+    method_argument_definition() = default;
+
     std::string name;
-    parameter_value_types value_type = parameter_value_types::unknown;
-    parameter_value_rank value_rank = parameter_value_rank::scalar;
+    validation_attributes validation;
     std::shared_ptr<parameter_value> default_value;
-    name_t enum_name; // for value_type enum
-    std::vector<name_t> ref_classes; // for value_type instance_identity_ref
-    std::weak_ptr<enum_definition> enum_def; // will be resolved during model loading
-    std::vector<std::weak_ptr<class_definition>> ref_classes_def; // will be resolved during model loading
-    // TODO: unify validation attributes for ParameterDefinition and ArgumentDefinition, as e.g. pattern makes sense for both
-    virtual ~method_argument_definition() noexcept = default;
+    bool optional = false;
 };
 
 }

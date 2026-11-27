@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -34,8 +34,6 @@ std::string const content_type = "application/json;charset=UTF-8"; // parasoft-s
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-error_document::error_document(error_document const &) = default;
-
 error_document::error_document(http::http_status_code        status, 
                                std::string            const &type,
                                std::string            const &description,
@@ -58,8 +56,6 @@ error_document::error_document(http::http_status_code        status,
     content_m = json_content.dump();
     content_length_m = std::to_string(content_m.length());
 }
-
-error_document::~error_document() noexcept = default;
 
 http::http_status_code error_document::get_status_code() const
 {

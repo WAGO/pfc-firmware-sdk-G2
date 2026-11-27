@@ -14,7 +14,7 @@
 #
 PACKAGES-$(PTXCONF_CODESYS3) += codesys3
 
-CODESYS3_VERSION    := 6.4.5.0
+CODESYS3_VERSION    := 6.5.0.6
 CODESYS3            := codesys-3
 CODESYS3_DIR        := $(BUILDDIR)/$(CODESYS3)
 ifdef PTXCONF_CODESYS3_SOURCE_LOCAL
@@ -102,8 +102,8 @@ else
 		--exclude="*tar.bz2" \
 		$(CODESYS3_SRC) $(CODESYS3_DIR)
 endif
-endif
 	@$(call patchin, CODESYS3)
+endif
 	@$(call touch)
 
 # ----------------------------------------------------------------------------
@@ -140,6 +140,7 @@ $(STATEDIR)/codesys3.compile:
 	@$(call targetinfo)
 ifndef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES
 	@$(call world/compile, CODESYS3)
+	@touch $(CODESYS3_DIR)/codesys
 endif
 	@$(call touch)
 
@@ -286,8 +287,12 @@ endif
 	  $(call install_copy, codesys3, 0, 0, 0750, $(CODESYS3_DIR)/lib/$$(readlink libcds3uastack.so), /usr/lib/libcds3uastack.so); \
 	fi
 
+	@$(call install_copy, codesys3, 0, 0, 0750, /etc/specific/features/)
+	@$(call install_copy, codesys3, 0, 0, 0644, $(CODESYS3_DIR)/codesys, /etc/specific/features/codesys)
+
 endif
 	@$(call install_finish,codesys3)
+
 ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_RELEASE
 	# Backup binaries in configs/@platform@/packages/
 	cp $(PKGDIR)/$(CODESYS3_PACKAGE_NAME).ipk $(CODESYS3_PLATFORMCONFIGPACKAGEDIR)/

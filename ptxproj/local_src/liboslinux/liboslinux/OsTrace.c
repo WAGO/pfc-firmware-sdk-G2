@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <memory.h>
 #include <pthread.h>
+#include <inttypes.h>
 
 //------------------------------------------------------------------------------
 // Defines
@@ -87,7 +88,8 @@ void OsTrace_vPrintf(tTraceFacility traceFacility,
          struct timespec ts;
          if (clock_gettime(CLOCK_MONOTONIC, &ts) != -1)
          {
-            fprintf(stream, "%3lds%03ld.%03ld.%03ldns [%08lx] ",
+            _Static_assert(sizeof(ts.tv_sec) == 8, "Y2038-safety: ts.tv_sec must be 8 bytes");
+            fprintf(stream, "%3" PRIdMAX "s%03ld.%03ld.%03ldns [%08lx] ",
                   ts.tv_sec % 1000, ts.tv_nsec / 1000000,
                   (ts.tv_nsec / 1000) % 1000, ts.tv_nsec % 1000,
                   pthread_self());

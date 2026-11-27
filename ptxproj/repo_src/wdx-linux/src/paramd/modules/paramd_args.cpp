@@ -68,21 +68,23 @@ trace_route parse_trace_route(char const * const  option,
 #define TRACER_OPTIONS        "<none|stdout|stderr|ktrace|ktrace-passive>"
 #define TRACE_ROUTE_OPTIONS   "<all|rest_api_call|file_api_call|ipc_frontend_call|ipc_file_api_call|ipc_backend_call>"
 
-static constexpr char          const rest_api_base_path_default[] = "/wda";
-static constexpr char          const file_api_base_path_default[] = "/files";
-static constexpr char          const doc_base_path_default[]      = "";
-static constexpr char          const rest_api_socket_default[]    = "/tmp/wdx.wda.fcgi.socket";
-static constexpr char          const file_api_socket_default[]    = "/tmp/wdx.wda.files.fcgi.socket";
-static constexpr char const *  const frontend_socket_default      = wdx::linuxos::com::frontend_domain_socket;
-static constexpr char const *  const file_api_ipc_socket_default  = wdx::linuxos::com::file_api_domain_socket;
-static constexpr char const *  const backend_socket_default       = wdx::linuxos::com::backend_domain_socket;
-static constexpr log_channel   const log_channel_default          = log_channel::syslog;
-static constexpr log_level_t   const log_level_default            = log_level_t::warning;
-static constexpr tracer        const tracer_default               = tracer::none;
-static constexpr uint32_t      const trace_routes_default         = static_cast<uint32_t>(trace_route::none);
-static constexpr bool          const single_thread_mode_default   = false;
-static constexpr char          const ordernumber_default[]        = "N/A";
-static constexpr char          const firmware_version_default[]   = "N/A";
+static constexpr char          const rest_api_base_default[]          = "/wda";
+static constexpr char          const file_api_base_default[]          = "/files";
+static constexpr char          const doc_base_default[]               = "";
+static constexpr char          const rest_api_socket_default[]        = "/tmp/wdx.wda.fcgi.socket";
+static constexpr char          const file_api_socket_default[]        = "/tmp/wdx.wda.files.fcgi.socket";
+static constexpr char const *  const frontend_socket_default          = wdx::linuxos::com::frontend_domain_socket;
+static constexpr char const *  const file_api_ipc_socket_default      = wdx::linuxos::com::file_api_domain_socket;
+static constexpr char const *  const backend_socket_default           = wdx::linuxos::com::backend_domain_socket;
+static constexpr log_channel   const log_channel_default              = log_channel::syslog;
+static constexpr log_level_t   const log_level_default                = log_level_t::warning;
+static constexpr tracer        const tracer_default                   = tracer::none;
+static constexpr uint32_t      const trace_routes_default             = static_cast<uint32_t>(trace_route::none);
+static constexpr bool          const single_thread_mode_default       = false;
+static constexpr char          const ordernumber_default[]            = "N/A";
+static constexpr char          const firmware_version_default[]       = "N/A";
+static constexpr char          const asset_bundle_directory_default[] = "/var/www/device-assets";
+static constexpr char          const asset_bundle_base_default[]      = "/device-assets";
 
 //------------------------------------------------------------------------------
 // class implementation
@@ -95,9 +97,9 @@ arguments::arguments(int    argc,
 , log_level_m(log_level_default)
 , tracer_m(tracer_default)
 , trace_routes_m(trace_routes_default)
-, rest_api_base_path_m()
-, file_api_base_path_m()
-, doc_base_path_m()
+, rest_api_base_m()
+, file_api_base_m()
+, doc_base_m()
 , rest_api_socket_m(rest_api_socket_default)
 , file_api_socket_m(file_api_socket_default)
 , frontend_socket_m(frontend_socket_default)
@@ -106,16 +108,20 @@ arguments::arguments(int    argc,
 , single_thread_mode_m(single_thread_mode_default)
 , ordernumber_m(ordernumber_default)
 , firmware_version_m(firmware_version_default)
+, asset_bundle_directory_m(asset_bundle_directory_default)
+, asset_bundle_base_m(asset_bundle_base_default)
 {
     // Configure command line arguments
-    parser_m->add_argument('s', "rest-api-socket",     rest_api_socket_m,     "FCGI Socket path or name for REST-API.");
-    parser_m->add_argument('z', "file-api-socket",     file_api_socket_m,     "FCGI Socket path or name for File-API.");
-    parser_m->add_argument('w', "frontend-socket",     frontend_socket_m,     "Socket path or name for " SERVICE_NAME " frontend.");
-    parser_m->add_argument('q', "file-api-ipc-socket", file_api_ipc_socket_m, "Socket path or name for " SERVICE_NAME " file API.");
-    parser_m->add_argument('p', "backend-socket",      backend_socket_m,      "Socket path or name for " SERVICE_NAME " backend.");
-    parser_m->add_flag(    'u', "single-thread",       single_thread_mode_m,  "Run a single main thread only (experimental feature).");
-    parser_m->add_argument('o', "ordernumber",         ordernumber_m,         "Order number used to register the device/headstation in WDx.");
-    parser_m->add_argument('v', "firmware-version",    firmware_version_m,    "Firmware version used to register the device/headstation in WDx.");
+    parser_m->add_argument('s', "rest-api-socket",        rest_api_socket_m,        "FCGI Socket path or name for REST-API.");
+    parser_m->add_argument('z', "file-api-socket",        file_api_socket_m,        "FCGI Socket path or name for File-API.");
+    parser_m->add_argument('w', "frontend-socket",        frontend_socket_m,        "Socket path or name for " SERVICE_NAME " frontend.");
+    parser_m->add_argument('q', "file-api-ipc-socket",    file_api_ipc_socket_m,    "Socket path or name for " SERVICE_NAME " file API.");
+    parser_m->add_argument('p', "backend-socket",         backend_socket_m,         "Socket path or name for " SERVICE_NAME " backend.");
+    parser_m->add_flag(    'u', "single-thread",          single_thread_mode_m,     "Run a single main thread only (experimental feature).");
+    parser_m->add_argument('o', "ordernumber",            ordernumber_m,            "Order number used to register the device/headstation in WDx.");
+    parser_m->add_argument('v', "firmware-version",       firmware_version_m,       "Firmware version used to register the device/headstation in WDx.");
+    parser_m->add_argument('b', "asset-bundle-directory", asset_bundle_directory_m, "Directory path where asset bundle files are located.");
+    parser_m->add_argument('e', "asset-bundle-base",  asset_bundle_base_m,      "Base URL path for asset bundle files.");
 
     optparsing::arg_custom_func log_channel_converter = [log_channel = &log_channel_m] (optparsing::arg_option, std::string const &argument_text) mutable
                                                         { *log_channel = parse_log_channel("log-channel (c)", argument_text); };
@@ -146,9 +152,9 @@ arguments::arguments(int    argc,
                            "Trace route to activate for trace marks (option may used multiple times).",
                            TRACE_ROUTE_OPTIONS);
 
-    parser_m->add_argument('r', "rest-api-base", rest_api_base_path_m, "URL base path for the REST-API.");
-    parser_m->add_argument('f', "file-api-base", file_api_base_path_m, "URL base path for the File-API.");
-    parser_m->add_argument('d', "doc-base", doc_base_path_m, "URL base path where the online documentation is available.");
+    parser_m->add_argument('r', "rest-api-base", rest_api_base_m, "URL base path for the REST-API.");
+    parser_m->add_argument('f', "file-api-base", file_api_base_m, "URL base path for the File-API.");
+    parser_m->add_argument('d', "doc-base", doc_base_m, "URL base path where the online documentation is available.");
 
     // Configure help
     parser_m->set_help_title("===== " WAGO_TOOL_NAME " - A daemon for " SERVICE_NAME " =====");
@@ -220,19 +226,19 @@ uint32_t arguments::get_trace_routes()
     return trace_routes_m;
 }
 
-std::string arguments::get_rest_api_base_path()
+std::string arguments::get_rest_api_base()
 {
-    return rest_api_base_path_m;
+    return rest_api_base_m;
 }
 
-std::string arguments::get_file_api_base_path()
+std::string arguments::get_file_api_base()
 {
-    return file_api_base_path_m;
+    return file_api_base_m;
 }
 
-std::string arguments::get_doc_base_path()
+std::string arguments::get_doc_base()
 {
-    return doc_base_path_m;
+    return doc_base_m;
 }
 
 std::string arguments::get_rest_api_socket()
@@ -275,6 +281,16 @@ std::string arguments::get_firmware_version()
     return firmware_version_m;
 }
 
+std::string arguments::get_asset_bundle_directory()
+{
+    return asset_bundle_directory_m;
+}
+
+std::string arguments::get_asset_bundle_base()
+{
+    return asset_bundle_base_m;
+}
+
 void arguments::parse(int   argc,
                       char *argv[])
 {
@@ -283,27 +299,27 @@ void arguments::parse(int   argc,
 
 void arguments::validate()
 {
-    if(rest_api_base_path_m.empty() || rest_api_base_path_m.at(0) != '/' || (rest_api_base_path_m.length() < 2))
+    if(rest_api_base_m.empty() || rest_api_base_m.at(0) != '/' || (rest_api_base_m.length() < 2))
     {
-        rest_api_base_path_m = rest_api_base_path_default;
+        rest_api_base_m = rest_api_base_default;
         if(!is_help_requested())
         {
-            std::string const warn_message = "No valid base path for REST-API given, using default: " + rest_api_base_path_m;
+            std::string const warn_message = "No valid base path for REST-API given, using default: " + rest_api_base_m;
             std::cerr << "Warning: " << warn_message << std::endl;
         }
     }
-    if(file_api_base_path_m.empty() || file_api_base_path_m.at(0) != '/' || (file_api_base_path_m.length() < 2))
+    if(file_api_base_m.empty() || file_api_base_m.at(0) != '/' || (file_api_base_m.length() < 2))
     {
-        file_api_base_path_m = file_api_base_path_default;
+        file_api_base_m = file_api_base_default;
         if(!is_help_requested())
         {
-            std::string const warn_message = "No valid base path for file-API given, using default: " + file_api_base_path_m;
+            std::string const warn_message = "No valid base path for file-API given, using default: " + file_api_base_m;
             std::cerr << "Warning: " << warn_message << std::endl;
         }
     }
-    if(doc_base_path_m.empty())
+    if(doc_base_m.empty())
     {
-        doc_base_path_m = doc_base_path_default;
+        doc_base_m = doc_base_default;
         if(!is_help_requested())
         {
             std::string const info_message = "No doc path provided";

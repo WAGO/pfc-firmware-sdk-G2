@@ -21,6 +21,7 @@
 // include files
 //------------------------------------------------------------------------------
 #include <string>
+#include <cstdint>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions

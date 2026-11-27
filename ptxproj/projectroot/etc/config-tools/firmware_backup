@@ -280,11 +280,16 @@ if [ "$deviceMedium" = "$NETWORK" ]; then
     SetLastError "Firmware backup (1): Error while execution"
     ReportError $status "(download-dir)"
 
+  # allowlist: only plain path characters, no shell/sed metacharacters (this value gets reused e.g. by config_tftp)
+  elif [[ ! "$destinationDir" =~ ^[A-Za-z0-9/_.-]+$ ]]; then
+    status=$INVALID_PARAMETER
+    SetLastError "Invalid download directory"
+
   else
 
     # make sure, that directory is existing (if not, we try to create it oneself)
     if [ ! -d "$destinationDir" ]; then
-      mkdir -p $destinationDir
+      mkdir -p "$destinationDir"
     fi
 
     # already not existing? Can't do our work at all...
@@ -313,14 +318,14 @@ else
     # create the destination directory for mounting (p = make parent directory if not existing)
     destinationDir=${DEFAULTDESTDIR}
 
-    mkdir -p $destinationDir
+    mkdir -p "$destinationDir"
     if [ "$?" != 0 ]; then
       status=$SHELL_ERROR
       ReportError $status "(mkdir -p $destinationDir)"
       SetLastError "Firmware backup (2): Error while execution"
     else
 
-      DoMount /dev/$destinationPartition $destinationDir
+      DoMount /dev/$destinationPartition "$destinationDir"
       status=$?
     fi
   fi

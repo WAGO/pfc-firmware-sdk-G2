@@ -86,7 +86,27 @@ set_hwclock_to_builddate()
     return $result
 
 }
- 
+
+# Function to set system time from RTC
+#
+# Return: 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+hctosys()
+{
+    hwclock -us
+}
+
+# Function to create the /dev/rtc symlink
+#
+# Return: 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+create_rtc_link()
+{
+    if ! test -e /dev/rtc; then
+        ln -s /dev/rtc0 /dev/rtc
+    fi 
+}
+
 # Function to check RTC status.
 #
 # Return: 0 on success, unequal to 0 otherwise
@@ -109,6 +129,8 @@ check_rtc()
           echo "RTC ok: $hwclock_datestring"
        fi
     fi
+    hctosys
+    create_rtc_link
     return $result
 }
 

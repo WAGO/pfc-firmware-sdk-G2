@@ -49,6 +49,7 @@ using testing::Return;
 using testing::AnyNumber;
 using testing::WithArgs;
 using testing::Invoke;
+using testing::AtLeast;
 
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
@@ -87,6 +88,9 @@ TEST_F(parameter_service_backend_proxy_fixture, construct_delete)
     EXPECT_CALL(filesystem_mock, is_socket_existing(::testing::StrEq(socket_path)))
         .Times(1)
         .WillRepeatedly(Return(true));
+    EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, FD_CLOEXEC))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(0));
     parameter_service_backend_proxy proxy("Unit test", socket_path);
 }
 
@@ -95,6 +99,9 @@ TEST_F(parameter_service_backend_proxy_fixture, backend_provider)
     EXPECT_CALL(filesystem_mock, is_socket_existing(::testing::StrEq(socket_path)))
         .Times(1)
         .WillRepeatedly(Return(true));
+    EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, FD_CLOEXEC))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(0));
     parameter_service_backend_proxy  proxy("Unit test", socket_path);
     parameter_service_backend_i     &backend = proxy.get_backend();
     EXPECT_NE(nullptr, &backend);
@@ -105,6 +112,9 @@ TEST_F(parameter_service_backend_proxy_fixture, notification_manager_provider)
     EXPECT_CALL(filesystem_mock, is_socket_existing(::testing::StrEq(socket_path)))
         .Times(1)
         .WillRepeatedly(Return(true));
+    EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, FD_CLOEXEC))
+        .Times(AtLeast(1))
+        .WillRepeatedly(Return(0));
     parameter_service_backend_proxy  proxy("Unit test", socket_path);
     backend_notification_manager_i  &manager = proxy.get_notification_manager();
     ASSERT_NE(nullptr, &manager);

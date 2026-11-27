@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -330,7 +330,8 @@ void device_description_loader::process_description()
         {
             continue;
         }
-        if(cls->is_dynamic) {
+        if(cls->is_dynamic)
+        {
             append(cls->resolved_overrides, m_description.overrides);
             apply_overrides(cls.get());
         }
@@ -362,7 +363,17 @@ void device_description_loader::process_description()
                                       "" + cls.base_path + "/" + std::to_string(class_instance.id) + " "
                                       "(" + class_instance.classes.at(0) + ")");
             append(cls.resolved_overrides, class_instance.overrides);
-            apply_overrides(&cls, true);
+            for(auto &inst_ovr : class_instance.overrides)
+            {
+                if(apply_override(*inst_ovr, cls.resolved_parameter_definitions))
+                {
+                    wc_log(log_level_t::info, "Attribute overriden for ID " + std::to_string(inst_ovr->definition_id));
+                }
+                else
+                {
+                    wc_log(log_level_t::warning, "Failed to override attribute for ID " + std::to_string(inst_ovr->definition_id));
+                }
+            }
         }
         model_resolver::prepare_attributes(cls.resolved_parameter_definitions, m_device_model);
         instantiate(cls, new_instance.id, m_description.values); // will ignore duplicates
@@ -397,6 +408,10 @@ void device_description_loader::process_description()
         
         if(!dynamic)
         {
+            if(cls->is_dynamic) // dynamic class with static instance
+            {
+                cls->instantiations_parameter->writeable = false;
+            }
             if(base_path_done)
             {
                 continue;
@@ -416,7 +431,7 @@ void device_description_loader::process_description()
             value_declaration val;
             find_value_declaration(m_description.values, parameter_instance_id(cls->instantiations_parameter->id,0), val);
             // instantiate placeholder parameter_instances for each dynamic class, with the fake instance_id
-            instantiate(*cls, DYNAMIC_PLACEHOLDER_INSTANCE_ID, {}, val.status_unavailable_if_not_provided);
+            instantiate(*cls, dynamic_placeholder_instance_id, {}, val.status_unavailable_if_not_provided);
             if(base_path_done)
             {
                 continue;
@@ -429,17 +444,13 @@ void device_description_loader::process_description()
     // TODO: local ParameterDefinitions
 }
 
-void device_description_loader::apply_overrides(parameter_definition_owner* base, bool warn)
+void device_description_loader::apply_overrides(parameter_definition_owner* base)
 {
     for(auto &override : base->resolved_overrides)
     {
         if(apply_override(*override, base->resolved_parameter_definitions))
         {
             wc_log(log_level_t::info, "Attribute overriden for ID " + std::to_string(override->definition_id));
-        }
-        else if(warn)
-        {
-            wc_log(log_level_t::warning, "Failed to override attribute for ID " + std::to_string(override->definition_id));
         }
     }
 }

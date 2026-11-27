@@ -78,6 +78,7 @@ PAM_AUTOCONF := \
 #
 # Linux-PAM modules WITHOUT any (default) configuration files
 #
+PAM_MODULES-$(PTXCONF_PAM_PAM_ACCESS)     += pam_access.so
 PAM_MODULES-$(PTXCONF_PAM_PAM_DEBUG)      += pam_debug.so
 PAM_MODULES-$(PTXCONF_PAM_PAM_DENY)       += pam_deny.so
 PAM_MODULES-$(PTXCONF_PAM_PAM_ECHO)       += pam_echo.so
@@ -106,7 +107,6 @@ PAM_MODULES-$(PTXCONF_PAM_PAM_USERDB)     += pam_userdb.so
 PAM_MODULES-$(PTXCONF_PAM_PAM_WARN)       += pam_warn.so
 PAM_MODULES-$(PTXCONF_PAM_PAM_WHEEL)      += pam_wheel.so
 PAM_MODULES-$(PTXCONF_PAM_PAM_XAUTH)      += pam_xauth.so
-PAM_MODULES-$(PTXCONF_PAM_PAM_FAILLOCK)   += pam_faillock.so
 
 $(STATEDIR)/pam.targetinstall:
 	@$(call targetinfo)
@@ -150,10 +150,6 @@ $(STATEDIR)/pam.targetinstall:
 	#
 	# install modules and file(s) (i.e. scripts and helper binaries):
 	#
-ifdef PTXCONF_PAM_PAM_ACCESS
-	@$(call install_copy, pam, 0, 0, 0755, -, /usr/lib/security/pam_access.so)
-endif
-
 ifdef PTXCONF_PAM_PAM_ENV
 	@$(call install_copy, pam, 0, 0, 0755, -, /usr/lib/security/pam_env.so)
 	@$(call install_alternative, pam, 0, 0, 0644, /etc/security/pam_env.conf)
@@ -207,6 +203,10 @@ ifdef PTXCONF_PAM_PAM_UNIX
 	@$(call install_copy, pam, 0, 42, 4750, -, /sbin/unix_update)
 endif
 
+ifdef PTXCONF_PAM_PAM_FAILLOCK
+	@$(call install_copy, pam, 0, 0, 0755, -, /usr/lib/security/pam_faillock.so)
+	@$(call install_copy, pam, 0, 0, 0750, -, /sbin/faillock)
+endif
 	#
 	# all other modules without additional files to *.so
 	#

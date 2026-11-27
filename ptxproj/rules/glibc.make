@@ -153,8 +153,11 @@ ifdef PTXCONF_GLIBC_GETENT
 endif
 
 ifdef PTXCONF_GLIBC_LDCONFIG
-	@$(call install_copy, glibc, 0, 0, 0755, \
-	    $(PTXDIST_SYSROOT_TOOLCHAIN)/sbin/ldconfig, /usr/sbin/ldconfig)
+ifneq ($(wildcard $(PTXDIST_SYSROOT_TOOLCHAIN)/usr/sbin/ldconfig),)
+	@$(call install_copy, glibc, 0, 0, 0755, $(PTXDIST_SYSROOT_TOOLCHAIN)/usr/sbin/ldconfig, /usr/sbin/ldconfig)
+else
+	@$(call install_copy, glibc, 0, 0, 0755, $(PTXDIST_SYSROOT_TOOLCHAIN)/sbin/ldconfig, /usr/sbin/ldconfig)
+endif
 	@$(call install_alternative, glibc, 0, 0, 0644, /etc/ld.so.conf)
 	@$(call install_copy, glibc, 0, 0, 0755, /etc/ld.so.conf.d)
 endif
@@ -181,6 +184,10 @@ endif
 ifdef PTXCONF_LOCALES
 	@$(call install_copy_toolchain_usr, glibc, share/locale/locale.alias)
 endif
+
+	@$(call install_copy, glibc, 0, 0, 0644, \
+		$(PTXDIST_WORKSPACE)/projectroot/usr/share/licenses/license.glibc_$(PTXCONF_GLIBC_VERSION).txt, \
+		/usr/share/licenses/oss/license.glibc_$(PTXCONF_GLIBC_VERSION).txt)
 
 # Zonefiles are BROKEN
 # 	@$(call install_copy, glibc, 0, 0, 0755, /usr/share/zoneinfo)

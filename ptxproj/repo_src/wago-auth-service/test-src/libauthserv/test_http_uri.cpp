@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -34,6 +34,7 @@
 // include files
 //------------------------------------------------------------------------------
 #include "wago/authserv/http/uri.hpp"
+#include <wago/tsr.hpp>
 
 #include <gtest/gtest.h>
 
@@ -125,12 +126,20 @@ TEST(http_uri, parse_query_empty)
     EXPECT_EQ(0,       parsed_query.size());
 }
 
-TEST(http_uri, parse_query_keeps_encoding)
+TEST(http_uri, parse_query_value_keeps_encoding)
 {
+    wago::test::tsr::build_tsr("74ffe276-63de-40d9-9b2d-b16cb991ab6d")
+        .set_objective("Tests that URL-encoded values in query parameters are preserved.")
+        .set_description(
+            "- Parse a query string containing URL-encoded characters\n"
+            "- Verify that the encoded values are kept as-is and not decoded")
+        .link_item("YBP-821")
+        .apply(DISABLE_TSR_OUTPUT);
+
     auto parsed_query = uri::parse_query("test=%20query%3F%26&para%20meters");
     EXPECT_EQ(2,                parsed_query.size());
     EXPECT_EQ("%20query%3F%26", parsed_query.at("test"));
-    EXPECT_EQ("",               parsed_query.at("para%20meters"));
+    EXPECT_EQ("",               parsed_query.at("para meters"));
 }
 
 

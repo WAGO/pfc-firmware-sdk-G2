@@ -99,7 +99,9 @@ Status BackupRestore::Restore(const ::std::string &file_path, ::std::string &bac
     if (!boost::conversion::try_lexical_convert(stored_version, version)) {
       version = 0;
       backup_network_data = "";
-      status.Set(StatusCode::BACKUP_VERSION, ::std::to_string(version), stored_version);
+      /* PersistenceExecutor replaces this status before it leaves the daemon, so the value read
+       * from the file stays available for the local log without being disclosed to the caller. */
+      status.Set(StatusCode::BACKUP_VERSION, ::std::to_string(version), ::std::move(stored_version));
     }
   }
 

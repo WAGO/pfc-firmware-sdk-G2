@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,9 +14,12 @@
 ///
 ///  \author   PEn:  WAGO GmbH & Co. KG
 ///  \author   MaHe: WAGO GmbH & Co. KG
+///  \author   MaWi: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "utils.hpp"
 #include "call_core_frontend.hpp"
@@ -25,6 +28,12 @@
 
 #include <wc/log.h>
 
+#include <algorithm>
+#include <iterator>
+
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -35,6 +44,12 @@ constexpr char const * const kbus_related_feature = "LocalbusMasterKBus";
 // FIXME: The RLB has been removed from the WDM 1.0.0 finally.
 //        As a workaround, we'll add the API test feature as marker for a RLB test collection.
 constexpr char const * const rlb_related_feature  = "APITest";
+
+future<std::vector<std::vector<std::string>>> get_subdevice_collection_names_for_devices(wago::wdx::wda::rest::frontend_i &core_frontend, std::vector<wdx::device_response> device_responses);
+// Note: The flag 'throw_on_error' should only be used for single device retrieval (e.g. in get_device),
+// for multiple device retrieval (e.g. get_all_devices) errors for individual devices should be ignored.
+future<std::vector<std::vector<std::string>>> get_subdevice_collection_names_for_devices(wago::wdx::wda::rest::frontend_i &core_frontend, std::vector<wdx::device_id> device_ids, bool throw_on_error = false);
+future<std::vector<std::string>> get_subdevice_collection_names(wago::wdx::wda::rest::frontend_i &core_frontend, wdx::device_id device_id);
 }
 
 future<unique_ptr<response_i>> operation::get_all_devices(operation_i *operation, std::shared_ptr<request> req)
@@ -46,33 +61,69 @@ future<unique_ptr<response_i>> operation::get_all_devices(operation_i *operation
     unsigned page_offset;
     req->get_pagination_parameters(page_limit, page_offset);
 
-    auto core_response_handler = [
-            &serializer = req->get_serializer(),
-            base_path   = req->get_request_uri().get_path(),
-            query       = req->get_request_uri().get_query(),
-            doc_link    = req->get_doc_link(),
-            page_limit,
-            page_offset
+    auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_all_devices");
+    auto pending_core_response = operation->get_service_frontend().get_all_devices();
+    pending_core_response.set_notifier([
+        resp_promise,
+        &serializer = req->get_serializer(),
+        base_path   = req->get_request_uri().get_path(),
+        query       = req->get_request_uri().get_query(),
+        doc_link    = req->get_doc_link(),
+        page_limit,
+        page_offset,
+        &core_frontend = operation->get_service_frontend()
     ] (wdx::device_collection_response && collection_response) {
-
-        vector<device_resource> all_devices;
-        for(auto const &core_device : collection_response.devices)
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_all_devices");
+        auto collection_future = get_subdevice_collection_names_for_devices(core_frontend, collection_response.devices);
+        collection_future.set_exception_notifier([resp_promise](auto &&e)
         {
-            all_devices.push_back(device_resource(core_device, {}, {
-                {"self", base_path + "/" + wda_ipc::to_string(core_device.id)}
-            }));
-        }
-
-        // Create document
-        vector<device_resource> devices = apply_paging(all_devices, page_limit, page_offset);
-        device_collection_document device_topology(base_path, query, {{"doc", doc_link}}, std::move(devices), page_offset, page_limit, all_devices.size());
-        unique_ptr<response_i> resp = std::make_unique<response<device_collection_document>>(http_status_code::ok, serializer, std::move(device_topology));
-        return resp;
-    };
-
-    return CALL_CORE_FRONTEND(operation->get_service_frontend(),
-                              get_all_devices,
-                              std::move(core_response_handler));
+            resp_promise->set_exception(e);
+        });
+        collection_future.set_notifier([&serializer,
+                                         base_path,
+                                         query ,
+                                         doc_link,
+                                         resp_promise,
+                                         page_limit,
+                                         page_offset,
+                                         &devices = collection_response.devices](std::vector<std::vector<std::string>> collection_names_for_devices){
+            WC_ASSERT(collection_names_for_devices.size() == devices.size());
+            vector<device_resource> all_devices;
+            for(std::size_t i = 0; i < devices.size(); ++i)
+            {
+                auto const &core_device = devices[i];
+                std::map<string, basic_relationship> relationships;
+                if(!collection_names_for_devices[i].empty())
+                {
+                    relationships.emplace("subdevices", basic_relationship({
+                        {"related", base_path + "/" + wda_ipc::to_string(core_device.id) + "/subdevices"}
+                    }));
+                }
+                all_devices.push_back(device_resource(core_device, relationships, {
+                    {"self", base_path + "/" + wda_ipc::to_string(core_device.id)}
+                }));
+            }
+ 
+            // Create document
+            vector<device_resource> paged_devices = apply_paging(all_devices, page_limit, page_offset);
+            if(all_devices.size() > std::numeric_limits<unsigned>::max())
+            {
+                const char* error_msg = "Internal error: devices count exceeds supported range.";
+                WC_FAIL(error_msg);
+                throw http_exception(error_msg, http_status_code::internal_server_error);
+            }
+            unsigned total_devices = static_cast<unsigned>(all_devices.size());
+            device_collection_document device_topology(base_path, query, {{"doc", doc_link}}, std::move(paged_devices), page_offset, page_limit, total_devices);
+            unique_ptr<response_i> resp = std::make_unique<response<device_collection_document>>(http_status_code::ok, serializer, std::move(device_topology));
+            resp_promise->set_value(std::move(resp));
+        });
+    });
+    pending_core_response.set_exception_notifier([resp_promise](auto e) {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_all_devices");
+        resp_promise->set_exception(e);
+    });
+    return resp_promise->get_future();
 }
 
 future<unique_ptr<response_i>> operation::get_device(operation_i *operation, std::shared_ptr<request> req)
@@ -108,24 +159,59 @@ future<unique_ptr<response_i>> operation::get_device(operation_i *operation, std
         throw core_exception(error);
     }
 
-    auto core_response_handler = [
-            &serializer = req->get_serializer(),
-            base_path   = req->get_request_uri().get_path(),
-            query       = req->get_request_uri().get_query(),
-            doc_link    = req->get_doc_link(),
-            device
-    ] (wdx::device_response && device_resp) {
-        verify_core_response(device_resp, device);
-        // Create document
-        device_document document(base_path, query, {{"doc", doc_link}}, device_resource(device_resp));
-        std::unique_ptr<response_i> resp = std::make_unique<response<device_document>>(http_status_code::ok, serializer, std::move(document));
-        return resp;
-    };
+    auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_device");
+    auto pending_core_response = operation->get_service_frontend().get_device(device);
+    pending_core_response.set_notifier([resp_promise,
+                                        &serializer = req->get_serializer(),
+                                        base_path   = req->get_request_uri().get_path(),
+                                        query       = req->get_request_uri().get_query(),
+                                        doc_link    = req->get_doc_link(),
+                                        device,
+                                        &core_frontend = operation->get_service_frontend()
+                                    ]
+                                       (auto && core_response) {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_device");
+        try
+        {
+            verify_core_response(core_response, device);
 
-    return CALL_CORE_FRONTEND(operation->get_service_frontend(),
-                              get_device,
-                              std::move(core_response_handler),
-                              device);
+            auto collection_future = get_subdevice_collection_names(core_frontend, device);
+            collection_future.set_exception_notifier([resp_promise](auto &&e)
+            {
+                resp_promise->set_exception(e);
+            });
+            collection_future.set_notifier([&serializer,
+                                              base_path,
+                                              query ,
+                                              doc_link,
+                                              resp_promise,
+                                              core_response](std::vector<std::string> collection_names){
+                device_resource core_device_resource(core_response);
+                if(!collection_names.empty())
+                {
+                    core_device_resource = device_resource(core_response, {
+                        {"subdevices", basic_relationship({
+                                {"related", base_path + "/subdevices"}
+                        })}
+                    });
+                }
+                // Create document
+                device_document document(base_path, query, {{"doc", doc_link}}, std::move(core_device_resource));
+                std::unique_ptr<response_i> resp = std::make_unique<response<device_document>>(http_status_code::ok, serializer, std::move(document));
+                resp_promise->set_value(std::move(resp));
+            });
+        }
+        catch(...)
+        {
+            resp_promise->set_exception(std::current_exception());
+        }
+    });
+    pending_core_response.set_exception_notifier([resp_promise](auto e) {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_device");
+        resp_promise->set_exception(e);
+    });
+    return resp_promise->get_future();
 }
 
 future<unique_ptr<response_i>> operation::get_subdevices_object(operation_i *operation, std::shared_ptr<request> req)
@@ -150,67 +236,61 @@ future<unique_ptr<response_i>> operation::get_subdevices_object(operation_i *ope
 
     auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
 
-    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_features");
-    auto collection_future = operation->get_service_frontend().get_features({device_path});
+    auto collection_future = get_subdevice_collection_names(operation->get_service_frontend(), device);
+    collection_future.set_exception_notifier([resp_promise, device_path](auto &&e)
+    {
+        try {
+            std::rethrow_exception(e);
+        } catch(core_exception const &ce) {
+            auto rewrapped = core_exception(core_error(ce.get_core_status_code(), "", 0,
+                "subdevices", "", true, "device", device_path));
+            resp_promise->set_exception(std::make_exception_ptr(rewrapped));
+        } catch(...) {
+            resp_promise->set_exception(e);
+        }
+    });
     collection_future.set_notifier([&serializer = req->get_serializer(),
                                       base_path  = req->get_request_uri().get_path(),
                                       query      = req->get_request_uri().get_query(),
                                       doc_link   = req->get_doc_link(),
                                       device,
                                       device_path,
-                                      resp_promise](std::vector<wdx::feature_list_response> feature_lists){
-        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_features");
-
-        WC_ASSERT(feature_lists.size() == 1); // we requested features for exactly one device
-
-        if(feature_lists.at(0).has_error())
+                                      resp_promise](std::vector<std::string> collection_names){
+        try
         {
-            throw core_exception(core_error(feature_lists.at(0).status, "", 0,
-                                            "subdevices", "", true, "device", device_path));
-        }
-
-        std::vector<std::string> device_collections;
-        for(auto const & feature : feature_lists.at(0).features)
-        {
-            std::string feature_name = feature.name;
-
-            if(feature_name == kbus_related_feature)
+            auto device_id_str = wda_ipc::to_string(device);
+            if( collection_names.empty())
             {
-                device_collections.emplace_back("kbus");
+                // Check for valid device to serve best matching error response
+                http_exception exception("Device with ID \"" + device_id_str + "\" has no subdevices.", http_status_code::not_found);
+                resp_promise->set_exception(std::make_exception_ptr(exception));
             }
-            else if(feature_name == rlb_related_feature)
+            else
             {
-                device_collections.emplace_back("rlb");
-            }
-        }
-        auto device_id_str = wda_ipc::to_string(device);
-        if( device_collections.empty() )
-        {
-            // Check for valid device to serve best matching error response
-            http_exception exception("Device with ID \"" + device_id_str + "\" has no subdevices.", http_status_code::not_found);
-            resp_promise->set_exception(std::make_exception_ptr(exception));
-        }
-        else
-        {
-            std::map<std::string, basic_relationship> collection_relationships;
-            for(auto const & deviceCollectionName : device_collections)
-            {
-                collection_relationships.insert(
-                    {deviceCollectionName, basic_relationship({
-                        {"related", base_path + "/" + deviceCollectionName}
-                    })}
-                );
-            }
-            // need to provide self link
-            std::map<std::string, std::string> data_links = {
-                {"self", "/wda/devices/" + device_id_str + "/subdevices"}
-            };
-            generic_resource subdevices_resource("subdevices", device_id_str, nullptr, collection_relationships, data_links);
+                std::map<std::string, basic_relationship> collection_relationships;
+                for(auto const & deviceCollectionName : collection_names)
+                {
+                    collection_relationships.insert(
+                        {deviceCollectionName, basic_relationship({
+                            {"related", base_path + "/" + deviceCollectionName}
+                        })}
+                    );
+                }
+                // need to provide self link
+                std::map<std::string, std::string> data_links = {
+                    {"self", "/wda/devices/" + device_id_str + "/subdevices"}
+                };
+                generic_resource subdevices_resource("subdevices", device_id_str, nullptr, collection_relationships, data_links);
 
-            // Create document
-            generic_document document(base_path, query, {{"doc", doc_link}}, std::move(subdevices_resource));
-            std::unique_ptr<response_i> resp = std::make_unique<response<generic_document>>(http_status_code::ok, serializer, std::move(document));
-            resp_promise->set_value(std::move(resp));
+                // Create document
+                generic_document document(base_path, query, {{"doc", doc_link}}, std::move(subdevices_resource));
+                std::unique_ptr<response_i> resp = std::make_unique<response<generic_document>>(http_status_code::ok, serializer, std::move(document));
+                resp_promise->set_value(std::move(resp));
+            }
+        }
+        catch(...)
+        {
+            resp_promise->set_exception(std::current_exception());
         }
     });
 
@@ -254,24 +334,19 @@ future<unique_ptr<response_i>> operation::get_subdevices_by_collection_name(oper
 
     auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
 
-    std::string needed_feature;
-    // FIXME: Convert function needed (device_collection_id_t)
-    // TODO: check if numerical values have to be functional
-    if(collection_name == "kbus" || collection_name == "1")
+    auto collection_future = get_subdevice_collection_names(operation->get_service_frontend(), device);
+    collection_future.set_exception_notifier([resp_promise, collection_name, device_path](auto &&e)
     {
-        needed_feature = kbus_related_feature;
-    }
-    else if(collection_name == "rlb" || collection_name == "2")
-    {
-        needed_feature = rlb_related_feature;
-    }
-    else
-    {
-        needed_feature = "";
-    }
-
-    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_features");
-    auto collection_future = operation->get_service_frontend().get_features({device_path});
+        try {
+            std::rethrow_exception(e);
+        } catch(core_exception const &ce) {
+            auto rewrapped = core_exception(core_error(ce.get_core_status_code(), "", 0,
+                "device collection", collection_name, true, "device", device_path));
+            resp_promise->set_exception(std::make_exception_ptr(rewrapped));
+        } catch(...) {
+            resp_promise->set_exception(e);
+        }
+    });
     collection_future.set_notifier([ resp_promise,
                                     &core_frontend=operation->get_service_frontend(),
                                     &serializer=req->get_serializer(),
@@ -283,76 +358,70 @@ future<unique_ptr<response_i>> operation::get_subdevices_by_collection_name(oper
                                       device_path,
                                       device,
                                       page_limit,
-                                      page_offset,
-                                      needed_feature ](std::vector<wdx::feature_list_response> feature_lists){
-        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_features");
-
-        WC_ASSERT(feature_lists.size() == 1); // we requested features for exactly one device
-
-        // If device is not found or any other error occurs, the collection cannot exist.
-        if(feature_lists.at(0).has_error())
+                                      page_offset](std::vector<std::string> collection_names){
+        try
         {
-            throw core_exception(core_error(feature_lists.at(0).status, "", 0,
-                                            "device collection", collection_name, true, "device", device_path));
-        }
-
-        bool collection_available = false;
-        for(auto const &feature :feature_lists.at(0).features)
-        {
-            std::string feature_name = feature.name;
-
-            if( !needed_feature.empty() && (feature_name == needed_feature) )
+            bool collection_available = std::find(collection_names.begin(), collection_names.end(), collection_name) != collection_names.end();
+            if( !collection_available )
             {
-                collection_available = true;
-                break;
+                auto collection_exception = core_exception(core_error(core_status_code::unknown_device_collection, "", 0,
+                                                                        "device collection", collection_name, true,
+                                                                        "device", device_path));
+                resp_promise->set_exception(std::make_exception_ptr(collection_exception));
+            }
+            else
+            {
+                auto core_response_handler = [
+                        &serializer,
+                        base_path,
+                        query,
+                        doc_link,
+                        page_limit,
+                        page_offset,
+                        device
+                ] (wdx::device_collection_response && collection_response) {
+                    verify_core_response(collection_response, device);
+
+                    vector<device_resource> all_devices;
+                    // Note: In practice, we don't have nested subdevices (bus modules with subordinate devices),
+                    // so we don't need to recursively check if each device has subdevices.
+                    for(auto const &core_device : collection_response.devices)
+                    {
+                        all_devices.push_back(device_resource(core_device, {}, {
+                            {"self", "/wda/devices/" + wda_ipc::to_string(core_device.id)}
+                        }));
+                    }
+
+                    // Create document
+                    vector<device_resource> paged_devices = apply_paging(all_devices, page_limit, page_offset);
+                    if(all_devices.size() > std::numeric_limits<unsigned>::max())
+                    {
+                        const char* error_msg = "Internal error: devices count exceeds supported range.";
+                        WC_FAIL(error_msg);
+                        throw http_exception(error_msg, http_status_code::internal_server_error);
+                    }
+                    unsigned total_devices = static_cast<unsigned>(all_devices.size());
+                    device_collection_document device_topology(base_path, query, {{ "doc", doc_link }}, std::move(paged_devices), page_offset, page_limit, total_devices);
+                    std::unique_ptr<response_i> resp = std::make_unique<response<device_collection_document>>(http_status_code::ok, serializer, std::move(device_topology));
+                    return resp;
+                };
+
+                auto get_subdevices = CALL_CORE_FRONTEND(core_frontend,
+                                                         get_subdevices_by_collection_name,
+                                                         std::move(core_response_handler),
+                                                         collection_name);
+
+                get_subdevices.set_notifier([resp_promise] (unique_ptr<response_i> &&resp) {
+                    resp_promise->set_value(std::move(resp));
+                });
+                get_subdevices.set_exception_notifier([resp_promise] (auto e) {
+                    resp_promise->set_exception(e);
+                });
             }
         }
-        if( !collection_available )
+        catch(...)
         {
-            auto collection_exception = core_exception(core_error(core_status_code::unknown_device_collection, "", 0,
-                                                                    "device collection", collection_name, true,
-                                                                    "device", device_path));
-            resp_promise->set_exception(std::make_exception_ptr(collection_exception));
-        }
-        else
-        {
-            auto core_response_handler = [
-                    &serializer,
-                    base_path,
-                    query,
-                    doc_link,
-                    page_limit,
-                    page_offset,
-                    device
-            ] (wdx::device_collection_response && collection_response) {
-                verify_core_response(collection_response, device);
-
-                vector<device_resource> all_devices;
-                for(auto const &core_device : collection_response.devices)
-                {
-                    all_devices.push_back(device_resource(core_device, {}, {
-                        {"self", "/wda/devices/" + wda_ipc::to_string(core_device.id)}
-                    }));
-                }
-
-                // Create document
-                vector<device_resource> devices = apply_paging(all_devices, page_limit, page_offset);
-                device_collection_document device_topology(base_path, query, {{ "doc", doc_link }}, std::move(devices), page_offset, page_limit, all_devices.size());
-                std::unique_ptr<response_i> resp = std::make_unique<response<device_collection_document>>(http_status_code::ok, serializer, std::move(device_topology));
-                return resp;
-            };
-
-            auto get_subdevices = CALL_CORE_FRONTEND(core_frontend,
-                                                      get_subdevices_by_collection_name,
-                                                      std::move(core_response_handler),
-                                                      collection_name);
-
-            get_subdevices.set_notifier([resp_promise] (unique_ptr<response_i> &&resp) {
-                resp_promise->set_value(std::move(resp));
-            });
-            get_subdevices.set_exception_notifier([resp_promise] (auto e) {
-                resp_promise->set_exception(e);
-            });
+            resp_promise->set_exception(std::current_exception());
         }
     });
 
@@ -367,6 +436,88 @@ future<unique_ptr<response_i>> operation::redirect_headstation(operation_i *, st
                                                        req->get_request_uri().as_string(),
                                                        short_headstation, short_headstation_target);
     return resolved_future(std::move(resp));
+}
+
+namespace {
+future<std::vector<std::vector<std::string>>> get_subdevice_collection_names_for_devices(wago::wdx::wda::rest::frontend_i &core_frontend, std::vector<wdx::device_response> device_responses)
+{
+    std::vector<wdx::device_id> devices;
+    std::transform(device_responses.begin(), device_responses.end(), std::back_inserter(devices), [](const wdx::device_response &response){
+        return response.id;
+    });
+    return get_subdevice_collection_names_for_devices(core_frontend, devices);
+}
+future<std::vector<std::vector<std::string>>> get_subdevice_collection_names_for_devices(wago::wdx::wda::rest::frontend_i &core_frontend, std::vector<wdx::device_id> device_ids, bool throw_on_error)
+{
+    auto resp_promise = std::make_shared<promise<std::vector<std::vector<std::string>>>>();
+
+    std::vector<std::string> devices;
+    std::transform(device_ids.begin(), device_ids.end(), std::back_inserter(devices), [](const wdx::device_id &id){
+        return wda_ipc::to_string(id);
+    });
+
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_features");
+    auto subdevice_collections_future = core_frontend.get_features(devices);
+    subdevice_collections_future.set_notifier([resp_promise, device_ids, throw_on_error](std::vector<wdx::feature_list_response> feature_lists){
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_features");
+        WC_ASSERT(feature_lists.size() == device_ids.size()); // we requested features for exactly the number of devices
+
+        std::vector<std::vector<std::string>> device_collections_for_features;
+        for(std::size_t i = 0; i < feature_lists.size(); ++i)
+        {
+            auto const & feature_list = feature_lists[i];
+            if(throw_on_error && feature_list.has_error())
+            {
+                resp_promise->set_exception(std::make_exception_ptr(
+                    core_exception(core_error(feature_list, device_ids[i]))));
+                return;
+            }
+            std::vector<std::string> device_collections;
+            for(auto const & feature : feature_list.features)
+            {
+                std::string feature_name = feature.name;
+                if(feature_name == kbus_related_feature)
+                {
+                    device_collections.emplace_back("kbus");
+                }
+                else if(feature_name == rlb_related_feature)
+                {
+                    device_collections.emplace_back("rlb");
+                }
+            }
+            device_collections_for_features.emplace_back(std::move(device_collections));
+        }
+        resp_promise->set_value(std::move(device_collections_for_features));
+    });
+
+    subdevice_collections_future.set_exception_notifier([resp_promise](auto &&e)
+    {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_features");
+        resp_promise->set_exception(e);
+    });
+
+    return resp_promise->get_future();
+}
+
+future<std::vector<std::string>> get_subdevice_collection_names(wago::wdx::wda::rest::frontend_i &core_frontend, wdx::device_id device_id)
+{
+    auto resp_promise = std::make_shared<promise<std::vector<std::string>>>();
+
+    bool throw_on_error = true; // for single device retrieval
+    auto subdevice_collections_future = get_subdevice_collection_names_for_devices(core_frontend, {device_id}, throw_on_error);
+    subdevice_collections_future.set_notifier([resp_promise](std::vector<std::vector<std::string>> device_collection_lists){
+        WC_ASSERT(device_collection_lists.size() == 1); // we requested features for exactly one device
+        std::vector<std::string> device_collections = std::move(device_collection_lists.front());
+        resp_promise->set_value(std::move(device_collections));
+    });
+
+    subdevice_collections_future.set_exception_notifier([resp_promise](auto &&e)
+    {
+        resp_promise->set_exception(e);
+    });
+
+    return resp_promise->get_future();
+}
 }
 
 } // Namespace rest

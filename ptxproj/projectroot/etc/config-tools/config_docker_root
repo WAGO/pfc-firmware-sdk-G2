@@ -49,7 +49,9 @@ fi
 DOCKER_DAEMON=dockerd
 DOCKER_START_SCRIPT=S99_docker
 
+DOCKER_HOME=/home/wago-docker
 DOCKER_DATA=/home/docker
+DOCKER_LOCK=/var/lock/config_docker.lock
 
 EBT_CONFIG='/etc/firewall/ebtables/ebwlist.xml'
 DOCKER_MAC='02:42:00:00:00:00'
@@ -68,20 +70,32 @@ checkBootDevice() {
 }
 
 install() {
+    :
+}
 
-    STATUS=$(/etc/config-tools/get_docker_config activation-status)
-    if [[ $STATUS != "inactive" ]]; then
-    		SetLastError "internal error"
-        status=$INTERNAL_ERROR
-    fi 
+removePath() {
+    local path="$1"
+    local attempt
+
+    for attempt in 1 2 3; do
+        rm -rf "$path"
+        [ -e "$path" ] || return 0
+        sync
+        sleep 1
+    done
+
+    SetLastError "Failed to remove $path"
+    return 1
 }
 
 remove() {
-    STATUS=$(/etc/config-tools/get_docker_config activation-status)
-    if [[ $STATUS == "active" ]]; then
-    		deactivate
+    deactivate
+    if [ -f /etc/rc.d/S99_docker_activate ]; then
+        mv /etc/rc.d/S99_docker_activate /etc/rc.d/disabled/
     fi
-    rm -rf $DOCKER_DATA
+    removePath "$DOCKER_HOME"
+    removePath "$DOCKER_DATA"
+    sync
 }
 
 activate() {
@@ -105,8 +119,9 @@ activate() {
 
     STATUS=$(/etc/config-tools/get_docker_config activation-status)
     START_TIME=$(date +%s)
+    NOW_TIME=$START_TIME
 
-    while [[ "$STATUS" != "active" ]] && [ $(( NOW_TIME - START_TIME )) -lt 30 ]; do
+    while [[ "$STATUS" != "active" ]] && [ $(( NOW_TIME - START_TIME )) -lt 120 ]; do
       sleep 2
       STATUS=$(/etc/config-tools/get_docker_config activation-status)
       NOW_TIME=$(date +%s)
@@ -124,9 +139,12 @@ deactivate() {
         mv /etc/rc.d/$DOCKER_START_SCRIPT /etc/rc.d/disabled
     fi
     /etc/init.d/$DOCKER_DAEMON stop > /dev/null 2>&1
-    if pidof dockerd; then
+    if pidof dockerd > /dev/null 2>&1; then
         killall -9 dockerd
     fi
+    # containerd and its shims survive a plain dockerd kill by design and can
+    # keep docker's directories busy, so stop them explicitly.
+    killall -9 containerd-shim-runc-v2 containerd-shim containerd > /dev/null 2>&1 || true
 
     disable_docker_ebt_rule
 }
@@ -246,19 +264,31 @@ disable_docker_ebt_rule ()
 
 status=$SUCCESS
 
-checkBootDevice
+exec 9>"$DOCKER_LOCK" || {
+    SetLastError "Failed to open Docker configuration lock"
+    exit $INTERNAL_ERROR
+}
+flock --exclusive 9 || {
+    SetLastError "Failed to lock Docker configuration"
+    exit $INTERNAL_ERROR
+}
 
-if [ "$1" = "install" ]; then
+(
+  if [ "$1" = "install" ]; then
+    checkBootDevice
     install
-elif [ "$1" = "remove" ]; then
+  elif [ "$1" = "remove" ]; then
     remove
-elif [ "$1" = "activate" ]; then
+  elif [ "$1" = "activate" ]; then
+    checkBootDevice
     activate
-elif [ "$1" = "deactivate" ]; then
+  elif [ "$1" = "deactivate" ]; then
     deactivate
-else
+  else
     SetLastError "Invalid input parameter ($1)"
     status=$INVALID_PARAMETER
-fi
+  fi
 
-exit $status
+  exit $status
+) 9>&-
+exit $?

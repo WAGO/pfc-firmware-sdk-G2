@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2021-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,6 +28,7 @@
 ///  \brief    Test kernel tracer.
 ///
 ///  \author   PEn: WAGO GmbH & Co. KG
+///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------
@@ -38,6 +39,7 @@
 #include "mocks/mock_sal_ktrace.hpp"
 
 #include <gtest/gtest.h>
+#include <stdexcept>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -107,6 +109,33 @@ TEST_F(kernel_tracer_fixture, start_stop_when_passive)
     wago::wtrace::kernel_tracer tracer(true);
     tracer.start();
     tracer.stop();
+}
+
+class kernel_tracer_open_failure : public ::testing::Test
+{
+public:
+    mock_sal_ktrace ktrace;
+
+    void SetUp() override
+    {
+        ktrace.set_default_expectations();
+        EXPECT_CALL(ktrace, find_debug_fs())
+            .Times(1)
+            .WillOnce(Return("/some/directory"));
+        EXPECT_CALL(ktrace, open(::testing::_, O_WRONLY))
+            .Times(::testing::AnyNumber())
+            .WillRepeatedly(Return(-1));
+    }
+};
+
+TEST_F(kernel_tracer_open_failure, construct_throws_when_trace_fd_unavailable)
+{
+    EXPECT_THROW(wago::wtrace::kernel_tracer tracer(false), std::runtime_error);
+}
+
+TEST_F(kernel_tracer_open_failure, construct_throws_when_trace_fd_unavailable_passive)
+{
+    EXPECT_THROW(wago::wtrace::kernel_tracer tracer(true), std::runtime_error);
 }
 
 //---- End of source file ------------------------------------------------------

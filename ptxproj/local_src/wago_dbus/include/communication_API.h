@@ -70,12 +70,10 @@
 #define  COM_TYPE_DBUS_TYPE_VARIANT  DBUS_TYPE_VARIANT
 #define  COM_TYPE_ARRAY              DBUS_TYPE_ARRAY
 
-#if __TIMESIZE == 32
-#define COM_TYPE_TIME_T COM_TYPE_INT32
-#elif __TIMESIZE == 64
+#if (__TIMESIZE == 64) || (__TIMESIZE == 32 && defined(__USE_TIME_BITS64))
 #define COM_TYPE_TIME_T COM_TYPE_INT64
 #else
-#error "__TIMESIZE needs to be 32 or 64 bit wide"
+#define COM_TYPE_TIME_T COM_TYPE_INT32
 #endif
 
 //------------------------------------------------------------------------------

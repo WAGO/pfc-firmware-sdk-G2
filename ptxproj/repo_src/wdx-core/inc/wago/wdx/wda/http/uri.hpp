@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -33,12 +33,15 @@ namespace wdx {
 namespace wda {
 namespace http {
 
-class WDXWDA_API uri
+using querymap = std::map<std::string, std::string>;
+
+class WDXWDA_API uri final
 {
 private:
-    std::string                        uri_m;
-    std::string                        path_m;
-    std::string                        query_m;
+    std::string uri_m;
+    std::string path_m;
+    std::string query_m;
+    querymap    query_parameters_m;
 
 public:
 
@@ -88,12 +91,11 @@ public:
     ///    Query part of the URI.
     std::string get_query() const noexcept;
 
-    /// Parse the URIs query string into a map.
+    /// Get the query parameters of the URI as a map.
     ///
-    /// \return
-    ///    The names and values of found parameters. Empty string values are
-    ///    used for value-less parameters as well.
-    std::map<std::string, std::string> parse_query() const;
+    /// \return 
+    ///    Query parameter map of the URI.
+    querymap const &get_query_map() const noexcept;
 
     /// Standalone function to parse a query string into a map. The query string 
     /// can start with '?' but hasn't to.
@@ -104,7 +106,7 @@ public:
     /// \return
     ///    The names and values of found parameters. Empty string values are
     ///    used for value-less parameters as well.
-    static std::map<std::string, std::string> parse_query(std::string const &query);
+    static querymap parse_query(std::string const &query);
 };
 
 

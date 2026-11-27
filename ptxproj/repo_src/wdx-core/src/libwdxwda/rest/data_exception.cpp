@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -45,10 +45,10 @@ static http_status_code get_most_general_status_code(data_error_vector const &er
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-data_exception::data_exception(string           const &message,
-                               data_error       const &error,
-                               http_status_code const  http_status)
-: data_exception(message, data_error_vector({ make_shared<data_error>(error) }), http_status)
+data_exception::data_exception(string           message,
+                               data_error       error,
+                               http_status_code http_status)
+: data_exception(std::move(message), data_error_vector({ make_shared<data_error>(std::move(error)) }), std::move(http_status))
 {
     return;
 }
@@ -60,11 +60,11 @@ data_exception::data_exception(string           const &message,
     return;
 }
 
-data_exception::data_exception(std::string       const &message,
-                               data_error_vector const &errors,
-                               http_status_code  const  http_status)
-: http::http_exception(message, http_status)
-, data_errors_m(errors)
+data_exception::data_exception(std::string       message,
+                               data_error_vector errors,
+                               http_status_code  http_status)
+: http::http_exception(std::move(message), std::move(http_status))
+, data_errors_m(std::move(errors))
 {
     WC_ASSERT(!data_errors_m.empty());
     return;

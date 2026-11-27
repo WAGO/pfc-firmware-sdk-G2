@@ -1,0 +1,23 @@
+## SECTION=security
+
+config FAPOLICYD
+	tristate
+	select KERNEL_HEADER
+	select UDEV
+	select OPENSSL
+	select FILE
+	select LIBCAP_NG
+	select LIBSECCOMP
+	select LIBLMDB
+	prompt "fapolicyd"
+	help
+	  FIXME
+
+if FAPOLICYD
+
+config FAPOLICYD_STARTSCRIPT
+	depends on INITMETHOD_BBINIT
+	bool
+	default n
+	prompt "install init script to /etc/init.d/"
+endif

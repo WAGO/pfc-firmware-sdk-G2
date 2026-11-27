@@ -1,0 +1,11 @@
+## SECTION=wago_specific_config
+
+config CONFIG_REMOTE_LOGGING
+	tristate
+	select HOST_CT_BUILD
+	select GLIB
+	select GOOGLETEST
+	select NLOHMANN_JSON
+	prompt "config_remote_logging"
+	help
+	  Command line tool for configuration of remote logging.

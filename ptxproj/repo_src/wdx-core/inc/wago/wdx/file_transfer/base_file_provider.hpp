@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,6 +16,8 @@
 
 #include "wago/wdx/file_transfer/file_provider_i.hpp"
 
+#include <wc/structuring.h>
+
 namespace wago {
 namespace wdx {
 inline namespace file_transfer {
@@ -25,7 +27,13 @@ Simple implementation of `file_provider_i` that returns `status_codes::not_imple
  */
 class base_file_provider : public file_provider_i
 {
-    public:
+protected:
+    // This provider is not meant to be used directly, but to be derived from. Therefore, the constructor is protected.
+    base_file_provider() = default;
+
+public:
+    WC_DEFAULT_FIVE(base_file_provider, override)
+
     wago::future<file_read_response> read(uint64_t offset, size_t length) override;
     wago::future<response> write(uint64_t offset, std::vector<uint8_t> data) override;
     wago::future<file_info_response> get_file_info() override;

@@ -1,5 +1,11 @@
 # Common Header Library
 
+## Jenkins build status
+
+[![Build Status](https://aut-jenkins.wago.local/jenkins/buildStatus/icon?job=firmware%2Fwdx%2Fcommon-header%2Fmain&&style=plastic&subject=%23${buildId}%20took%20${duration})](https://aut-jenkins.wago.local/jenkins/job/firmware/job/wdx/job/common-header/)
+
+---
+
 ## General notes
 
 This file is the library description for the common-header library. The library is header-only, so no compilation is needed for usage.

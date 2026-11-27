@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,7 +16,9 @@
 ///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "utils.hpp"
 #include "call_core_frontend.hpp"
@@ -25,6 +27,9 @@
 
 #include <wc/log.h>
 
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -79,7 +84,14 @@ future<unique_ptr<response_i>> operation::get_features_of_device(operation_i *op
         }
 
         auto feature_defs = apply_paging(feature_resources, page_limit, page_offset);
-        feature_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(feature_defs), page_offset, page_limit, feature_resources.size());
+        if(feature_resources.size() > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: feature count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_features = static_cast<unsigned>(feature_resources.size());
+        feature_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(feature_defs), page_offset, page_limit, total_features);
         std::unique_ptr<response_i> resp = std::make_unique<response<feature_collection_document>>(http_status_code::ok, serializer, std::move(document));
         return resp;
     };
@@ -120,7 +132,14 @@ future<unique_ptr<response_i>> operation::get_all_features(operation_i *operatio
         }
 
         auto feature_defs = apply_paging(feature_resources, page_limit, page_offset);
-        feature_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(feature_defs), page_offset, page_limit, feature_resources.size());
+        if(feature_resources.size() > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: feature count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_features = static_cast<unsigned>(feature_resources.size());
+        feature_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(feature_defs), page_offset, page_limit, total_features);
         std::unique_ptr<response_i> resp = std::make_unique<response<feature_collection_document>>(http_status_code::ok, serializer, std::move(document));
         return resp;
     };
@@ -197,7 +216,14 @@ future<unique_ptr<response_i>> operation::get_included_features(operation_i *ope
 
       auto const size         = feature_resources.size();
       auto       feature_defs = apply_paging(std::move(feature_resources), page_limit, page_offset);
-      feature_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(feature_defs), page_offset, page_limit, size);
+      if(size > std::numeric_limits<unsigned>::max())
+      {
+          const char* error_msg = "Internal error: feature count exceeds supported range.";
+          WC_FAIL(error_msg);
+          throw http_exception(error_msg, http_status_code::internal_server_error);
+      }
+      unsigned total_features = static_cast<unsigned>(size);
+      feature_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(feature_defs), page_offset, page_limit, total_features);
       std::unique_ptr<response_i> resp = std::make_unique<response<feature_collection_document>>(http_status_code::ok, serializer, std::move(document));
       return resp;
     };

@@ -41,6 +41,7 @@
 #include "mocks/mock_device_description_provider.hpp"
 #include "mocks/mock_device_extension_provider.hpp"
 #include "mocks/mock_permissions.hpp"
+#include "common/log.hpp"
 
 #include <wago/wdx/test/wda_check.hpp>
 #include <gtest/gtest.h>
@@ -308,6 +309,8 @@ TEST_F(core_fixture, OptimalProviderSequence)
 
 TEST(core, ProviderRegisterSequence)
 {
+    current_log_mode = lax;
+
     // Prepare providers
     test_parameter_provider parameter_provider(wago::wdx::parameter_selector::all_with_definition(default_parameter_id_1), default_string_value);
     std::vector<wago::wdx::parameter_provider_i*> const parameter_providers = { &parameter_provider };

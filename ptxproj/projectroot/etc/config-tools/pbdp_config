@@ -81,6 +81,83 @@ print_help()
 }
 
 
+# Function to check whether a config section/key name is syntactically valid.
+#
+# Param 1: Name to check
+# Param 2: Regular expression for valid names
+#
+# Return: 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+is_valid_name()
+{
+  local name=${1:-}
+  local regex=${2:-}
+
+  [[ "$name" =~ $regex ]]
+}
+
+
+# Function to check whether a PROFIBUS slave address value is valid.
+#
+# Param 1: Slave address value
+# Param 2: "true" if an empty value is accepted, "false" otherwise
+#
+# Return: 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+is_valid_slave_address()
+{
+  local slaveAddress=${1:-}
+  local allowEmpty=${2:-false}
+
+  if [ -z "$slaveAddress" ]; then
+    [ "$allowEmpty" = "true" ]
+    return $?
+  fi
+
+  [[ "$slaveAddress" =~ ^[0-9]{1,3}$ ]] || return 1
+  (( 10#$slaveAddress <= 126 ))
+}
+
+
+# Function to check whether a write access is allowed.
+#
+# Param 1: Parameter area to access
+# Param 2: Parameter name to access
+# Param 3: New parameter value to set
+#
+# Return: 0 on success, specific error value otherwise
+#-----------------------------------------------------------------------------#
+validate_write_access()
+{
+  local area=${1:-}
+  local paramName=${2:-}
+  local newParamValue=${3:-}
+
+  case "$area/$paramName" in
+    "ssa.user/slave_address"|"plc.user/slave_address")
+      if ! is_valid_slave_address "$newParamValue" "true"; then
+        SetLastError "Invalid slave address"
+        return "$INVALID_PARAMETER"
+      fi
+      ;;
+
+    "ssa.user/ssa_released")
+      if [ "$newParamValue" != "true" ] && [ "$newParamValue" != "false" ]; then
+        SetLastError "Invalid SSA released value"
+        return "$INVALID_PARAMETER"
+      fi
+      ;;
+
+    *)
+      SetLastError "Parameter is not writable"
+      return "$INVALID_PARAMETER"
+      ;;
+  esac
+
+  return "$SUCCESS"
+}
+
+
 # Function to read or write configuration value.
 #
 # Param 1: Access specifier (get|set)
@@ -105,18 +182,44 @@ read_write_config()
   if [ -z "$access" ] || [ -z "$area" ] || [ -z "$paramName" ]; then
     status=$MISSING_PARAMETER
     SetLastError "Missing input parameter"
-    return $status
+    return "$status"
+  fi
+
+  if [ "$access" != "get" ] && [ "$access" != "set" ]; then
+    status=$INVALID_PARAMETER
+    SetLastError "Invalid access type"
+    return "$status"
+  fi
+
+  if ! is_valid_name "$area" '^[A-Za-z0-9._-]+$'; then
+    status=$INVALID_PARAMETER
+    SetLastError "Invalid parameter area"
+    return "$status"
+  fi
+
+  if ! is_valid_name "$paramName" '^[A-Za-z0-9_-]+$'; then
+    status=$INVALID_PARAMETER
+    SetLastError "Invalid parameter name"
+    return "$status"
+  fi
+
+  if [ "$access" = "set" ]; then
+    validate_write_access "$area" "$paramName" "$newParamValue"
+    status=$?
+    if [ "$status" -ne "$SUCCESS" ]; then
+      return "$status"
+    fi
   fi
 
   #check whether config-file exists 
-  if [ ! -f $PBDP_CONFIG_FILE ]; then
+  if [ ! -f "$PBDP_CONFIG_FILE" ]; then
     status=$CONFIG_FILE_MISSING
     SetLastError "Config File is missing"
-    return $status
+    return "$status"
   fi
 
   # get line count of file for "end of file" check
-  maxLineCount=`cat $PBDP_CONFIG_FILE | wc -l`
+  maxLineCount=$(wc -l < "$PBDP_CONFIG_FILE")
   #echo "maxLineCount:"$maxLineCount > /etc/config-tools/output
 
   # init status with "can't find parameter"
@@ -127,55 +230,56 @@ read_write_config()
   paramValue=""
 
   # get the line number of the line with start of area (cut the number from grep output line)
-  numberedLine=`grep -n "^ *\[${area}\] *$" $PBDP_CONFIG_FILE`
+  escapedArea=${area//./\\.}
+  numberedLine=$(grep -n "^ *\[${escapedArea}\] *$" "$PBDP_CONFIG_FILE")
   #echo "$numberedLine" > /etc/config-tools/output
 
   # if we can't find area at all, there is no need to search for parameter - don't start following loop
-  if [ -z $numberedLine ]; then
+  if [ -z "$numberedLine" ]; then
     sectionEnd=1
   else
-    lineNo=`echo ${numberedLine%:*}`
+    lineNo=${numberedLine%:*}
   fi
 
   # loop over the following lines until we find the requestet param or start of next area or end of file
   while [ "$sectionEnd" = 0 ] && [ "$foundLine" = 0 ]; do
 
-    lineNo=$[$lineNo + 1]
+    lineNo=$((lineNo + 1))
 
     # end of file? -> break loop without success 
-    if (( $lineNo > $maxLineCount )); then
+    if (( lineNo > maxLineCount )); then
       #echo end of file > /etc/config-tools/output
       sectionEnd=1
     else
 
       # read actual line
-      line=`sed -n ''${lineNo}'p' $PBDP_CONFIG_FILE`
+      line=$(sed -n "${lineNo}p" "$PBDP_CONFIG_FILE")
       #echo $line > /etc/config-tools/output
 
       # check if line already contains start of next area (-> would mean, param was not existing in requested area)
-      echo $line | grep "^ *\[" > /dev/null 2> /dev/null
-      if [ $? = $SUCCESS ]; then
+      echo "$line" | grep "^ *\[" > /dev/null 2> /dev/null
+      if [ $? = "$SUCCESS" ]; then
         sectionEnd=1
         #echo "section end" > /etc/config-tools/output
 
       else
 
         # check if this line contains our requested parameter
-        echo $line | grep "^ *${paramName}=" > /dev/null 2> /dev/null
-        if [ $? = $SUCCESS ]; then
+        echo "$line" | grep "^ *${paramName}=" > /dev/null 2> /dev/null
+        if [ $? = "$SUCCESS" ]; then
 
           foundLine=1
 
           # user wants to get value - filter param value, write it to stdout and stop loop
           if [ "get" = "$access" ]; then
             status=$SUCCESS
-            paramValue=`echo ${line#${paramName}=}`
-            printf "%s" $paramValue
+            paramValue=${line#*=}
+            printf "%s" "$paramValue"
 
           # user wants to set value - write new parameter to line 
           elif [ "set" = "$access" ]; then
             status=$SUCCESS
-            sed -i ''$lineNo'c '$paramName'='$newParamValue'' $PBDP_CONFIG_FILE > /dev/null 2> /dev/null
+            sed -i "${lineNo}c ${paramName}=${newParamValue}" "$PBDP_CONFIG_FILE" > /dev/null 2> /dev/null
             if [[ "$?" == "$SUCCESS" ]]; then
               sync
             else
@@ -192,7 +296,7 @@ read_write_config()
 
   done
 
-  return $status
+  return "$status"
 }
 
 
@@ -208,21 +312,21 @@ reset_ssa()
   local slave_address=""
 
   ssa_release="$(read_write_config "get" "ssa.factory" "ssa_released")"
-  status=$(( $? == 0 ? $status : $? ))
+  status=$(( $? == 0 ? status : $? ))
   slave_address="$(read_write_config "get" "ssa.factory" "slave_address")"
-  status=$(( $? == 0 ? $status : $? ))
+  status=$(( $? == 0 ? status : $? ))
 
-  if [ $status -eq 0 ]; then
+  if [ "$status" -eq 0 ]; then
     read_write_config "set" "ssa.user" "ssa_released" "$ssa_release"
     status=$?
   fi
 
-  if [ $status -eq 0 ]; then
+  if [ "$status" -eq 0 ]; then
     read_write_config "set" "ssa.user" "slave_address" "$slave_address"
     status=$?
   fi
 
-  return $status
+  return "$status"
 }
 
 

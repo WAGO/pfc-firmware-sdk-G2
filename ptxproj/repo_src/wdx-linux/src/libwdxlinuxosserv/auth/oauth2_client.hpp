@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -23,6 +23,8 @@
 #include <wc/structuring.h>
 #include <wc/std_includes.h>
 
+#include <wc/structuring.h>
+
 #include <string>
 
 //------------------------------------------------------------------------------
@@ -34,7 +36,7 @@ namespace linuxos {
 namespace serv {
 namespace auth {
 
-class oauth2_client
+class oauth2_client final
 {
     WC_DISBALE_CLASS_COPY_AND_ASSIGN(oauth2_client)
 

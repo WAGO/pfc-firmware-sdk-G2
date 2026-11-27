@@ -1,0 +1,18 @@
+## SECTION=multimedia_xorg_lib
+
+config XORG_LIB_XEVIE
+	tristate
+	prompt "libXevie"
+	select XORG_LIB_X11
+	select XORG_LIB_XEXT
+	select XORGPROTO
+	help
+	  XEvIE - X Event Interception Extension
+
+	  XEvIE is a X extension providing functionalities to allow
+	  users intercept keyboard/mouse events.
+	  It is designed for users who need to intercept all the
+	  Keyboard and Mouse events.
+
+	  For information, see http://freedesktop.org/wiki/Software/XEvIE
+

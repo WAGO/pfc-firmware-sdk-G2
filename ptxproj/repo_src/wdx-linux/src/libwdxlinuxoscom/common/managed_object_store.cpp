@@ -23,6 +23,7 @@
 #include "definitions.hpp"
 
 #include <atomic>
+#include <vector>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -132,6 +133,25 @@ void managed_object_store::remove_objects(std::function<bool(managed_object cons
 std::string const & managed_object_store::get_connection_name() const
 {
     return connection_name_m;
+}
+
+void managed_object_store::notify_connection_lost()
+{
+    // Collect raw pointers first so the container lock is not held while
+    // invoking callbacks that might, in turn, call back into this store.
+    std::vector<managed_object *> objects;
+    {
+        std::lock_guard<std::mutex> container_guard(container_mutex_m);
+        objects.reserve(objects_m.size());
+        for(auto &element : objects_m)
+        {
+            objects.push_back(element.second.first.get());
+        }
+    }
+    for(auto *obj : objects)
+    {
+        obj->on_connection_lost();
+    }
 }
 
 bool managed_object_store::has_object_unsafe(managed_object_id id) const

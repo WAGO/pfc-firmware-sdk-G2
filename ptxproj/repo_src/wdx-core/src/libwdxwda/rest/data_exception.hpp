@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -45,16 +45,16 @@ private:
     data_error_vector const data_errors_m;
 
 public:
-    data_exception(std::string      const &message,
-                   data_error       const &error,
+    data_exception(std::string            message,
+                   data_error             error,
                    http_status_code const  http_status);
 
     data_exception(std::string      const &message,
                    data_error       const &error);
 
-    data_exception(std::string       const &message,
-                   data_error_vector const &errors,
-                   http_status_code  const  http_status);
+    data_exception(std::string            message,
+                   data_error_vector      errors,
+                   http_status_code const http_status);
 
     data_exception(std::string       const &message,
                    data_error_vector const &errors);

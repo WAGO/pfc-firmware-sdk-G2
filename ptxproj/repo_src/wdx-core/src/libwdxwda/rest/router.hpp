@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -31,6 +31,8 @@
 #include <string>
 #include <vector>
 
+#include <wc/structuring.h>
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -46,21 +48,20 @@ using http::http_method;
 
 using frontend_i = wdx::parameter_service_frontend_extended_i;
 
-class router {
+class router final {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(router)
 public:
 struct route_result;
 
 private:
     struct route_entry;
 
-    service_identity_i   const &service_identity_m;
-    string               const  service_base_url_m;
-    vector<route_entry>         routes_m;
-    json_api                    json_api_serializer_m;
+    string               const service_base_url_m;
+    vector<route_entry>        routes_m;
+    json_api                   json_api_serializer_m;
 
 public:
-    router(service_identity_i     const &service_identity,
-           string                 const &service_base_url);
+    router(string service_base_url);
     ~router() noexcept;
 
     void add_route(http_method         const  method,
@@ -77,7 +78,7 @@ private:
                                         string              const &request_path,
                                         map<string, string>       &path_parameters,
                                         string                    &doc_link) const;
-    bool validate_url_template(string const &url_template);
+    bool validate_url_template(string  const &url_template);
     void add_route(http_method         const  method,
                    string              const &url_template,
                    operation_handler_t const &handler,

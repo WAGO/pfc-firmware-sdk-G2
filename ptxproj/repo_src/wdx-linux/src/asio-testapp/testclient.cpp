@@ -49,21 +49,24 @@
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
+namespace {
+
 std::atomic<bool> shutdown_requested(false);
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
-namespace {
 
 //------------------------------------------------------------------------------
 // function implementation
 //------------------------------------------------------------------------------
-void myhandler(int WC_UNUSED_PARAM(arg))
+extern "C" 
+{
+static void myhandler(int WC_UNUSED_PARAM(arg))
 {
     shutdown_requested = true;
 }
-
+}
 
 using wago::wdx::linuxos::com::adapter_i;
 using wago::wdx::linuxos::com::receiver_i;
@@ -109,69 +112,86 @@ public:
 };
 }
 
-int main(int WC_UNUSED_PARAM(argc), char ** WC_UNUSED_PARAM(argv))
+int main(int WC_UNUSED_PARAM(argc), char ** WC_UNUSED_PARAM(argv)) // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handling in catch for main necessary"
 {
-    std::cout << "Testclient started" << std::endl;
-
-    // Generate some trash to fill messages with
-    size_t const trash_size = 5 * 1024 * 1024;
-    message_data message_trash;
-    for(size_t i = 0; i < trash_size; ++i)
+    try 
     {
-        message_trash.push_back(static_cast<uint8_t>(i % (UINT8_MAX + 1)));
-    }
+        // Setup signals for shutdown request
+        struct sigaction act;
+        sigemptyset(&act.sa_mask);
+        act.sa_flags = 0;
+        act.sa_handler = myhandler;
+        // parasoft-begin-suppress CERT_C-CON37-a "Only used to react on signals from outside this process."
+        sigaction(SIGINT, &act, nullptr);
+        sigaction(SIGTERM, &act, nullptr);
+        // parasoft-end-suppress CERT_C-CON37-a
 
-    char const socket_path[] = "/tmp/wdx.asio.test.socket";
-    asio_client client("ASIO test client", socket_path);
+         std::cout << "Testclient started" << std::endl;
 
-    struct sigaction act;
-    sigemptyset(&act.sa_mask);
-    act.sa_flags = 0;
-    act.sa_handler = myhandler;
-    sigaction(SIGINT, &act, NULL);
-    sigaction(SIGTERM, &act, NULL);
+        // Generate some trash to fill messages with
+        size_t const trash_size = 5 * 1024 * 1024;
+        message_data message_trash;
+        for(size_t i = 0; i < trash_size; ++i)
+        {
+            message_trash.push_back(static_cast<uint8_t>(i % (UINT8_MAX + 1)));
+        }
 
-    // Prepare to receive incoming messages
-    connection_handler<my_echo_client> handler = [](std::unique_ptr<adapter_i> adapter){
-        auto echo_client = std::make_unique<my_echo_client>(std::move(adapter));
-        return echo_client;
-    };
-    auto &echo_client = client.connect(handler, nullptr);
+        char const socket_path[] = "/tmp/wdx.asio.test.socket";
+        asio_client client("ASIO test client", socket_path);
 
-    // Prepare test messages
-    constexpr uint8_t const message_count = 5;
-    message_data messages[message_count];
-    for(uint8_t i = 0; i < message_count; ++i)
-    {
-        message_trash.insert(message_trash.begin(), i);
-        messages[i] = message_trash;
-    }
 
-    // Send some test messages
-    bool const use_threads = true;
-    for(uint8_t i = 0; i < message_count; ++i)
-    {
-        message_data message = messages[i];
-        auto send_task = [&echo_client, message = std::move(message)]() mutable {
-            echo_client.send(std::move(message));
-            return;
+        // Prepare to receive incoming messages
+        connection_handler<my_echo_client> handler = [](std::unique_ptr<adapter_i> adapter){
+            auto echo_client = std::make_unique<my_echo_client>(std::move(adapter));
+            return echo_client;
         };
-        if(use_threads)
+        auto &echo_client = client.connect(handler, nullptr);
+
+        // Prepare test messages
+        constexpr uint8_t const message_count = 5;
+        message_data messages[message_count];
+        for(uint8_t i = 0; i < message_count; ++i)
         {
-            std::thread new_task(send_task);
-            new_task.detach();
+            message_trash.insert(message_trash.begin(), i);
+            messages[i] = message_trash;
         }
-        else
+
+        // Send some test messages
+        bool const use_threads = true;
+        for(uint8_t i = 0; i < message_count; ++i)
         {
-            send_task();
+            message_data message = messages[i];
+            auto send_task = [&echo_client, message = std::move(message)]() mutable {
+                echo_client.send(std::move(message));
+                return;
+            };
+            if(use_threads)
+            {
+                std::thread new_task(send_task);
+                new_task.detach();
+            }
+            else
+            {
+                send_task();
+            }
+        }
+
+        while(!shutdown_requested)
+        {
+            bool const something_done = client.run_once(100);
+            WC_UNUSED_DATA(something_done);
+            //std::cout << "ASIO client did " << (something_done ? "something" : "nothing") << std::endl;
         }
     }
-
-    while(!shutdown_requested)
+    catch(std::exception const &e)
     {
-        bool const something_done = client.run_once(100);
-        WC_UNUSED_DATA(something_done);
-        //std::cout << "ASIO client did " << (something_done ? "something" : "nothing") << std::endl;
+        wc_log(fatal, "Terminated due to a critical program failure: " + std::string(e.what()));
+        std::terminate();
+    }
+    catch(...)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: unknown exception");
+        std::terminate();
     }
 }
 
@@ -188,7 +208,7 @@ log_level_t wc_get_log_level() noexcept
 
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
-void wc_Fail(char const * const szReason,
+void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a "Intentional: each executable provides its own wc_Fail definition, they are never linked together"
              char const * const szFile,
              char const * const szFunction,
              int const line)

@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -68,15 +68,17 @@ using testing::WithArgs;
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
-static constexpr char const rest_api_service_base[] = "/test-url";
-static constexpr char const file_api_service_base[] = "/test-url-2";
-static constexpr char const rest_api_socket_path[]  = "/socketpath1";
-static constexpr char const file_api_socket_path[]  = "/socketpath2";
-static constexpr char const rest_api_socket_name[]  = "socket1";
-static constexpr char const file_api_socket_name[]  = "socket2";
-static constexpr char const doc_base_path[]         = "/doc/path";
-static constexpr char const socket_user[]           = "www";
-static constexpr char const socket_group[]          = "www";
+static constexpr char const rest_api_service_base[]  = "/test-url";
+static constexpr char const file_api_service_base[]  = "/test-url-2";
+static constexpr char const rest_api_socket_path[]   = "/socketpath1";
+static constexpr char const file_api_socket_path[]   = "/socketpath2";
+static constexpr char const rest_api_socket_name[]   = "socket1";
+static constexpr char const file_api_socket_name[]   = "socket2";
+static constexpr char const doc_base_url[]          = "/doc/path";
+static constexpr char const asset_bundle_directory[] = "/asset/bundles";
+static constexpr char const asset_bundle_base_url[]  = "/abc123";
+static constexpr char const socket_user[]            = "some_daemon_name";
+static constexpr char const socket_group[]           = "www";
 
 //------------------------------------------------------------------------------
 // test implementation
@@ -92,7 +94,9 @@ protected:
     std::string ordernumber      = "1234-5678";
     std::string firmware_version = "00.11.22";
 private:
-    std::string wdd_filename     = "1234-5678_00_11_22";
+    std::string wdd_filename          = "1234-5678_V001122";
+    std::string asset_bundle_filename = "1234-5678_V001122.json";
+    std::string asset_bundle_fallback = "1234-5678.json";
 
 protected:
     ParameterService_Fixture_Base() = default;
@@ -118,7 +122,21 @@ protected:
         EXPECT_CALL(filesystem_mock, is_file_existing(::testing::EndsWith("/" + wdd_filename + ".wdd.json")))
             .Times(AtLeast(1))
             .WillRepeatedly(Return(false));
+        EXPECT_CALL(filesystem_mock, glob(::testing::EndsWith("/" + ordernumber + "_V00*.wdd.json")))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(std::vector<std::string>{}));
         EXPECT_CALL(filesystem_mock, is_file_existing(::testing::EndsWith("/" + ordernumber + ".wdd.json")))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(false));
+
+        // Will look for asset bundle files during device registration
+        EXPECT_CALL(filesystem_mock, is_file_existing(::testing::Eq(std::string(asset_bundle_directory) + "/" + asset_bundle_filename)))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(false));
+        EXPECT_CALL(filesystem_mock, glob(::testing::Eq(std::string(asset_bundle_directory) + "/" + ordernumber + "_V00*.json")))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(std::vector<std::string>{}));
+        EXPECT_CALL(filesystem_mock, is_file_existing(::testing::Eq(std::string(asset_bundle_directory) + "/" + asset_bundle_fallback)))
             .Times(AtLeast(1))
             .WillRepeatedly(Return(false));
 
@@ -146,7 +164,7 @@ protected:
     }
 };
 
-#ifdef SYSTEMD_INTEGRATION
+#if SYSTEMD_INTEGRATION
 class ParameterService_Fixture_SystemdSocket : public ParameterService_Fixture_Base
 {
 protected:
@@ -169,11 +187,14 @@ protected:
         EXPECT_CALL(filesystem_mock, close(::testing::_))
             .Times(AtLeast(1))
             .WillRepeatedly(Return(0));
+        EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, FD_CLOEXEC))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(0));
 
-        service = std::make_unique<parameter_service>(ordernumber, firmware_version,
+        service = std::make_unique<parameter_service>(ordernumber, firmware_version, socket_user,
                                                       rest_api_service_base, rest_api_socket_name, 
                                                       file_api_service_base, file_api_socket_name,
-                                                      doc_base_path);
+                                                      doc_base_url, asset_bundle_directory, asset_bundle_base_url);
     }
 };
 
@@ -199,7 +220,7 @@ protected:
         EXPECT_CALL(fcgi_mock, OpenSocket(::testing::StrCaseEq(file_api_socket_path), ::testing::_))
             .Times(AnyNumber())
             .WillRepeatedly(Return(0));
-        EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, O_CLOEXEC))
+        EXPECT_CALL(filesystem_mock, fcntl(::testing::_, F_SETFD, FD_CLOEXEC))
             .Times(AtLeast(1))
             .WillRepeatedly(Return(0));
         EXPECT_CALL(filesystem_mock, chown(::testing::StrCaseEq(rest_api_socket_path), ::testing::MatcherCast<char const*>(::testing::StrCaseEq(socket_user)), ::testing::StrCaseEq(socket_group)))
@@ -208,14 +229,22 @@ protected:
         EXPECT_CALL(filesystem_mock, chown(::testing::StrCaseEq(file_api_socket_path), ::testing::MatcherCast<char const*>(::testing::StrCaseEq(socket_user)), ::testing::StrCaseEq(socket_group)))
             .Times(AtLeast(1))
             .WillRepeatedly(Return(0));
+        constexpr auto mode = (S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP); // 660
+        EXPECT_CALL(filesystem_mock, chmod(::testing::StrCaseEq(rest_api_socket_path), ::testing::Eq(mode)))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(0));
+        EXPECT_CALL(filesystem_mock, chmod(::testing::StrCaseEq(file_api_socket_path), ::testing::Eq(mode)))
+            .Times(AtLeast(1))
+            .WillRepeatedly(Return(0));
         EXPECT_CALL(filesystem_mock, close(::testing::_))
             .Times(AtLeast(1))
             .WillRepeatedly(Return(0));
 
-        service = std::make_unique<parameter_service>(ordernumber, firmware_version,
+        service = std::make_unique<parameter_service>(ordernumber, firmware_version, socket_user,
                                                       rest_api_service_base, rest_api_socket_path, 
                                                       file_api_service_base, file_api_socket_path,
-                                                      doc_base_path);
+                                                      doc_base_url, 
+                                                      asset_bundle_directory, asset_bundle_base_url);
     }
 };
 

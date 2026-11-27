@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,12 +14,15 @@
 #ifndef INC_WAGO_WDX_PARAMETER_VALUE_HPP_
 #define INC_WAGO_WDX_PARAMETER_VALUE_HPP_
 
+#include "wago/wdx/wdmm/base_types.hpp"
+#include "wago/wdx/wdmm/class_instantiation.hpp"
+
+#include <wc/structuring.h>
+
 #include <string>
 #include <memory>
 #include <vector>
 #include <variant>
-#include "wago/wdx/wdmm/base_types.hpp"
-#include "wago/wdx/wdmm/class_instantiation.hpp"
 
 namespace wago {
 namespace wdx {
@@ -34,14 +37,10 @@ using bytes_t = std::vector<uint8_t>;
 class parameter_value
 {
 public:
+    WC_DEFAULT_FIVE(parameter_value)
+
     /** Do not use directly */
     parameter_value();
-    /** Do not use directly */
-    parameter_value(parameter_value const &value) = default;
-    parameter_value& operator=(const parameter_value&) = default;
-    parameter_value(parameter_value&&) noexcept = default;
-    parameter_value& operator=(parameter_value&&) noexcept = default;
-    ~parameter_value() noexcept = default;
 
     /** Do not use directly */
     explicit parameter_value(std::string value, parameter_value_types string_type = parameter_value_types::string);
@@ -50,9 +49,9 @@ public:
     /** Do not use directly */
     explicit parameter_value(bool value);
     /** Do not use directly */
-    explicit parameter_value(uint64_t value, parameter_value_types integer_type = parameter_value_types::uint64);
+    explicit parameter_value(uint64_t value, parameter_value_types integer_type = parameter_value_types::uint64, json_string_t string_value = "");
     /** Do not use directly */
-    explicit parameter_value(double value, parameter_value_types float_type = parameter_value_types::float64);
+    explicit parameter_value(double value, parameter_value_types float_type = parameter_value_types::float64, json_string_t string_value = "");
     /** Do not use directly */
     explicit parameter_value(bytes_t value);
     /** Do not use directly */
@@ -206,6 +205,13 @@ public:
     bool is_unset_instance_identity_ref() const;
     /** Returns the value if the type is `::enum_value`. Otherwise, it will throw. */
     uint16_t get_enum_value() const;
+    /** Returns true if the type is `::enum_member` and the value is stored as a string name at the member value (to store the numerical value). */
+    bool is_enum_stored_as_name() const;
+    /** Returns the enum member name if stored as string at the member value.
+    Only valid when is_enum_stored_as_name() returns true (to store the numerical value).
+    Otherwise, it will throw.
+    */
+    std::string get_enum_name() const;
     /** Returns the value if the type is `::file_id`. Otherwise, it will throw. */
     file_id get_file_id() const;
     /** Returns the value if the type is `::instantiations`. Otherwise, it will throw. */
@@ -216,6 +222,24 @@ public:
     
     /** Returns a JSON representation of the value */
     json_string_t get_json() const;
+
+    /** Returns the string value representation if the
+    parameter value is not an array and its type has a string value representation.
+    Otherwise, it will throw.
+    `has_string_value_representation()` can be used to check that.
+    */
+    json_string_t              get_string_value_representation() const;
+    /** Returns the string value array representation
+    if the parameter value is an array and its type has a string value representation.
+    Otherwise, it will throw.
+    `has_string_value_representation()` can be used to check that.
+    */
+    std::vector<json_string_t> get_string_value_array_representation() const;
+
+    /** Returns whether the parameter value type has a string value representation.
+    Only numeric types and `enum_member` type have a string representation.
+    */
+    bool has_string_value_representation() const;
 
     /** Returns a description of the value */
     std::string to_string() const;
@@ -233,6 +257,7 @@ private:
     parameter_value_rank m_rank = parameter_value_rank::scalar;
 
     json_string_t m_json_value{};
+    json_string_t m_json_string_value{};
 
     json_string_t create_json_result() const;
     void check_type(parameter_value_types type_, parameter_value_rank rank_) const;

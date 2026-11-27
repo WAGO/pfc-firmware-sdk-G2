@@ -115,9 +115,13 @@ public:
         }
     }
 
+    virtual ~stub_impl() = 0;
+
     // to be specialized for backend, frontend and file_api
-    std::unique_ptr<receiver_i> on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection);
+    virtual std::unique_ptr<receiver_i> on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection) = 0;
 };
+template <class Interface>
+stub_impl<Interface>::~stub_impl() = default;
 
 
 //------------------------------------------------------------------------------
@@ -128,9 +132,10 @@ class parameter_service_frontend_stub_impl : public stub_impl<unauthorized<wdx::
 {
 public:
     using stub_impl::stub_impl;
+    std::unique_ptr<receiver_i> on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection) override;
 };
-template<>
-std::unique_ptr<receiver_i> stub_impl<unauthorized<wdx::parameter_service_frontend_i>>::on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection)
+
+std::unique_ptr<receiver_i> parameter_service_frontend_stub_impl::on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection)
 {
     auto &store  = mngr->get_object_store();
     store.create_stub<frontend_stub>(frontend_object_id, original_m.authorize(user_data(connection.remote_process_owner)), channel_m);
@@ -181,9 +186,10 @@ class parameter_service_file_api_stub_impl : public stub_impl<unauthorized<wdx::
 {
 public:
     using stub_impl::stub_impl;
+    std::unique_ptr<receiver_i> on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection) override;
 };
-template<>
-std::unique_ptr<receiver_i> stub_impl<unauthorized<wdx::parameter_service_file_api_i>>::on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection)
+
+std::unique_ptr<receiver_i> parameter_service_file_api_stub_impl::on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection)
 {
     auto &store  = mngr->get_object_store();
     store.create_stub<file_api_stub>(frontend_object_id, original_m.authorize(user_data(connection.remote_process_owner)), channel_m);
@@ -232,14 +238,29 @@ std::vector<int> parameter_service_file_api_stub::get_native_handles()
 
 class parameter_service_backend_stub_impl : public stub_impl<wdx::parameter_service_backend_extended_i>
 {
+private:
+    std::string                asset_bundle_directory_m;
+    std::string                asset_bundle_base_url_m;
 public:
-    using stub_impl::stub_impl;
+    parameter_service_backend_stub_impl(std::string                               const &connection_name,
+                                        wdx::parameter_service_backend_extended_i       &original_backend,
+                                        std::string                               const &socket,
+                                        uid_t                                            socket_owner,
+                                        gid_t                                            socket_group,
+                                        wc_trace_channels                         const  channel,
+                                        std::string                               const &asset_bundle_directory,
+                                        std::string                               const &asset_bundle_base_url)
+    : stub_impl(connection_name, original_backend, socket, socket_owner, socket_group, channel)
+    , asset_bundle_directory_m(asset_bundle_directory)
+    , asset_bundle_base_url_m(asset_bundle_base_url)
+    { }
+    std::unique_ptr<receiver_i> on_server_start(std::unique_ptr<manager> mngr, connection_info const & connection) override;
 };
-template<>
-std::unique_ptr<receiver_i> stub_impl<wdx::parameter_service_backend_extended_i>::on_server_start(std::unique_ptr<manager> mngr, connection_info const &)
+
+std::unique_ptr<receiver_i> parameter_service_backend_stub_impl::on_server_start(std::unique_ptr<manager> mngr, connection_info const &)
 {
     auto &store  = mngr->get_object_store();
-    auto backend = std::make_unique<remote_backend>(original_m, std::move(mngr));
+    auto backend = std::make_unique<remote_backend>(original_m, std::move(mngr), asset_bundle_directory_m, asset_bundle_base_url_m);
     store.create_stub<backend_stub>(backend_object_id, static_cast<remote_backend_i&>(*backend), channel_m);
     return backend;
 }
@@ -249,8 +270,10 @@ parameter_service_backend_stub::parameter_service_backend_stub(std::string      
                                                                std::string                               const &socket_path,
                                                                uid_t                                            socket_owner,
                                                                gid_t                                            socket_group,
-                                                               wc_trace_channels                          const  channel)
-: impl(std::make_unique<parameter_service_backend_stub_impl>(connection_name, original_backend, socket_path, socket_owner, socket_group, channel))
+                                                               wc_trace_channels                          const  channel,
+                                                               std::string                               const &asset_bundle_directory,
+                                                               std::string                               const &asset_bundle_base_url)
+: impl(std::make_unique<parameter_service_backend_stub_impl>(connection_name, original_backend, socket_path, socket_owner, socket_group, channel, asset_bundle_directory, asset_bundle_base_url))
 { }
 
 parameter_service_backend_stub::parameter_service_backend_stub(parameter_service_backend_stub&&) noexcept = default;

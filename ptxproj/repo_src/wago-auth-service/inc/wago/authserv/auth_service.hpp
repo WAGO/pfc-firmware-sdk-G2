@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -42,7 +42,7 @@ class web_frontend;
 /// \brief Main class for WAGO Auth Service on linux based systems.
 ///
 /// An instance of this class is a complete auth service for a linux head station.
-class auth_service
+class auth_service final
 {
 private:
     std::shared_ptr<settings_store_i>        settings_store_m;

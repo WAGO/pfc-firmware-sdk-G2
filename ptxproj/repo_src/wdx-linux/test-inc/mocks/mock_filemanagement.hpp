@@ -89,8 +89,8 @@ public:
     MOCK_METHOD3(create_and_open_temp_file, file_descriptor(std::string const &file_path_prefix,
                                                             std::string const &file_suffix,
                                                             std::string       &result_file_path));
-    MOCK_METHOD2(delete_old_temp_files, void(std::string const &file_path_prefix,
-                                             std::string const &file_suffix));
+    MOCK_METHOD(void, delete_old_temp_files, (std::string const &file_path_prefix,
+                                              std::string const &file_suffix), (noexcept));
     int fchmod(file_descriptor fd,
                mode_t          mode) noexcept override
     {

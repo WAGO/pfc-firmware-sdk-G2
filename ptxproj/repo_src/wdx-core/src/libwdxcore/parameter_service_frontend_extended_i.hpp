@@ -14,15 +14,17 @@
 #ifndef SRC_LIBWDXCORE_PARAMETER_SERVICE_FRONTEND_EXTENDED_I_HPP_
 #define SRC_LIBWDXCORE_PARAMETER_SERVICE_FRONTEND_EXTENDED_I_HPP_
 
-#include <vector>
-#include <map>
 #include "wago/wdx/parameter_service_frontend_i.hpp"
 #include "wago/wdx/wdmm/parameter_definition.hpp"
 #include "wago/wdx/parameter_instance_id.hpp"
 #include "wago/wdx/parameter_instance_path.hpp"
 #include "wago/wdx/responses.hpp"
 #include "wago/wdx/requests.hpp"
-#include "wago/future.hpp"
+
+#include <wago/future.hpp>
+
+#include <vector>
+#include <map>
 
 namespace wago {
 namespace wdx {

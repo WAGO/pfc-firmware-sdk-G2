@@ -42,6 +42,15 @@ readonly WAGO_CT_TITLE="* Background service collection for $WAGO_CT_SYSTEM_MODU
 # Activate this option to test maintenance mode, entered on activation via reboot
 readonly WAGO_CT_REBOOT_ON_INIT=false
 
+# File transfer helpers which may be terminated if they still hold the RAUC
+# bundle open for writing when installation starts (e.g. orphaned sessions
+# after a network interruption during upload like described by WAT-39622)
+readonly WAGO_CT_BUNDLE_WRITER_ALLOWLIST="/usr/sbin/sftp-server /usr/bin/scp"
+# Time in seconds for writers to close the bundle on their own
+readonly WAGO_CT_BUNDLE_WRITER_GRACE_TIME=5
+# Time in seconds for a signaled writer to exit
+readonly WAGO_CT_BUNDLE_WRITER_SIGNAL_TIMEOUT=5
+
 
 # Set default parameter values
 SHOWHELP=0
@@ -318,6 +327,110 @@ update_rauc_progress()
     done
 }
 
+# Function to list processes holding a file open for writing.
+#
+# Param 1: File to check
+#
+# Return: 0 always; PIDs are printed to stdout, one per line
+#-----------------------------------------------------------------------------#
+get_file_writers()
+{
+    local FILE="$1"
+    local FD
+    local PID
+    local FLAGS
+
+    for FD in /proc/[0-9]*/fd/[0-9]*; do
+        [[ "$FD" -ef "$FILE" ]] || continue
+        PID="${FD#/proc/}"
+        PID="${PID%%/*}"
+        [[ "$PID" =~ ^[0-9]+$ ]] || continue
+        FLAGS=$(awk '$1 == "flags:" { print $2; exit }' "/proc/$PID/fdinfo/${FD##*/}" 2>/dev/null)
+        [[ "$FLAGS" =~ ^[0-7]+$ ]] || continue
+        # Access mode bits: 1 = O_WRONLY, 2 = O_RDWR
+        if (( (8#$FLAGS & 3) != 0 )); then
+            echo "$PID"
+        fi
+    done | sort -un
+    return 0
+}
+
+# Function to wait until no process holds a file open for writing.
+#
+# Param 1: File to check
+# Param 2: Timeout in seconds
+#
+# Return: 0 if no writers are left, 1 otherwise;
+#         remaining writer PIDs are printed to stdout on timeout
+#-----------------------------------------------------------------------------#
+wait_for_no_file_writers()
+{
+    local FILE="$1"
+    local TIMEOUT="$2"
+    local WRITERS
+
+    while true; do
+        WRITERS=$(get_file_writers "$FILE")
+        if [[ -z "$WRITERS" ]]; then
+            return 0
+        fi
+        if (( TIMEOUT-- <= 0 )); then
+            echo "$WRITERS"
+            return 1
+        fi
+        sleep 1
+    done
+}
+
+# Function to print the executable of a process (non-printable characters masked).
+#
+# Param 1: PID
+#
+# Return: 0 on success, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+get_process_exe()
+{
+    local EXE
+
+    EXE=$(readlink "/proc/$1/exe" 2>/dev/null) || return 1
+    echo "${EXE//[^[:print:]]/?}"
+}
+
+# Function to ensure exclusive access to the RAUC bundle as required by RAUC.
+# Waits for writers to close the bundle and terminates allowlisted file
+# transfer helpers which keep it open (e.g. orphaned sftp-server after a
+# network interruption). Other writers are reported but never terminated.
+#
+# Param 1: RAUC bundle file
+#
+# Return: 0 if no writers are left, unequal to 0 otherwise
+#-----------------------------------------------------------------------------#
+ensure_exclusive_bundle_access()
+{
+    local BUNDLE="$1"
+    local WRITERS
+    local SIGNAL
+    local PID
+    local EXE
+
+    WRITERS=$(wait_for_no_file_writers "$BUNDLE" "$WAGO_CT_BUNDLE_WRITER_GRACE_TIME") && return 0
+
+    for SIGNAL in TERM KILL; do
+        for PID in $WRITERS; do
+            EXE=$(get_process_exe "$PID") || continue
+            if [[ " $WAGO_CT_BUNDLE_WRITER_ALLOWLIST " != *" $EXE "* ]]; then
+                fwupdate_report_warning "Bundle held open for writing by non-terminable process: PID=$PID EXE=$EXE"
+                return 1
+            fi
+            fwupdate_report_warning "Send SIG$SIGNAL to process holding bundle open for writing: PID=$PID EXE=$EXE"
+            kill -s "$SIGNAL" "$PID" 2>/dev/null
+        done
+        WRITERS=$(wait_for_no_file_writers "$BUNDLE" "$WAGO_CT_BUNDLE_WRITER_SIGNAL_TIMEOUT") && return 0
+    done
+
+    return 1
+}
+
 # Function to start RAUC process.
 # This function is intended to work asynchronously.
 #
@@ -359,6 +472,12 @@ start_update()
 
     # Update sub state
     fwupdate_checkpoint_sub_state "$WAGO_FW_UPDATE_STARTED_RAUCINSTALL_SUB_STATE" 300 true
+
+    # RAUC fails with F_SETLEASE/EAGAIN while any process holds the bundle open for writing
+    ensure_exclusive_bundle_access "$RAUCFILE"
+    if [[ $? -ne 0 ]]; then
+        fwupdate_report_warning "RAUC file \"$RAUCFILE\" is still held open for writing"
+    fi
 
     # Start RAUC update
     local RAUCOUT=""

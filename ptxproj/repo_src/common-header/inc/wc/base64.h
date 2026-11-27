@@ -83,8 +83,8 @@ extern "C"
     /// \param encoded
     ///   The buffer to hold the Base64-encoded representation of the data.
     /// \param encoded_length
-    ///   The length of the buffer to hold the Base64-encoded representation of
-    ///   the data (without terminating null).
+    ///   The length of the Base64-encoded representation of the data
+    ///   (without terminating null) as encoding result.
     ///
     /// \return 
     ///   True on success. False otherwise.
@@ -119,8 +119,8 @@ extern "C"
     /// \param encoded
     ///   The buffer to hold the Base64-encoded representation of the data.
     /// \param encoded_length
-    ///   The length of the buffer to hold the Base64-encoded representation of
-    ///   the data (without terminating null).
+    ///   The length of the Base64-encoded representation of the data
+    ///   (without terminating null) as encoding result.
     ///
     /// \return 
     ///   True on success. False otherwise.
@@ -155,8 +155,8 @@ extern "C"
     /// \param encoded
     ///   The buffer to hold the Base64-encoded representation of the data.
     /// \param encoded_length
-    ///   The length of the buffer to hold the Base64-encoded representation of
-    ///   the data (without terminating null).
+    ///   The length of the Base64-encoded representation of the data
+    ///   (without terminating null) as encoding result.
     ///
     /// \return 
     ///   True on success. False otherwise.
@@ -194,7 +194,7 @@ extern "C"
     /// \param decoded
     ///   The buffer to hold the decoded bytes.
     /// \param decoded_length
-    ///   The length of the buffer to hold the decoded bytes.
+    ///   The length of the decoded bytes as decoding result.
     ///
     /// \return 
     ///   True on success. False otherwise.
@@ -332,7 +332,7 @@ static inline bool wc_base64_decode(char   const *string,
     while(( string_length > 0u ) && ( string[in] != '='))
     {
         string_length--;
-        char c = string[in];
+        char const c = string[in];
         bool is_base64_character = false;
         switch(c) // We are not strictly enforcing a specific encoding
         {
@@ -486,7 +486,7 @@ static inline size_t wc_base64_calc_decoded_length(size_t encoded_length)
     static inline std::string wc_base64_encode(std::vector<uint8_t> const &data,
                                                bool                        url_safe = false)
     {
-        size_t encoded_length = wc_base64_calc_encoded_length(data.size());
+        size_t const encoded_length = wc_base64_calc_encoded_length(data.size());
         if(encoded_length == 0)
         {
             throw std::runtime_error("Data too large for Base64 encoding (exceeding range of size_t)");
@@ -520,7 +520,7 @@ static inline size_t wc_base64_calc_decoded_length(size_t encoded_length)
     //------------------------------------------------------------------------------
     static inline std::vector<uint8_t> wc_base64_decode(std::string const &encoded_base64)
     {
-        size_t decoded_length = wc_base64_calc_decoded_length(encoded_base64.size());
+        size_t const decoded_length = wc_base64_calc_decoded_length(encoded_base64.size());
         WC_ASSERT(decoded_length != 0);
 
         std::vector<uint8_t> result(decoded_length);

@@ -52,7 +52,10 @@ using wago::wdx::unauthorized;
 using wago::wdx::user_permissions;
 using wago::wdx::parameter_service_file_api_i;
 using wago::wdx::wda::files::files_frontend;
+using wago::wdx::wda::http::uri;
 using std::string;
+
+using testing::ReturnRef;
 
 //------------------------------------------------------------------------------
 // function prototypes
@@ -104,8 +107,8 @@ TEST(files, ConstructDelete)
 TEST_F(files_fixture, HandleInvalidRequestUri)
 {
     // Test settings
-    char const request_uri[]    = "/test-url/";
-    char const request_range[]  = "3-5";
+    uri  const request_uri     = "/test-url/";
+    char const request_range[] = "3-5";
     char const user_name[]     = "test_user";
 
     // Prepare mocks
@@ -120,7 +123,7 @@ TEST_F(files_fixture, HandleInvalidRequestUri)
     // Test specific
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(AnyNumber())
-        .WillRepeatedly(Return(request_uri));
+        .WillRepeatedly(ReturnRef(request_uri));
     EXPECT_CALL(*request_mock, get_http_header(::testing::StrEq("Range")))
             .Times(AnyNumber())
             .WillRepeatedly(Return(request_range));
@@ -145,7 +148,7 @@ TEST_F(files_fixture, HandleInvalidRequestUri)
 TEST_F(files_fixture, HandleInvalidRequestMethod)
 {
     // Test settings
-    char const request_uri[]   = "/test-url/a/request/uri";
+    uri  const request_uri     = "/test-url/a/request/uri";
     char const request_range[] = "215343-5456415";
     char const user_name[]     = "test_user";
 
@@ -161,7 +164,7 @@ TEST_F(files_fixture, HandleInvalidRequestMethod)
     // Test specific
     EXPECT_CALL(*request_mock, get_request_uri())
         .Times(AnyNumber())
-        .WillRepeatedly(Return(request_uri));
+        .WillRepeatedly(ReturnRef(request_uri));
     EXPECT_CALL(*request_mock, get_http_header(::testing::StrEq("Range")))
         .Times(AnyNumber())
         .WillRepeatedly(Return(request_range));

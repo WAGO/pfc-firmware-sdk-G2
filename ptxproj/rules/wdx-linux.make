@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2021-2025 WAGO GmbH & Co. KG
+# Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 #
 # Contributors:
 #   PEn: WAGO GmbH & Co. KG
@@ -23,7 +23,7 @@ PACKAGES-$(PTXCONF_WDX_LINUX) += wdx-linux
 # Paths and names
 #
 WDX_LINUX_BASE           := wdx-linux
-WDX_LINUX_VERSION        := 2.0.9
+WDX_LINUX_VERSION        := 3.0.1
 WDX_LINUX_MD5            :=
 WDX_LINUX                := $(WDX_LINUX_BASE)
 WDX_LINUX_GIT_URL        := git@svgithub01001.wago.local:BU-Automation/wdx-linux

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -31,12 +31,12 @@ namespace rest {
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-method_run_data::method_run_data(std::string                                            const &method_id,
-                                 uint32_t                                               const  timeout,
-                                 std::shared_ptr<wdx::method_invocation_named_response> const  response)
-: method_id_m(method_id)
+method_run_data::method_run_data(std::string                                                  method_id,
+                                 uint32_t                                               const timeout,
+                                 std::shared_ptr<wdx::method_invocation_named_response>       response)
+: method_id_m(std::move(method_id))
 , timeout_m(timeout)
-, response_m(response)
+, response_m(std::move(response))
 { }
 
 std::string method_run_data::get_associated_method() const

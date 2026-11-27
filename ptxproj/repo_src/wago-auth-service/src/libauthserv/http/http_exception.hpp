@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -47,6 +47,8 @@ public:
                    http_status_code    const  http_status = http_status_code::internal_server_error);
     explicit http_exception(string           const &message,
                             http_status_code const  http_status = http_status_code::internal_server_error);
+    http_exception& operator=(http_exception const &) = delete;
+    http_exception& operator=(http_exception&&) = delete;
 
     virtual http_status_code get_http_status_code() const;
     virtual string           get_title()            const;

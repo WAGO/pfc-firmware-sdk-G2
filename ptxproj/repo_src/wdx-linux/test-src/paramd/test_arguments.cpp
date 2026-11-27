@@ -70,13 +70,17 @@ TEST(arguments, construct_delete_parse)
     EXPECT_TRUE(stderr_output.find("base path for file-API given, using default") != std::string::npos) <<
         "stderr: \n" << stderr_output;
 
-    // Check defaults
+    // Check a help content is provided
     EXPECT_FALSE(args.get_help().empty());
-    EXPECT_FALSE(args.get_rest_api_base_path().empty());
-    EXPECT_FALSE(args.get_file_api_base_path().empty());
+
+    // Check defaults are non-empty/existing
+    EXPECT_FALSE(args.get_rest_api_base().empty());
+    EXPECT_FALSE(args.get_file_api_base().empty());
     EXPECT_FALSE(args.get_rest_api_socket().empty());
     EXPECT_FALSE(args.get_file_api_socket().empty());
     EXPECT_FALSE(args.get_backend_socket().empty());
+    EXPECT_FALSE(args.get_asset_bundle_directory().empty());
+    EXPECT_FALSE(args.get_asset_bundle_base().empty());
 }
 
 TEST(arguments, no_warnings_on_help)

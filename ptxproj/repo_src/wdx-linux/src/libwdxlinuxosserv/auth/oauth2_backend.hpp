@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -31,11 +31,8 @@
 //------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
-namespace wda {
-    class settings_store_i;
-}
-
 namespace linuxos {
+    class settings_store_i;
 namespace serv {
 namespace auth {
 
@@ -53,8 +50,8 @@ private:
     std::unique_ptr<backend_impl> impl;
 
 public:
-    oauth2_backend(std::shared_ptr<wdx::wda::settings_store_i>       settings_store,
-                   size_t                                       const broken_token_slowdown);
+    oauth2_backend(std::shared_ptr<wdx::linuxos::settings_store_i>       settings_store,
+                   size_t                                          const broken_token_slowdown);
     ~oauth2_backend() noexcept override;
     auth_result authenticate(std::string const &user,
                              std::string const &password) override;
@@ -65,7 +62,6 @@ public:
 //------------------------------------------------------------------------------
 // variables' and constants' definitions
 //------------------------------------------------------------------------------
-constexpr uint32_t const token_default_lifetime = 5 * 60;
 constexpr uint32_t const oauth_token_cache_time = 5 * 60;
 
 

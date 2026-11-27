@@ -1,0 +1,12 @@
+## SECTION=wago_specific_examples
+
+config BACNETSTACKSAMPLE
+  bool
+  default n
+  depends on BACNET
+	select HOST_CT_BUILD
+	select GOOGLETEST
+	select LIBWEBSOCKETS
+  prompt "BACnet CS-Labs Stack sample application"
+  help
+    Build the BACnet CS-Labs Stack sample application.

@@ -69,9 +69,9 @@ private:
     log_level_t log_level_m;
     tracer      tracer_m;
     uint32_t    trace_routes_m;
-    std::string rest_api_base_path_m;
-    std::string file_api_base_path_m;
-    std::string doc_base_path_m;
+    std::string rest_api_base_m;
+    std::string file_api_base_m;
+    std::string doc_base_m;
     std::string rest_api_socket_m;
     std::string file_api_socket_m;
     std::string frontend_socket_m;
@@ -80,6 +80,8 @@ private:
     bool        single_thread_mode_m;
     std::string ordernumber_m;
     std::string firmware_version_m;
+    std::string asset_bundle_directory_m;
+    std::string asset_bundle_base_m;
     WC_STATIC_ASSERT(sizeof(trace_routes_m) >= sizeof(wdx::wda::trace_route));
 
 public:
@@ -96,9 +98,9 @@ public:
     log_level_t  get_log_level();
     tracer       get_tracer();
     uint32_t     get_trace_routes();
-    std::string  get_rest_api_base_path();
-    std::string  get_doc_base_path();
-    std::string  get_file_api_base_path();
+    std::string  get_rest_api_base();
+    std::string  get_doc_base();
+    std::string  get_file_api_base();
     std::string  get_rest_api_socket();
     std::string  get_file_api_socket();
     std::string  get_frontend_socket();
@@ -107,6 +109,8 @@ public:
     bool         get_single_thread_mode();
     std::string  get_ordernumber();
     std::string  get_firmware_version();
+    std::string  get_asset_bundle_directory();
+    std::string  get_asset_bundle_base();
 
 private:
     void parse(int   argc,

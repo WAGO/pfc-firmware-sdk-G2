@@ -1,1 +1,1 @@
-* * * * *  /usr/sbin/logrotate -s /var/log/logrotate.status /etc/logrotate.conf
+* * * * *  /usr/sbin/wago-log-guard.sh; /usr/sbin/logrotate -s /var/log/logrotate.status /etc/logrotate.conf

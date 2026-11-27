@@ -1,0 +1,8 @@
+## SECTION=elrest_specific_tools
+
+config POLL_GPIO_KEYS
+	tristate
+	prompt "poll_gpio_keys"
+	select LIBCONFPARSE
+	help
+	  FIXME

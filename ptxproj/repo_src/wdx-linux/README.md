@@ -3,6 +3,12 @@
 All contents of this project is WDx related but mostly specific to Linux because
 it relies on specific technologies such as UNIX domain sockets.
 
+## Jenkins build status
+
+[![Build Status](https://aut-jenkins.wago.local/jenkins/buildStatus/icon?job=firmware%2Fwdx%2Fwdx-linux%2Fmain&&style=plastic&subject=%23${buildId}%20took%20${duration})](https://aut-jenkins.wago.local/jenkins/job/firmware/job/wdx/job/wdx-linux/)
+
+---
+
 ## Libaries
 
 All libaries are meant to be used on PFC like platforms to enable inter-process
@@ -74,7 +80,34 @@ connecting it to a webserver on Linux based systems.
 
 The WAGO Parameter Service daemon for Linux based systems.
 
-## Unit tests
+## Development, Building and Testing
+
+This project is a CMake project that requires an environment with the following tools and libraries:
+
+- CMake in the required version (see CMakeLists.txt)
+- googletest (only if unit tests are to be built; can be disabled)
+- Additional dependencies are fetched during the CMake build via PkgConfig when configured accordingly. Otherwise they are downloaded via FetchContent:
+  - [wdx-core](https://svgithub01001.wago.local/BU-Automation/wdx-core/)
+  - [common-header](https://svgithub01001.wago.local/BU-Automation/common-header/)
+  - [pfc-wstd](https://svgithub01001.wago.local/BU-Automation/pfc-wstd/)
+  - [daemon-utils](https://svgithub01001.wago.local/BU-Automation/daemon-utils/)
+
+### VS Code Configuration
+
+For development in VS Code, the following CMake configuration arguments should be set in `.vscode/settings.json`:
+
+```json
+"cmake.configureArgs": [
+    "-DFETCHCONTENT_SOURCE_DIR_WDX-CORE=${workspaceFolder}/../wdx-core",
+    "-DFETCHCONTENT_SOURCE_DIR_COMMON-HEADER=${workspaceFolder}/../common-header",
+    "-DFETCHCONTENT_SOURCE_DIR_PFC-WSTD=${workspaceFolder}/../pfc-wstd",
+    "-DFETCHCONTENT_SOURCE_DIR_DAEMON-UTILS=${workspaceFolder}/../daemon-utils"
+]
+```
+
+This configuration instructs CMake to use the repositories from the adjacent directories instead of downloading them via FetchContent. This speeds up the build process and enables local changes to the dependencies during development.
+
+### Unit tests
 
 In subdirectories "*test-inc*" and "*test-src*" are unit test sources provided.
 To skip compilation of test targets the CMake option WITHOUT_TEST may be set.

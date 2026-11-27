@@ -34,8 +34,10 @@
 //------------------------------------------------------------------------------
 // include files
 //------------------------------------------------------------------------------
-
 #include "chunk_manager.hpp"
+
+#include <wago/tsr.hpp>
+
 #include <gtest/gtest.h>
 
 //------------------------------------------------------------------------------
@@ -171,6 +173,22 @@ TEST(chunkmanager, test_optimize_if_nr_of_chunks_is_reduced)
     }
     // Should be less or sqrt(123) ~= 11
     EXPECT_EQ(my_manager.get_size() <= 11, true);
+}
+
+TEST(chunkmanager, zero_file_one_chunk)
+{
+    wago::test::tsr::build_tsr("92e2a53a-3e25-4a88-ace9-af6442853831")
+        .set_objective("Verify that a zero size file is handled correctly.")
+        .set_description(
+            " - Initialize chunk manager for zero size file.\n"
+            " - Add a chunk with zero length.\n"
+            " - Verify that the file is considered complete.")
+        .link_item("WAT-39585")
+        .apply(DISABLE_TSR_OUTPUT);
+
+    chunk_manager my_manager(0u);
+    my_manager.add_chunk(0, 0);
+    EXPECT_TRUE(my_manager.file_completed());
 }
 
 //---- End of source file ------------------------------------------------------

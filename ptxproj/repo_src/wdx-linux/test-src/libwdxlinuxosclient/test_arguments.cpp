@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -205,7 +205,7 @@ TEST(arguments, error_invalid_log_level)
     });
 }
 
-#ifndef SYSTEMD_INTEGRATION
+#if not SYSTEMD_INTEGRATION
 
 TEST(arguments, desired_user)
 {

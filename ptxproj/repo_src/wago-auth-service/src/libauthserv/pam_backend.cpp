@@ -5,7 +5,7 @@
 //
 // This file is part of project auth-service.
 //
-// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -177,7 +177,7 @@ int pam_invokation::conversation(size_t       const                 message_coun
         *response = prepared_response;
     }
     return result;
-} // parasoft-suppress CERT_C-FIO42-a-3 CERT_C-MEM31-a-2 CERT_CPP-ERR57-a-3 CERT_CPP-FIO51-a-3 "Bug in Parasoft memory analysis"
+} // parasoft-suppress CERT_C-FIO42-a-3 CERT_C-MEM31-a-2 CERT_CPP-ERR57-a-3 CERT_CPP-FIO51-a-3 CERT_C-CON30-a CERT_C-WIN30-a "Bug in Parasoft memory analysis"
 
 //------------------------------------------------------------------------------
 // function implementation

@@ -4,12 +4,12 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2018-2024 WAGO GmbH & Co. KG
+# Copyright (c) 2018-2025 WAGO GmbH & Co. KG
 
 #-----------------------------------------------------------------------------#
 # Script-name: update_config
 #
-# Updates networking configuration of hostname and dns domainname.
+# Updates dnsmasq configuration in case of domain changes.
 # Typically called when configuration data changed by config tools or by
 # DHCP/BOOTP.
 #
@@ -18,25 +18,14 @@
 
 set -u # error exit on undefined shell variables
 
+# Load config tool library.
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+    echo "Missing dependency config_tool_lib"
+    exit 64
+fi
+source /etc/config-tools/config_tool_lib
+
 dnsmasq_config_changed=false
-
-function DomainToResolvConf() {
-    local validdomain=$1
-    local resolvconf=/etc/resolv.conf
-
-    if [ "$validdomain" ]; then
-        if [ -s $resolvconf ]; then
-            # resolv.conf not empty, can use sed, insert search line
-            sed -i -e "1isearch $validdomain" -e "/^search/d" $resolvconf
-        else
-            # no sed on empty file
-            echo "search $validdomain" >$resolvconf
-        fi
-    else
-        # empty domain name, remove any search line in resolv.conf
-        sed -i -e "/^search/d" $resolvconf
-    fi
-}
 
 #Writing the domain to dnsmasq_default configuration file.
 #The file /etc/dnsmasq.conf can't be used because it is
@@ -59,7 +48,7 @@ function DomainToDNSMASQ() {
             sed -i -e "1,$domain_search/{$domain_search/s//domain=$domain/}" $dnsmasq_conf
         else
             #no domain -> we have to comment the domain-parameter (#domain=)
-            #otherwise dmasq will fail during startup
+            #otherwise dnsmasq will fail during startup
             sed -i -e "/^domain=/c#domain=" $dnsmasq_conf
         fi
         # We have to restart dnsmasq to re-read the configuration.
@@ -70,19 +59,23 @@ function DomainToDNSMASQ() {
 function UpdateDnsmasqConfig() {
     local DNSMASQ_CONFIG="/etc/dnsmasq.conf"
     local DNSMASQ_CONFIG_TMP="/tmp/dnsmasq.conf"
-    local NET_PARAMS=""
+    local NET_PARAMS=()
 
     if [[ -n ${NETCONF_BRIDGE_CONFIG+x} && -n ${NETCONF_IP_CONFIG+x} && -n ${NETCONF_INTERFACE_CONFIG+x} && -n ${NETCONF_INTERFACE_STATUSES+x} ]]; then
-        NET_PARAMS="--bridge-config $NETCONF_BRIDGE_CONFIG --ip-config $NETCONF_IP_CONFIG --interface-config $NETCONF_INTERFACE_CONFIG --interface-statuses $NETCONF_INTERFACE_STATUSES"
+        NET_PARAMS=(--bridge-config "$NETCONF_BRIDGE_CONFIG" --ip-config "$NETCONF_IP_CONFIG" --interface-config "$NETCONF_INTERFACE_CONFIG" --interface-statuses "$NETCONF_INTERFACE_STATUSES")
     fi
 
-    /etc/config-tools/config_dnsmasq_c --gen-config --no-dnsmasq-restart --dnsmasq-config $DNSMASQ_CONFIG_TMP $NET_PARAMS
-
-    if ! diff -q $DNSMASQ_CONFIG $DNSMASQ_CONFIG_TMP; then
-        mv $DNSMASQ_CONFIG_TMP $DNSMASQ_CONFIG
-        sync
-        dnsmasq_config_changed=true
+    if /etc/config-tools/config_dnsmasq_c --gen-config --no-dnsmasq-restart --dnsmasq-config $DNSMASQ_CONFIG_TMP "${NET_PARAMS[@]}"; then
+        if ! diff -q $DNSMASQ_CONFIG $DNSMASQ_CONFIG_TMP; then
+            mv $DNSMASQ_CONFIG_TMP $DNSMASQ_CONFIG
+            sync
+            dnsmasq_config_changed=true
+        fi
+    else
+        report_error "Updating dnsmasq configuration failed!" "" suppress
+        report_error "/etc/config-tools/config_dnsmasq_c --gen-config --no-dnsmasq-restart --dnsmasq-config $DNSMASQ_CONFIG_TMP ${NET_PARAMS[*]}"  "" suppress
     fi
+
 
     if [[ -e $DNSMASQ_CONFIG_TMP ]]; then
         rm -f $DNSMASQ_CONFIG_TMP &>/dev/null
@@ -93,8 +86,6 @@ function UpdateDnsmasqConfig() {
 PATH="/bin:/sbin:/usr/bin:/usr/sbin"
 
 validdomain="$(dnsdomainname)"
-
-DomainToResolvConf "$validdomain"
 DomainToDNSMASQ "$validdomain"
 
 # dnsmasq update relies on /etc/hosts too. Therefore, run dnsmasq update after UpdateHostConf part.

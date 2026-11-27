@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -17,6 +17,8 @@
 #include "utils/job_queue.hpp"
 #include "wago/wdx/parameter_provider_i.hpp"
 
+#include <wc/structuring.h>
+
 namespace wago {
 namespace wdx {
 
@@ -26,8 +28,7 @@ Wraps a `parameter_provider_i`-Implementation so that its methods are not called
 class serial_parameter_provider : public parameter_provider_i
 {
 public:
-    serial_parameter_provider(serial_parameter_provider const &) noexcept = default;
-    serial_parameter_provider &operator=(serial_parameter_provider const &) noexcept = default;
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(serial_parameter_provider)
     serial_parameter_provider(parameter_provider_i* wrapped_provider);
     ~serial_parameter_provider() noexcept override;
 

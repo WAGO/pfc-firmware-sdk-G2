@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -98,14 +98,14 @@ static bool allow_unauthenticated(std::string      const &service_base_url,
 authenticator::authenticator(shared_ptr<auth_settings_i>                        auth_settings,
                              shared_ptr<password_backend_i>                     basic_auth_backend,
                              shared_ptr<token_backend_i>                        token_auth_backend,
-                             string                                      const &service_base,
+                             string                                             service_base,
                              trace_route                                 const  route,
                              shared_ptr<authenticated_request_handler_i>        next_handler)
 : auth_settings_m(auth_settings)
 , basic_auth_m(basic_auth_backend)
 , token_auth_m(token_auth_backend)
-, service_base_m(service_base)
-, realm_m(service_base.substr(1))
+, service_base_m(std::move(service_base))
+, realm_m(service_base_m.substr(1))
 , route_m(route)
 , handler_m(next_handler)
 {
@@ -132,7 +132,7 @@ void authenticator::handle(std::unique_ptr<request_i> request) noexcept
         }
         else
         {
-            WC_DEBUG_LOG(string("Found header \"") + authorization_header_name + "\" for authentication");
+            wc_log(log_level_t::debug, string("Found header \"") + authorization_header_name + "\" for authentication");
 
             // Limit header length for security reasons
             if(authorisation_header.length() > max_authorization_header_length)
@@ -164,7 +164,7 @@ void authenticator::handle(std::unique_ptr<request_i> request) noexcept
                 wc_log(log_level_t::info, "Tried authentication for user \"" + user + "\"");
                 authenticated = basic_auth_m->authenticate(user, password);
 
-                if(authenticated.success && authenticated.expired)
+                if(authenticated.expired)
                 {
                     request->add_response_header(password_expired_header_name, password_expired_header_value);
                 }
@@ -203,15 +203,19 @@ void authenticator::handle(std::unique_ptr<request_i> request) noexcept
                                                           + string(auth_method_oauth2);
 
                 // WWW-Authenticate Response Header (see RFC 7617)
-                if (!request->has_http_header(no_auth_popup_name) || request->get_http_header(no_auth_popup_name) != no_auth_popup_value_on)
+                if(    !request->has_http_header(no_auth_popup_name)
+                    || (request->get_http_header(no_auth_popup_name) != no_auth_popup_value_on))
                 {
                     response_header[authenticate_header_name] = string(basic_auth) + " realm=\"" + realm_m + "\", "
                                                               + string(token_auth) + " realm=\"" + realm_m + "\"";
-                }
-                else if (request->get_http_header(no_auth_popup_name) != no_auth_popup_value_off)
-                {
-                    wc_log(notice, "unknown value for header '" + std::string(no_auth_popup_name) + "': '"
-                        + request->get_http_header(no_auth_popup_name) + "', using default value '" + no_auth_popup_value_off + "'");
+
+                    if(     request->has_http_header(no_auth_popup_name)
+                        && (request->get_http_header(no_auth_popup_name) != no_auth_popup_value_off))
+                    {
+                        wc_log(notice, "Unknown value for header '" + std::string(no_auth_popup_name) + "': '" +
+                               request->get_http_header(no_auth_popup_name) + "', "
+                               "using default value '" + no_auth_popup_value_off + "'");
+                    }
                 }
 
                 // Do not spoiler possible methods/routes, therefore mirror request method as allowed method
@@ -386,10 +390,10 @@ bool allow_unauthenticated(string           const &service_base_url,
         if(check_uri_length)
         {
             string service_uri = &request_uri[start_of_service_uri];
-            auto query_seperator = service_uri.find('?');
-            if(query_seperator != string::npos)
+            auto query_separator = service_uri.find('?');
+            if(query_separator != string::npos)
             {
-                service_uri = service_uri.substr(0, query_seperator);
+                service_uri = service_uri.substr(0, query_separator);
             }
             for(auto url_template : unauthenticated_urls)
             {

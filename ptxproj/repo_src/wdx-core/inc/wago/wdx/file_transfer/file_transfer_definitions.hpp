@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,9 +14,12 @@
 #ifndef INC_WAGO_WDX_FILE_TRANSFER_FILE_TRANSFER_DEFINITIONS_HPP_
 #define INC_WAGO_WDX_FILE_TRANSFER_FILE_TRANSFER_DEFINITIONS_HPP_
 
-#include <cstdint>
 #include "wago/wdx/requests.hpp"
 #include "wago/wdx/responses.hpp"
+
+#include <wc/structuring.h>
+
+#include <cstdint>
 
 namespace wago {
 namespace wdx {
@@ -32,9 +35,13 @@ Problems are to be reported with the following `status_codes`:
 */
 struct file_read_response : public response
 {
-    std::vector<uint8_t> data;
+    WC_DEFAULT_FIVE(file_read_response, override)
+
     file_read_response() = default;
     using response::response;
+
+    std::vector<uint8_t> data;
+
     explicit file_read_response(std::vector<uint8_t> data_);
 };
 
@@ -47,21 +54,27 @@ Problems are to be reported with the following `status_codes`:
 */
 struct file_info_response : public response
 {
+    WC_DEFAULT_FIVE(file_info_response, override)
+
+    file_info_response() = default;
+    using response::response;
+
     /**
     The highest offset of the file that exists, following the definition in Linux file system.
     Should be usable for a partial, sequential file upload to check which segment to upload next.
     */
     uint64_t file_size = 0;
-    file_info_response() = default;
-    using response::response;
     explicit file_info_response(uint64_t file_size_);
 };
 
 struct file_id_response : public response
 {
-    file_id registered_file_id;
+    WC_DEFAULT_FIVE(file_id_response, override)
+
     file_id_response() = default;
     using response::response;
+
+    file_id registered_file_id;
     explicit file_id_response(file_id id_);
 };
 

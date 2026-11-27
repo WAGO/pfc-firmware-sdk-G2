@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -51,12 +51,15 @@ using wdx::wda::http::request_handler_i;
 //------------------------------------------------------------------------------
 // function prototypes
 //------------------------------------------------------------------------------
-int open_new_socket(std::string const &fcgi_socket_path, int count_of_waiting_sockets);
+int open_new_socket(std::string const &fcgi_socket_path,
+                    std::string const &socket_owner,
+                    int                count_of_waiting_sockets);
 
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
 server::server(std::string       const &fcgi_socket,
+               std::string       const &socket_owner,
                trace_route       const  route,
                request_handler_i       &handler)
 : route_m(route)
@@ -71,20 +74,25 @@ server::server(std::string       const &fcgi_socket,
     if(!fcgi_socket.empty() && ((fcgi_socket[0] == '/') || (fcgi_socket[0] == '.')))
     {
         wc_log(log_level_t::info, ("FCGI socket path given, try to open new socket: " + fcgi_socket).c_str());
-        fcgi_socket_m = open_new_socket(fcgi_socket, count_of_waiting_sockets);
+        fcgi_socket_m = open_new_socket(fcgi_socket, socket_owner, count_of_waiting_sockets);
     }
 
     // In case of a name we expect to get a file descriptor from systemd
     else
     {
         wc_log(log_level_t::info, ("FCGI socket name given, try to find socket file descriptor: \"" + fcgi_socket + "\"").c_str());
-#ifdef SYSTEMD_INTEGRATION
+#if SYSTEMD_INTEGRATION
         fcgi_socket_m = linuxos::sal::systemd::get_instance().find_systemd_socket(fcgi_socket);
 
 #else // no SYSTEMD_INTEGRATION (legacy daemon)
         throw std::runtime_error("Integration for systemd provided sockets is missing");
                          
 #endif // SYSTEMD_INTEGRATION
+    }
+
+    if(linuxos::sal::filesystem::get_instance().fcntl(fcgi_socket_m, F_SETFD, FD_CLOEXEC) < 0)
+    {
+        throw std::runtime_error("Failed to set \"socket close on execution\" flag (FD_CLOEXEC) for security reasons");
     }
 }
 
@@ -146,20 +154,23 @@ bool server::receive_next(uint32_t timeout)
 //------------------------------------------------------------------------------
 // function implementation
 //------------------------------------------------------------------------------
-int open_new_socket(std::string const &fcgi_socket_path, int count_of_waiting_sockets)
+int open_new_socket(std::string const &fcgi_socket_path,
+                    std::string const &socket_owner,
+                    int                count_of_waiting_sockets)
 {
     int fd = sal::fcgi::get_instance().OpenSocket(fcgi_socket_path.c_str(), count_of_waiting_sockets);
     if(fd < 0)
     {
         throw std::runtime_error("Failed to open FCGI socket");
     }
-    if(linuxos::sal::filesystem::get_instance().fcntl(fd, F_SETFD, O_CLOEXEC) < 0)
+    if(linuxos::sal::filesystem::get_instance().chown(fcgi_socket_path.c_str(), socket_owner.c_str(), "www") < 0)
     {
-        throw std::runtime_error("Failed to set \"socket close on execution\" flag (O_CLOEXEC) for security reasons");
+        throw std::runtime_error("Failed to change socket owner/group to " + socket_owner + "/www: " + errno_to_string(errno));
     }
-    if(linuxos::sal::filesystem::get_instance().chown(fcgi_socket_path.c_str(), "www", "www") < 0)
+    constexpr auto mode = (S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP); // 660
+    if(linuxos::sal::filesystem::get_instance().chmod(fcgi_socket_path.c_str(), mode) < 0)
     {
-        throw std::runtime_error(std::string("Failed to change socket owner/group to www: ") + errno_to_string(errno));
+        throw std::runtime_error("Failed to change socket permissions: " + errno_to_string(errno));
     }
 
     return fd;

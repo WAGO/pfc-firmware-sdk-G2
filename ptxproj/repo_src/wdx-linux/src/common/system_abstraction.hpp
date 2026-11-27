@@ -33,6 +33,7 @@
 #include <string>
 #include <vector>
 
+#include <fcntl.h>
 #include <sys/poll.h>
 #include <sys/stat.h>
 #include <pwd.h>

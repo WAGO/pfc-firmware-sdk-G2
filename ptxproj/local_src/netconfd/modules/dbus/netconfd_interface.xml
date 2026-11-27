@@ -367,7 +367,11 @@
     <method name="backup">
       <arg name="config" direction="in" type="s">
         <doc:doc>
-          <doc:summary>Backup netconfd configuration</doc:summary>
+          <doc:summary>Path of the backup file. It has to be an absolute path to
+            an already existing regular file inside one of the permitted backup
+            directories (/tmp, /var/tmp, /home, /media, /mnt,
+            /etc/config-tools/default-settings). Paths containing '..' and
+            symbolic links are rejected.</doc:summary>
         </doc:doc>
       </arg>
       <arg name="targetversion" direction="in" type="s">
@@ -385,6 +389,9 @@
         <doc:description>
           <doc:para>
             Save netconfd configuration to given backup file.
+            A rejected or unusable backup file is always reported as the generic
+            error "Invalid backup file", so that the method cannot be used to
+            probe the file system.
           </doc:para>
         </doc:description>
       </doc:doc>
@@ -392,7 +399,8 @@
     <method name="restore">
       <arg name="config" direction="in" type="s">
         <doc:doc>
-          <doc:summary>Restore netconfd configuration</doc:summary>
+          <doc:summary>Path of the backup file. The same restrictions as for the
+            backup method apply.</doc:summary>
         </doc:doc>
       </arg>
       <arg name="result" direction="out" type="s">
@@ -405,6 +413,9 @@
           <doc:para>
             Restore netconfd configuration from given backup
             file.
+            A rejected, unreadable or invalid backup file is always reported as
+            the generic error "Invalid backup file", so that the method cannot be
+            used to probe the file system.
           </doc:para>
         </doc:description>
       </doc:doc>

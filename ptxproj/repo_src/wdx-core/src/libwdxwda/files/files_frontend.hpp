@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -59,10 +59,10 @@ private:
     unauthorized<wdx::parameter_service_file_api_i>       frontend_m;
 
 private:
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(files_frontend)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(files_frontend)
 
 public:
-    files_frontend(std::string                                     const &service_base,
+    files_frontend(std::string                                     service_base,
                    shared_ptr<settings_store_i>                    const  settings_store,
                    unauthorized<wdx::parameter_service_file_api_i> const  frontend);
     ~files_frontend() noexcept override;

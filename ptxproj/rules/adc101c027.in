@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config ADC101C027
+	tristate
+	prompt "adc101c027"
+	help
+	  FIXME

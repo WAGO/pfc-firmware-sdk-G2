@@ -1,0 +1,8 @@
+## SECTION=multimedia_xorg_driver_input
+
+config XORG_DRIVER_INPUT_MTEV
+	tristate
+	select XORG_SERVER 
+	prompt "mtev"
+	help
+	  FIXME

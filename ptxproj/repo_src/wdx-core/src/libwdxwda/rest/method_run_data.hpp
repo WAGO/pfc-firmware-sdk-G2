@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -41,9 +41,9 @@ private:
     std::shared_ptr<wdx::method_invocation_named_response> const response_m;
 
 public:
-    method_run_data(std::string                                            const &method_id,
+    method_run_data(std::string                                                  method_id,
                     uint32_t                                               const  timeout,
-                    std::shared_ptr<wdx::method_invocation_named_response> const  response);
+                    std::shared_ptr<wdx::method_invocation_named_response>        response);
 
     std::string                                            get_associated_method() const;
     uint32_t                                               get_timeout() const;

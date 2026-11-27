@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2022-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2022-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -50,7 +50,7 @@ public:
     ~file_factory_override();
 
 private:
-    WC_DISBALE_CLASS_COPY_AND_ASSIGN(file_factory_override)
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(file_factory_override)
 
 public:
     /// Returns mock to be used on the very next factory call

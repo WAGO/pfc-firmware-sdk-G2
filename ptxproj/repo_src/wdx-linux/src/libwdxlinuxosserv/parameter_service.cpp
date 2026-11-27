@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -29,6 +29,7 @@
 #include "device_description_loader.hpp"
 #include "device_extension_loader.hpp"
 #include "system_abstraction.hpp"
+#include "wago/wdx/linuxos/com/device_file_utils.hpp"
 
 #include <wago/wdx/wda/trace_routes.hpp>
 #include <wc/preprocessing.h>
@@ -82,14 +83,34 @@ static constexpr char    const additional_wdd_pattern[]    = WDE_DIR "/*.wdd.jso
 static constexpr size_t  const broken_token_slowdown       = 5;
 
 static identity_provider const identity;
+
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
+
 static void register_headstation_device(parameter_service_backend_i &backend,
                                         std::string                  ordernumber,
-                                        std::string                  firmware_version)
+                                        std::string                  firmware_version,
+                                        std::string const           &bundle_directory,
+                                        std::string const           &asset_bundle_base_url)
 {
     register_device_request headstation_device_request = { {  0, device_collections::root }, ordernumber, firmware_version };
+    
+    // Detect and populate asset bundle URL if available
+    std::string asset_bundle_file_path = com::find_best_matching_device_file(bundle_directory, ordernumber, firmware_version, ".json");
+    if (asset_bundle_file_path.empty())
+    {
+        wc_log(warning, "Did not find an asset bundle for device"
+                        " with ordernumber " + ordernumber + 
+                        " and firmware " + firmware_version);
+    }
+    else
+    {
+        auto pos = asset_bundle_file_path.rfind('/');
+        std::string asset_bundle_filename = (pos != std::string::npos) ? asset_bundle_file_path.substr(pos + 1) : asset_bundle_file_path;
+        headstation_device_request.asset_bundle_url = asset_bundle_base_url + "/" + asset_bundle_filename;
+    }
+    
     auto future_responses = backend.register_devices({headstation_device_request});
     future_responses.set_notifier([headstation_device_request](std::vector<response> responses){
         if(responses.at(0).has_error())
@@ -105,20 +126,23 @@ static void register_headstation_device(parameter_service_backend_i &backend,
 
 parameter_service::parameter_service(std::string headstation_ordernumber,
                                      std::string headstation_firmware_version,
-                                     std::string rest_api_base_path,
+                                     std::string daemon_user,
+                                     std::string rest_api_base_url,
                                      std::string rest_api_socket,
-                                     std::string file_api_base_path,
+                                     std::string file_api_base_url,
                                      std::string file_api_socket,
-                                     std::string doc_base_path)
+                                     std::string doc_base_url,
+                                     std::string asset_bundle_directory,
+                                     std::string asset_bundle_base_url)
 : headstation_ordernumber_m(std::move(headstation_ordernumber))
 , headstation_firmware_version_m(std::move(headstation_firmware_version))
 , settings_store_m(make_shared<settings_store>())
 , combined_backend_m(make_shared<auth::oauth2_backend>(settings_store_m, broken_token_slowdown))
 //, model_provider_m(make_unique<model_loader>(default_model_path)) // FIXME: Re-add model provider
 //, device_description_providers_m()
-, parameter_service_base_m(std::move(rest_api_base_path),
-                           std::move(file_api_base_path),
-                           std::move(doc_base_path),
+, parameter_service_base_m(std::move(rest_api_base_url),
+                           std::move(file_api_base_url),
+                           std::move(doc_base_url),
                            identity,
                            settings_store_m,
                            std::make_unique<auth::permissions>(),
@@ -127,15 +151,17 @@ parameter_service::parameter_service(std::string headstation_ordernumber,
                                return model_provider.get_model_information().get().wdm_content;
                            },
                            [](std::string ordernumber, std::string firmware_version){
-                               device_description_loader device_provider(default_repository_path, device_selection({ device_selector::headstation() }));
+                               device_description_loader device_provider(default_repository_path, device_selection({ device_selector::any }));
                                return device_provider.get_device_information(std::move(ordernumber), std::move(firmware_version)).get().content;
                            },
                            combined_backend_m,
                            combined_backend_m) // parasoft-suppress CERT_CPP-MEM56-a-1 "Bug in Parasoft? No unrelated smart pointers created at this point"
-, rest_api_server_m(std::make_unique<server>(std::move(rest_api_socket),
+, rest_api_server_m(std::make_unique<server>(rest_api_socket,
+                                             daemon_user,
                                              wdx::wda::trace_route::rest_api_call,
                                              parameter_service_base_m.get_rest_api_handler()))
-, file_api_server_m(std::make_unique<server>(std::move(file_api_socket),
+, file_api_server_m(std::make_unique<server>(file_api_socket,
+                                             daemon_user,
                                              wdx::wda::trace_route::file_api_call,
                                              parameter_service_base_m.get_file_api_handler()))
 {
@@ -147,7 +173,7 @@ parameter_service::parameter_service(std::string headstation_ordernumber,
     //providers.push_back(device_description_providers_m.back().get());
     //parameter_service_base_m.get_backend().register_device_description_providers(providers);
 
-    register_headstation_device(parameter_service_base_m.get_backend(), headstation_ordernumber_m, headstation_firmware_version_m);
+    register_headstation_device(parameter_service_base_m.get_backend(), headstation_ordernumber_m, headstation_firmware_version_m, asset_bundle_directory, asset_bundle_base_url);
 
     try
     {

@@ -6,6 +6,7 @@ config WDX_LINUX
 	select HOST_CMAKE
 	select GOOGLETEST
 	select LIBCOMMONHEADER
+	select LIBWSTD
 	select WAGO_DAEMON_UTILS
 	select WDX_CORE
 	select NLOHMANN_JSON

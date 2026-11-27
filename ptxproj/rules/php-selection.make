@@ -88,9 +88,6 @@ endif
 ifdef PTXCONF_PHP8_SAPI_FPM
 	@$(call install_link, php-selection, php8-fpm, /usr/bin/php-fpm)
 endif
-ifdef PTXCONF_PHP8_EXT_OPCACHE
-	@$(call install_link, php-selection, ../php8/opcache.so, /usr/lib/php/opcache.so)
-endif
 endif
 
 	@$(call install_finish, php-selection)

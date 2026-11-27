@@ -1,0 +1,11 @@
+## SECTION=wago_specific_config
+
+config WAGO_TOUCHWBM
+    bool
+    select CONFIG_TOOLS
+    default n
+    prompt "install Touch-WBMAPP"
+    help
+         Install Touch-WBMAPP, needs config-tools on backend side. Currently only
+         Perspecto devices are supported
+

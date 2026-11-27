@@ -94,9 +94,12 @@ user_permissions permissions::get_user_permissions(std::string const &user_name)
     {
         auto groups = serv::sal::wdx_permission::get_instance().get_user_groups(user_name);
 
-        std::remove_if(groups.begin(), groups.end(), [](std::string const &group_name){
-            return group_name.compare(0, wdx_permission_prefix_length, wdx_permission_prefix) != 0;
-        });
+        groups.erase(
+            std::remove_if(groups.begin(), groups.end(), [](std::string const &group_name){
+                return group_name.compare(0, wdx_permission_prefix_length, wdx_permission_prefix) != 0;
+            }),
+            groups.end()
+        );
 
         std::set<std::string> read_permissions;
         std::set<std::string> write_permissions;

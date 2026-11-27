@@ -1,0 +1,22 @@
+## SECTION=elrest_specific_applications
+
+config SCREEN_CARE
+	tristate
+	prompt "screen_care"
+	select QT5 if SCREEN_CARE_USE_QT5
+	select QT6 if SCREEN_CARE_USE_QT6
+	help
+	  qt based screen care application
+
+if SCREEN_CARE
+choice
+	prompt "QT_VERSION_USED"
+		config SCREEN_CARE_USE_QT5
+			bool
+			prompt "QT5"
+
+		config SCREEN_CARE_USE_QT6
+			bool
+			prompt "QT6"
+endchoice
+endif

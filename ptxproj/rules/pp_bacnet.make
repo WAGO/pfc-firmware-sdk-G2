@@ -17,7 +17,7 @@ PACKAGES-$(PTXCONF_PP_BACNET) += pp_bacnet
 # Paths and names
 #
 PP_BACNET                := pp_bacnet
-PP_BACNET_VERSION        := 2.1.0
+PP_BACNET_VERSION        := 3.0.1
 PP_BACNET_FOLDER         := pp_bacnet_git
 
 ifdef PTXCONF_LIBBACNETCONFIG_SOURCE_DEV

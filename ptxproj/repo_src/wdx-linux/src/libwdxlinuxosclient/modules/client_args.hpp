@@ -72,7 +72,7 @@ private:
 
     // Argument configuration values
     log_channel log_channel_m          = log_channel::syslog;
-    log_level_t log_level_m            = log_level_t::warning;
+    log_level_t log_level_m            = log_level_t::notice;
     tracer      tracer_m               = tracer::none;
     uint32_t    trace_routes_m         = 0;
     std::string desired_user_m         = "user";

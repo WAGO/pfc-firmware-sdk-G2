@@ -29,9 +29,10 @@ LIBGPG_ERROR_LICENSE_FILES := \
 	file://COPYING;md5=59530bdf33659b29e73d4adb9f9f6552 \
 	file://COPYING.LIB;md5=2d5025d4aa3495befef8f17206a5b0a1
 
-# workaround for linaro toolchain that uses a target triple instead of a quadruple
+
+# workaround for linaro and poky toolchains that uses a target triple instead of a quadruple
 # Use '=' to delay $(shell ...) calls until this is needed
-LIBGPG_ERROR_TARGET	= $(subst aarch64-linux-,aarch64-unknown-linux-,$(subst arm-linux-,arm-unknown-linux-,$(patsubst %-gnueabihf,%-gnueabi,$(patsubst i%86-pc-linux-gnu,i686-pc-linux-gnu,$(shell target=$(PTXCONF_GNU_TARGET); echo $${target/-*-linux/-$(if $(PTXCONF_ARCH_X86),pc,unknown)-linux})))))
+LIBGPG_ERROR_TARGET	= $(subst aarch64-unknown-linux,aarch64-unknown-linux-gnu,$(subst aarch64-linux-,aarch64-unknown-linux-,$(subst arm-linux-,arm-unknown-linux-,$(patsubst %-gnueabihf,%-gnueabi,$(patsubst i%86-pc-linux-gnu,i686-pc-linux-gnu,$(shell target=$(PTXCONF_GNU_TARGET); echo $${target/-*-linux/-$(if $(PTXCONF_ARCH_X86),pc,unknown)-linux}))))))
 LIBGPG_ERROR_TARGET_PTX	:= $(call remove_quotes, $(PTXCONF_GNU_TARGET))
 
 # ----------------------------------------------------------------------------

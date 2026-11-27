@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2019-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -23,6 +23,8 @@
 //#include <wago/wdx/wda/device_description_provider_i.hpp>
 #include <wago/future.hpp>
 #include <wago/wdx/responses.hpp>
+
+#include <wc/structuring.h>
 
 #include <string>
 
@@ -44,8 +46,11 @@ private:
     device_selection const selected_devices_m;
 
 public:
+    WC_DISBALE_CLASS_COPY_AND_ASSIGN(device_description_loader)
     device_description_loader(std::string      const &repository_path,
                               device_selection const &selected_devices);
+    device_description_loader(device_description_loader&&) noexcept = default;
+    device_description_loader& operator=(device_description_loader&&) noexcept = default;
     ~device_description_loader() noexcept ;//override;
 
     device_selector_response get_provided_devices() ;//override;

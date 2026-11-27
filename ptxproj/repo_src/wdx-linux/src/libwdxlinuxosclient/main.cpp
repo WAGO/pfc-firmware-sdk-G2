@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -176,12 +176,22 @@ int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handl
                 break;
 
             case tracer::ktrace:
-                wago::wtrace::set_tracer(wago::wtrace::get_kernel_tracer());
-                break;
-
+                WC_FALLTHROUGH;
             case tracer::ktrace_passive:
-                wago::wtrace::set_tracer(wago::wtrace::get_passive_kernel_tracer());
+            {
+                auto * const kt = (args->get_tracer() == tracer::ktrace)
+                    ? wago::wtrace::get_kernel_tracer()
+                    : wago::wtrace::get_passive_kernel_tracer();
+                if(kt != nullptr)
+                {
+                    wago::wtrace::set_tracer(kt);
+                }
+                else
+                {
+                    wc_log(warning, "Kernel tracing not available (insufficient permissions or debugfs not mounted). Tracing disabled.");
+                }
                 break;
+            }
 
             default:
                 WC_FAIL(("Tracer " + std::to_string(static_cast<unsigned>(args->get_tracer())) + " not supported").c_str());
@@ -199,7 +209,7 @@ int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handl
             }
         }
 
-    #ifndef SYSTEMD_INTEGRATION
+    #if not SYSTEMD_INTEGRATION
         // Drop privileges
         if(args->get_desired_user() != "root")
         {
@@ -215,6 +225,7 @@ int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handl
             if(initialized)
             {
                 wc_log(info, "WAGO Parameter Service client re-connected");
+                client->on_reconnect({ backend });
             }
             size_t           retry_delay = 100000;
             size_t const max_retry_delay = 10000000;
@@ -327,7 +338,7 @@ GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
 /// \param line
 ///   Line number where the failure occurred.
 //------------------------------------------------------------------------------
-void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a-3 "Intentionally replacing other as weak marked functions"
+void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a-3 CERT_CPP-DCL60-a "Intentionally replacing other as weak marked functions"
              char const * const szFile,
              char const * const szFunction,
              int const line)

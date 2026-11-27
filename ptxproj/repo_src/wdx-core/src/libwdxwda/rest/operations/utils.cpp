@@ -16,7 +16,9 @@
 ///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "utils.hpp"
 
 #include "wda_ipc/representation.hpp"
@@ -27,6 +29,9 @@
 #include <algorithm>
 
 
+//------------------------------------------------------------------------------
+// util implementation
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -185,9 +190,9 @@ void verify_instance_path(wdx::parameter_service_frontend_extended_i       &core
                           bool                                       const  method,
                           bool                                       const  definition)
 {
-    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get parameter definitions by path");
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_parameter_definitions_by_path");
     auto const response = core_frontend.get_parameter_definitions_by_path({ instance_path }).get().at(0);
-    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done");
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_parameter_definitions_by_path");
     verify_instance_path(response, instance_path, method, definition);
 }
 
@@ -196,15 +201,16 @@ std::unique_ptr<response_i> get_error_response(std::shared_ptr<request>        c
                                           std::shared_ptr<http_exception>       error)
 {
     std::unique_ptr<response_i> error_response;
+    auto const http_status = error->get_http_status_code();
 
     try
     {
         serializer_i const &serializer = req->get_serializer();
-        error_response = std::make_unique<response<std::shared_ptr<http_exception>>>(error->get_http_status_code(), serializer, std::move(error));
+        error_response = std::make_unique<response<std::shared_ptr<http_exception>>>(http_status, serializer, std::move(error));
     }
     catch(...)
     {
-        error_response = std::make_unique<http::head_response>(error->get_http_status_code());
+        error_response = std::make_unique<http::head_response>(http_status);
     }
 
     return error_response;

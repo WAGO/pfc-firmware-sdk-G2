@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -18,12 +18,11 @@
 #include "wdmm/device_model.hpp"
 #include "wdmm/device_description.hpp"
 #include "parameter_instance_collection.hpp"
+#include "loader/device_description_loader.hpp"
 
 
 namespace wago {
 namespace wdx {
-
-class device_description_loader;
 
 class device
 {
@@ -42,9 +41,10 @@ public:
     bool has_beta_parameters       = false;
     bool has_deprecated_parameters = false;
 
-    device(device_id const &id, std::string const &order_number_, std::string const &firmware_version);
+    device(device_id const &id, std::string order_number_, std::string firmware_version, std::string asset_bundle_url_ = "");
     std::string get_order_number() const;
     std::string get_firmware_version() const;
+    std::string get_asset_bundle_url() const;
 
     void add_description(device_description const &extension_description, device_model& device_model);
     void add_wdd(std::string wdd_content, device_model& device_model);
@@ -53,6 +53,7 @@ public:
 private:
     std::string m_order_number;
     std::string m_firmware_version;
+    std::string m_asset_bundle_url; ///< Asset bundle URL for this device (optional)
     std::vector<std::unique_ptr<device_description_loader>> m_incomplete_loaders;
 };
 

@@ -132,12 +132,106 @@ TEST_F(AMacDistributor, AssignsBridgesAndPortsDifferentMacs) {
 
   EXPECT_CALL(mock_netdev_manager_, SetMac(br0, Eq(base_mac_.ToString()))).Times(1);
   EXPECT_CALL(mock_netdev_manager_, SetMac(br1, Eq(base_mac_.Increment(1).ToString()))).Times(1);
-  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.Increment(2).ToString()))).Times(1);
-  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX2, Eq(base_mac_.Increment(3).ToString()))).Times(1);
-  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX11, Eq(base_mac_.Increment(4).ToString()))).Times(1);
-  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX12, Eq(base_mac_.Increment(5).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.Increment(4).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX2, Eq(base_mac_.Increment(5).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX11, Eq(base_mac_.Increment(2).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX12, Eq(base_mac_.Increment(3).ToString()))).Times(1);
 
   mac_distributor_->AssignMacs(netdevs);
+
+}
+
+TEST_F(AMacDistributor, AssignsPnCompatibleMacsToLastBridgeWithSinglePort) {
+
+  CreateDistributorWithMacInc(3);
+
+  AssignPortsToBridge(br0, { ethX1 });
+  netdevs.assign({ br0, ethX1 });
+
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX1)).WillOnce(Return(br0));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br0)).WillRepeatedly(Return(NetDevs{ethX1}));
+
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br0, Eq(base_mac_.ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.Increment(1).ToString()))).Times(1);
+
+  mac_distributor_->AssignMacs(netdevs);
+
+}
+
+TEST_F(AMacDistributor, AssignsPnCompatibleMacsByPortNameOrder) {
+
+  CreateDistributorWithMacInc(3);
+
+  AssignPortsToBridge(br0, { ethX1, ethX2 });
+  netdevs.assign({ br0, ethX1, ethX2 });
+
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX1)).WillOnce(Return(br0));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX2)).WillOnce(Return(br0));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br0)).WillRepeatedly(Return(NetDevs{ethX2, ethX1}));
+
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br0, Eq(base_mac_.ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.Increment(1).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX2, Eq(base_mac_.Increment(2).ToString()))).Times(1);
+
+  mac_distributor_->AssignMacs(netdevs);
+
+}
+
+TEST_F(AMacDistributor, AssignsPnCompatibleMacsToLastBridgeOnSeparatedTwoPortDevice) {
+
+  CreateDistributorWithMacInc(3);
+  AssignPortsToBridge(br0, { ethX1 });
+  AssignPortsToBridge(br1, { ethX2 });
+  netdevs.assign({ br0, br1, ethX1, ethX2 });
+
+  SetNetDevMac(br0, base_mac_);
+
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX1)).WillOnce(Return(br0));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX2)).WillOnce(Return(br1));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br0)).WillRepeatedly(Return(NetDevs{ethX1}));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br1)).WillRepeatedly(Return(NetDevs{ethX2}));
+
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br0, Eq(base_mac_.ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br1, Eq(base_mac_.Increment(1).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX2, Eq(base_mac_.Increment(2).ToString()))).Times(1);
+
+  mac_distributor_->AssignMacs(netdevs);
+
+}
+
+TEST_F(AMacDistributor, AssignsPnCompatibleMacsToLastBridgeWithoutReservedGap) {
+
+  CreateDistributorWithMacInc(6);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(_, _)).WillRepeatedly(PutToAssignmentList(std::ref(mac_assingment_list)));
+
+  AssignPortsToBridge(br0, { ethX1 });
+  AssignPortsToBridge(br1, { ethX2 });
+  AssignPortsToBridge(br2, { ethX11, ethX12 });
+  netdevs.assign( { br0, br1, br2, ethX1, ethX2, ethX11, ethX12 });
+
+  SetNetDevMac(br0, base_mac_);
+  SetNetDevMac(br1, base_mac_.Increment(1));
+  SetNetDevMac(br2, base_mac_.Increment(2));
+
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX1)).WillOnce(Return(br0));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX2)).WillOnce(Return(br1));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX11)).WillOnce(Return(br2));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX12)).WillOnce(Return(br2));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br0)).WillRepeatedly(Return(NetDevs{ethX1}));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br1)).WillRepeatedly(Return(NetDevs{ethX2}));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br2)).WillRepeatedly(Return(NetDevs{ethX11, ethX12}));
+
+  mac_distributor_->AssignMacs(netdevs);
+
+  EXPECT_THAT(mac_assingment_list, ElementsAre(AssigmentPair { Interface::CreateBridge("br0"), base_mac_.Increment(0) },
+                                               AssigmentPair { Interface::CreateBridge("br1"), base_mac_.Increment(1) },
+                                               AssigmentPair { Interface::CreateBridge("br2"), base_mac_.Increment(2) },
+                                               AssigmentPair { Interface::CreatePort("ethX1"), base_mac_.Increment(0) },
+                                               AssigmentPair { Interface::CreatePort("ethX2"), base_mac_.Increment(1) },
+                                               AssigmentPair { Interface::CreatePort("ethX11"), base_mac_.Increment(3) },
+                                               AssigmentPair { Interface::CreatePort("ethX12"), base_mac_.Increment(4) }
+                                               ));
 
 }
 
@@ -154,7 +248,6 @@ TEST_F(AMacDistributor, AssignsBridgesWithSinglePorts) {
   SetNetDevMac(br0, base_mac_);
   SetNetDevMac(br1, base_mac_.Increment(1));
   SetNetDevMac(br2, base_mac_.Increment(2));
-  SetNetDevMac(br3, base_mac_.Increment(3));
 
   EXPECT_CALL(mock_netdev_manager_, GetParent(ethX1)).WillOnce(Return(br0));
   EXPECT_CALL(mock_netdev_manager_, GetParent(ethX2)).WillOnce(Return(br1));
@@ -172,6 +265,37 @@ TEST_F(AMacDistributor, AssignsBridgesWithSinglePorts) {
   EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.ToString()))).Times(1);
   EXPECT_CALL(mock_netdev_manager_, SetMac(ethX2, Eq(base_mac_.Increment(1).ToString()))).Times(1);
   EXPECT_CALL(mock_netdev_manager_, SetMac(ethX11, Eq(base_mac_.Increment(2).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX12, Eq(base_mac_.Increment(4).ToString()))).Times(1);
+
+  mac_distributor_->AssignMacs(netdevs);
+
+}
+
+TEST_F(AMacDistributor, AssignsOnlyLastBridgeWithPnCompatibleOffsets) {
+
+  CreateDistributorWithMacInc(6);
+
+  AssignPortsToBridge(br0, { ethX1 });
+  AssignPortsToBridge(br1, { ethX2, ethX11 });
+  AssignPortsToBridge(br2, { ethX12 });
+  netdevs.assign({ br0, br1, br2, ethX1, ethX2, ethX11, ethX12 });
+
+  SetNetDevMac(br0, base_mac_);
+
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX1)).WillOnce(Return(br0));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX2)).WillOnce(Return(br1));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX11)).WillOnce(Return(br1));
+  EXPECT_CALL(mock_netdev_manager_, GetParent(ethX12)).WillOnce(Return(br2));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br0)).WillRepeatedly(Return(NetDevs{ethX1}));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br1)).WillRepeatedly(Return(NetDevs{ethX2, ethX11}));
+  EXPECT_CALL(mock_netdev_manager_, GetChildren(br2)).WillRepeatedly(Return(NetDevs{ethX12}));
+
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br0, Eq(base_mac_.ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br1, Eq(base_mac_.Increment(1).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(br2, Eq(base_mac_.Increment(2).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX1, Eq(base_mac_.ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX2, Eq(base_mac_.Increment(4).ToString()))).Times(1);
+  EXPECT_CALL(mock_netdev_manager_, SetMac(ethX11, Eq(base_mac_.Increment(5).ToString()))).Times(1);
   EXPECT_CALL(mock_netdev_manager_, SetMac(ethX12, Eq(base_mac_.Increment(3).ToString()))).Times(1);
 
   mac_distributor_->AssignMacs(netdevs);
@@ -276,9 +400,9 @@ TEST_F(AMacDistributor, AssignsAlwaysSameMacsToBridges) {
   EXPECT_THAT(mac_assingment_list, ElementsAre(AssigmentPair { Interface::CreateBridge("br0"), base_mac_.Increment(0) },
                                                AssigmentPair { Interface::CreateBridge("br2"), base_mac_.Increment(2) },
                                                AssigmentPair { Interface::CreatePort("ethX1"), base_mac_.Increment(1) },
-                                               AssigmentPair { Interface::CreatePort("ethX2"), base_mac_.Increment(3) },
-                                               AssigmentPair { Interface::CreatePort("ethX11"), base_mac_.Increment(4) },
-                                               AssigmentPair { Interface::CreatePort("ethX12"), base_mac_.Increment(5) }
+                                               AssigmentPair { Interface::CreatePort("ethX2"), base_mac_.Increment(5) },
+                                               AssigmentPair { Interface::CreatePort("ethX11"), base_mac_.Increment(3) },
+                                               AssigmentPair { Interface::CreatePort("ethX12"), base_mac_.Increment(4) }
                                                ));
 
   mac_assingment_list.clear();

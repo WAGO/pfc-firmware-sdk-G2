@@ -25,7 +25,7 @@ namespace wdx {
 template <typename T, typename TData>
 class provider_collection
 {
-
+private:
     struct mp
     {
         T* provider;
@@ -44,8 +44,7 @@ class provider_collection
         return nullptr;
     }
 
-    public:
-
+public:
     bool add(T* provider, TData data)
     {
         std::lock_guard<std::mutex> guard(m_provider_mutex);

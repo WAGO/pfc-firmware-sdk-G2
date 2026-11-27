@@ -1,0 +1,9 @@
+## SECTION=wago_specific_libs
+
+config LIBWSTD
+	bool
+	select HOST_CMAKE
+	select GOOGLETEST
+	prompt "libwstd"
+	help
+	  WAGO standard library (C++).

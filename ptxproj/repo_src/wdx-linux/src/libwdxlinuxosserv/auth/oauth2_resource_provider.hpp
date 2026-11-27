@@ -23,6 +23,8 @@
 #include <wc/structuring.h>
 #include <wc/std_includes.h>
 
+#include <wc/structuring.h>
+
 #include <string>
 
 //------------------------------------------------------------------------------
@@ -34,7 +36,7 @@ namespace linuxos {
 namespace serv {
 namespace auth {
 
-class oauth2_resource_provider
+class oauth2_resource_provider final
 {
     WC_DISBALE_CLASS_COPY_AND_ASSIGN(oauth2_resource_provider)
 

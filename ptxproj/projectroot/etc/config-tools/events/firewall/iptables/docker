@@ -29,21 +29,97 @@ FW_DYN_NAME="docker"
 NETNS_PATH="/var/run/netns"
 DOCKER_IPT_NAMESPACE="WAGO_DOCKER_IPT"
 
-if  test -e $NETNS_PATH"/"$DOCKER_IPT_NAMESPACE && test -r $DOCKER_PIDFILE && ps -p `cat $DOCKER_PIDFILE` > /dev/null 2>&1; then
-    test -d $FW_DYN_DIR_DEFAULT || mkdir -p $FW_DYN_DIR_DEFAULT                                               #ensure that the dynamic-loading mechanism is initialized correctly
-    test -e $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME && rm -f $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME                               #remove rulesets to prevent double entries
-    ip netns exec $DOCKER_IPT_NAMESPACE iptables-save | grep -vE ":(INPUT|OUTPUT|FORWARD|POSTROUTING|PREROUTING)" > $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME
+IPTABLES_BIN="/sbin/iptables"
+
+docker_running()
+{
+    docker info >/dev/null 2>&1
+}
+
+docker_ready()
+{
+    test -e "$NETNS_PATH/$DOCKER_IPT_NAMESPACE" &&
+    test -r "$DOCKER_PIDFILE" &&
+    ps -p "$(cat "$DOCKER_PIDFILE")" >/dev/null 2>&1
+}
+
+wait_for_docker_ready()
+{
+    local timeout=60
+
+    while [ "$timeout" -gt 0 ]; do
+        docker_ready && return 0
+
+        sleep 1
+        timeout=$((timeout - 1))
+    done
+}
+
+#
+# Docker erreichbar, aber Namespace/PID-Datei evtl. noch nicht fertig.
+# Dann kurz warten bevor wir in den cleanup-Zweig laufen.
+#
+if docker_running && ! docker_ready; then
+    wait_for_docker_ready
+fi
+
+
+
+# For --apply while Docker is running: no iptables flush happens, Docker rules
+# are already present. Remove docker file to prevent set_dynamic_default from
+# adding duplicates. If Docker is NOT running, fall through to the cleanup
+# branch below so stale DOCKER rules left in FORWARD get removed even on --apply.
+if [[ "$1" == "--apply" ]] && docker_ready; then
+    rm -f "$FW_DYN_DIR_DEFAULT/$FW_DYN_NAME" 2>/dev/null
+    exit 0
+fi
+
+AWK_DOCKER_FILTER='
+    /^#/      { next }
+    /^\*/     { table=$0; nr=0; nc=0; delete seen; next }
+    /^COMMIT$/ {
+        if (nr > 0 || nc > 0) {
+            print table
+            for (i=0; i<nc; i++) print cdefs[i]
+            for (i=0; i<nr; i++) print drules[i]
+            print "COMMIT"
+        }
+        nr=0; nc=0
+        next
+    }
+    /^:.*DOCKER/ { if (!seen[$0]++) cdefs[nc++]=$0; next }
+    /^:/      { next }
+    /DOCKER|docker|br-[0-9a-f]+/ { if (!seen[$0]++) drules[nr++]=$0; next }
+'
+
+if docker_ready; then
+    mkdir -p "$FW_DYN_DIR_DEFAULT" 2>/dev/null
+    # Extract Docker-specific rules from real iptables, deduplicated.
+    iptables-save | awk "$AWK_DOCKER_FILTER" > $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME
+
+    # Fallback: after a firewall flush real iptables is empty; use namespace backup.
+    if [ ! -s $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME ]; then
+        ip netns exec $DOCKER_IPT_NAMESPACE iptables-save \
+            | awk "$AWK_DOCKER_FILTER" > $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME
+    fi
+
+    # Sync namespace: flush and rebuild with clean Docker-only rules
+    for table in filter nat mangle raw; do
+        ip netns exec $DOCKER_IPT_NAMESPACE $IPTABLES_BIN -t $table -F 2>/dev/null
+        ip netns exec $DOCKER_IPT_NAMESPACE $IPTABLES_BIN -t $table -X 2>/dev/null
+    done
+    if [ -s $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME ]; then
+        ip netns exec $DOCKER_IPT_NAMESPACE iptables-restore --noflush \
+            < $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME 2>/dev/null
+    fi
 else
     test -e $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME && rm -f $FW_DYN_DIR_DEFAULT/$FW_DYN_NAME                                   #remove deprecated rulesets
     # Only apply if firewall enabled
-    cat /etc/firewall/firewall.conf | grep "enabled" > /dev/null 2>&1
-    if [[ $? == 0 ]]; then
-        iptables --wait -nL FORWARD | grep "DOCKER" > /dev/null 2>&1
-        if [[ $? == 0 ]]; then
+    if grep "enabled" /etc/firewall/firewall.conf > /dev/null 2>&1; then
+        if iptables --wait -nL FORWARD | grep "DOCKER" > /dev/null 2>&1; then
         # restart firewall to clear deprecated rulesets
         /etc/config-tools/firewall firewall --disable > /dev/null 2>&1
         /etc/config-tools/firewall firewall --enable  > /dev/null 2>&1
         fi
     fi
 fi
-    

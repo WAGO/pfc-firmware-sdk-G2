@@ -44,6 +44,9 @@ class linux_file final : public file_i
     WC_DISBALE_CLASS_COPY_AND_ASSIGN(linux_file)
 
 public:
+    /// Suffix for temporary files.
+    constexpr static char const temp_file_suffix[] = ".tmp";
+
     //------------------------------------------------------------------------------
     /// Constructs a new Linux file abstraction for read access.
     ///

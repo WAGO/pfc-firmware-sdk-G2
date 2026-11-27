@@ -363,7 +363,9 @@ namespace netconf
     Status status = persistence_executor_->Restore(path_persistence_file_, bridge_config_read, ip_configs_read,
                                                    interface_configs, dip_ip_config_read, interfaces_read);
 
-    EXPECT_EQ(StatusCode::FILE_READ, status.GetStatusCode());
+    // A failure on the caller provided file is reported generically, the one on the internal
+    // persistence file below keeps its own code.
+    EXPECT_EQ(StatusCode::BACKUP_FILE_INVALID, status.GetStatusCode());
     EXPECT_TRUE(bridge_config_read.empty());
     EXPECT_TRUE(ip_configs_read.empty());
     EXPECT_TRUE(interfaces_read.empty());
@@ -434,7 +436,8 @@ namespace netconf
     Status status = persistence_executor_->Restore(path_persistence_file_, bridge_config_read, ip_configs_read,
                                                    interface_configs, dip_ip_config_read, interfaces_read);
 
-    EXPECT_EQ(StatusCode::BACKUP_VERSION, status.GetStatusCode());
+    EXPECT_EQ(StatusCode::BACKUP_FILE_INVALID, status.GetStatusCode()) << status.ToString();
+    EXPECT_THAT(status.ToString(), testing::HasSubstr("Unknown backup data version"));
     EXPECT_TRUE(bridge_config_read.empty());
     EXPECT_TRUE(ip_configs_read.empty());
     EXPECT_TRUE(interfaces_read.empty());
@@ -456,7 +459,8 @@ namespace netconf
     Status status = persistence_executor_->Restore(path_persistence_file_, bridge_config_read, ip_configs_read,
                                                    interface_configs, dip_ip_config_read, interfaces_read);
 
-    EXPECT_EQ(StatusCode::BACKUP_VERSION, status.GetStatusCode());
+    EXPECT_EQ(StatusCode::BACKUP_FILE_INVALID, status.GetStatusCode()) << status.ToString();
+    EXPECT_THAT(status.ToString(), testing::HasSubstr("Unknown backup data version"));
     EXPECT_TRUE(bridge_config_read.empty());
     EXPECT_TRUE(ip_configs_read.empty());
     EXPECT_TRUE(interfaces_read.empty());

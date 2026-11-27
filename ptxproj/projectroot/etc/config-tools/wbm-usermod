@@ -1,0 +1,302 @@
+#!/usr/bin/env bash
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+#
+# Copyright (c) 2026 WAGO Kontakttechnik GmbH & Co. KG
+
+#-----------------------------------------------------------------------------#
+# Script:   /etc/config-tools/wbm-usermod
+#
+# Brief:    Modify a user account via WBM: set group memberships, lock/unlock.
+#
+# Author:   WAGO Kontakttechnik GmbH & Co. KG
+#-----------------------------------------------------------------------------#
+
+# load general definitions and functions
+if [ ! -f "/etc/config-tools/config_tool_lib" ]; then
+  echo "config_tool_lib missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/config_tool_lib
+
+if [ ! -f "/etc/config-tools/wbm-lib.sh" ]; then
+  echo "wbm-lib.sh missing"
+  exit 255
+fi
+
+# shellcheck source=/dev/null
+. /etc/config-tools/wbm-lib.sh
+
+set -o errexit
+set -o errtrace
+set -o nounset
+set -o pipefail
+
+
+#-------------- functions ------------------------#
+
+
+function show_help
+{
+  echo
+  echo "* Modify a user account via WBM *"
+  echo
+  echo "Usage: wbm-usermod <user> set-groups <group>[,<group>...]"
+  echo "       wbm-usermod <user> lock-user"
+  echo "       wbm-usermod <user> unlock-user"
+  echo
+  echo "set-groups replaces the user's full set of supported group memberships"
+  echo "with the given comma-separated list (empty string removes all of them)."
+  echo
+  echo "Users:  determined by wbm-users"
+  # shellcheck disable=SC2154
+  echo "Groups: ${SUPPORTED_GROUPS[*]}"
+  echo
+}
+
+
+# Remove <user> from one or more <groups> using gpasswd.
+# Exits with SHELL_ERROR on the first failure; groups already removed are NOT
+# rolled back (gpasswd calls are not atomic across multiple groups).
+function remove_user_from_groups
+{
+  local user; user="${1}"
+  shift
+  local group
+  for group in "$@"; do
+    # shadow-utils usermod/gpasswd support --; guards against names starting with '-'.
+    run_or_die "gpasswd -d ${user} ${group}" \
+      "Failed to remove ${user} from group ${group}" \
+      gpasswd -d "${user}" -- "${group}"  # --delete
+  done
+}
+
+
+# Lock <user> account (prevents password login) using usermod -L.
+# Exits with SHELL_ERROR on failure.
+function lock_user
+{
+  local user; user="${1}"
+  # shadow-utils usermod/gpasswd support --; guards against names starting with '-'.
+  run_or_die "usermod -L ${user}" "Failed to lock user ${user}" \
+    usermod -L -- "${user}"  # --lock
+}
+
+
+# Unlock <user> account using usermod -U.
+# Exits with SHELL_ERROR on failure.
+function unlock_user
+{
+  local user; user="${1}"
+  # shadow-utils usermod/gpasswd support --; guards against names starting with '-'.
+  run_or_die "usermod -U ${user}" "Failed to unlock user ${user}" \
+    usermod -U -- "${user}"  # --unlock
+}
+
+
+#-------------- action handlers ------------------------#
+
+
+# Return 0 if at least one user other than <excluded_user> is a member of any
+# ADMIN_GROUP; 1 if <excluded_user> is the last administrator across all admin groups.
+function has_remaining_admin
+{
+  local excluded; excluded="${1}"
+  local group
+  local member
+  # shellcheck disable=SC2154
+  for group in "${ADMIN_GROUPS[@]}"; do
+    while IFS= read -r member; do
+      [[ -n "${member}" ]] || continue
+      [[ "${member}" != "${excluded}" ]] && return 0
+    done < <(grep "^${group}:" /etc/group 2>/dev/null | cut -d: -f4 | tr ',' '\n')
+  done
+  return 1
+}
+
+
+# Return the subset of <user>'s current groups that are in SUPPORTED_GROUPS,
+# via the global array CURRENT_SUPPORTED_GROUPS.
+function current_supported_groups
+{
+  local user; user="${1}"
+  CURRENT_SUPPORTED_GROUPS=()
+  local group
+  while IFS= read -r group; do
+    [[ -n "${group}" ]] || continue
+    # shellcheck disable=SC2154
+    if [[ " ${SUPPORTED_GROUPS[*]} " == *" ${group} "* ]]; then
+      CURRENT_SUPPORTED_GROUPS+=("${group}")
+    fi
+  done < <(id -Gn -- "${user}" 2>/dev/null | tr ' ' '\n')  # -G=--groups -n=--name
+}
+
+
+# Reconcile <user>'s supported-group membership to exactly match the given
+# comma-separated <group_list> (empty string means "no supported groups").
+# Also maintains the implicit 'wbm' and 'sshlogin' memberships and refuses to
+# leave the system without a remaining administrator.
+function action_set_groups
+{
+  local user; user="${1}"
+  shift
+  # shellcheck disable=SC2154
+  [[ "$#" -eq 1 ]] || die_error "${MISSING_PARAMETER}" "group list required for set-groups" \
+    "Usage: wbm-usermod <user> set-groups <group>[,<group>...]"
+
+  local desired_groups=()
+  if [[ -n "${1}" ]]; then
+    split_group_list "${1}"
+    # shellcheck disable=SC2154  # SPLIT_GROUPS is set by split_group_list (wbm-lib.sh)
+    desired_groups=("${SPLIT_GROUPS[@]}")
+  fi
+  local group
+  for group in "${desired_groups[@]+"${desired_groups[@]}"}"; do
+    validate_group "${group}"
+  done
+
+  current_supported_groups "${user}"
+  # shellcheck disable=SC2154  # CURRENT_SUPPORTED_GROUPS is set by current_supported_groups
+
+  local to_add=()
+  local to_remove=()
+  for group in "${desired_groups[@]+"${desired_groups[@]}"}"; do
+    [[ " ${CURRENT_SUPPORTED_GROUPS[*]+"${CURRENT_SUPPORTED_GROUPS[*]}"} " == *" ${group} "* ]] || to_add+=("${group}")
+  done
+  for group in "${CURRENT_SUPPORTED_GROUPS[@]+"${CURRENT_SUPPORTED_GROUPS[@]}"}"; do
+    [[ " ${desired_groups[*]+"${desired_groups[*]}"} " == *" ${group} "* ]] || to_remove+=("${group}")
+  done
+
+  # prevent leaving the system without a remaining administrator
+  local will_be_admin=false
+  for group in "${desired_groups[@]+"${desired_groups[@]}"}"; do
+    # shellcheck disable=SC2154
+    if [[ " ${ADMIN_GROUPS[*]} " == *" ${group} "* ]]; then
+      will_be_admin=true
+      break
+    fi
+  done
+  if [[ "${will_be_admin}" == "false" ]] && is_admin_user "${user}"; then
+    # shellcheck disable=SC2154
+    has_remaining_admin "${user}" || \
+      die_error "${INVALID_PARAMETER}" "${user} is the last administrator" \
+        "Cannot update groups for ${user}: no other administrator would remain"
+  fi
+
+  remove_user_from_groups "${user}" "${to_remove[@]+"${to_remove[@]}"}"
+  for group in "${to_add[@]+"${to_add[@]}"}"; do
+    add_user_to_group "${user}" "${group}"
+  done
+
+  # Auto-manage wbm: membership in wbmadmin or wbmuser implies WBM login access.
+  local wants_wbm=false
+  for group in "${desired_groups[@]+"${desired_groups[@]}"}"; do
+    # shellcheck disable=SC2154
+    if [[ " ${WBM_REQUIRED_GROUPS[*]} " == *" ${group} "* ]]; then
+      wants_wbm=true
+      break
+    fi
+  done
+  if [[ "${wants_wbm}" == "true" ]]; then
+    add_user_to_group "${user}" "wbm"
+  elif id -Gn -- "${user}" 2>/dev/null | grep -qwF "wbm"; then
+    gpasswd -d "${user}" -- "wbm"  # --delete
+  fi
+
+  # Auto-add to sshlogin: membership in fwupdate or wagoupload implies SSH access.
+  # (Explicit removal of sshlogin is already covered above since it's a SUPPORTED_GROUP.)
+  # Best-effort: skip silently when the sshlogin group is absent on this system.
+  if grep -q '^sshlogin:' /etc/group; then
+    for group in "${desired_groups[@]+"${desired_groups[@]}"}"; do
+      # shellcheck disable=SC2154
+      if [[ " ${SSH_REQUIRED_GROUPS[*]} " == *" ${group} "* ]]; then
+        add_user_to_group "${user}" "sshlogin"
+        break
+      fi
+    done
+  fi
+}
+
+
+function action_lock_user
+{
+  local user; user="${1}"
+  shift
+  [[ "$#" -eq 0 ]] || die_error "${INVALID_PARAMETER}" "lock-user takes no extra arguments" \
+    "Usage: wbm-usermod <user> lock-user"
+  # prevent locking the last active administrator
+  if is_admin_user "${user}" && ! has_remaining_active_admin "${user}"; then
+    die_error "${INVALID_PARAMETER}" "${user} is the last active administrator" \
+      "Cannot lock ${user}: no other active administrator would remain"
+  fi
+  lock_user "${user}"
+}
+
+
+function action_unlock_user
+{
+  local user; user="${1}"
+  shift
+  [[ "$#" -eq 0 ]] || die_error "${INVALID_PARAMETER}" "unlock-user takes no extra arguments" \
+    "Usage: wbm-usermod <user> unlock-user"
+  unlock_user "${user}"
+}
+
+
+#-------------- main-programm ------------------------#
+
+
+function main
+{
+  if [ "${1:-}" = "-h" ] || [ "${1:-}" = "--help" ]; then
+    show_help
+    # shellcheck disable=SC2154
+    exit "${SUCCESS}"
+  fi
+
+  [[ "$#" -ge 2 ]] || die_error "${MISSING_PARAMETER}" "expected: <user> <action> [group-list]" \
+    "Usage: wbm-usermod <user> set-groups <group>[,<group>...]  or  wbm-usermod <user> lock-user|unlock-user"
+
+  local target_user; target_user="${1}"
+  local action;      action="${2}"
+
+  user_exists "${target_user}" || \
+    die_error "${INVALID_PARAMETER}" "unknown user: ${target_user}" "Unknown user: ${target_user}"
+
+  # --- restrict editing to users within UID range from /etc/login.defs ---
+  # PREDEFINED_USERS are always editable regardless of their UID.
+  # shellcheck disable=SC2154
+  if [[ " ${PREDEFINED_USERS[*]} " != *" ${target_user} "* ]]; then
+    read_uid_range
+    # shellcheck disable=SC2154
+    is_user_in_uid_range "${target_user}" "${UID_MIN}" "${UID_MAX}" || \
+      die_error "${INVALID_PARAMETER}" \
+        "user ${target_user} is outside editable UID range ${UID_MIN}..${UID_MAX}" \
+        "User ${target_user} cannot be modified: not in UID range ${UID_MIN}..${UID_MAX}"
+  fi
+
+  case "${action}" in
+    set-groups)   action_set_groups   "${target_user}" "${@:3}" ;;
+    lock-user)    action_lock_user    "${target_user}" "${@:3}" ;;
+    unlock-user)  action_unlock_user  "${target_user}" "${@:3}" ;;
+    *)
+      die_error "${INVALID_PARAMETER}" "unknown action: ${action}" \
+        "Unknown action '${action}'. Use set-groups, lock-user, or unlock-user."
+      ;;
+  esac
+
+  # shellcheck disable=SC2154
+  exit "${SUCCESS}"
+}
+
+# Run main under an exclusive lock to prevent TOCTOU races on admin-safety checks.
+# flock fd 9 is held for the duration of main, ensuring check-and-act is atomic.
+# /var/lock is used as the standard lock directory on the target.
+(
+  # shellcheck disable=SC2154
+  flock -x 9 || exit "${SHELL_ERROR}"  # --exclusive
+  main "$@"
+) 9>/var/lock/wbm-users.lock

@@ -82,6 +82,11 @@ public:
     /// This method will be responsible to handle an incoming
     /// message addressed to the id of this object.
     virtual void handle_message(data_istream &received) = 0;
+
+    /// Called when the connection this object communicates over has been lost.
+    /// Default implementation does nothing; proxies use this to reject calls
+    /// which will never receive a response.
+    virtual void on_connection_lost() noexcept {}
 };
 
 

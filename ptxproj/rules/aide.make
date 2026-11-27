@@ -16,8 +16,8 @@ PACKAGES-$(PTXCONF_AIDE) += aide
 #
 # Paths and names
 #
-AIDE_VERSION	:= 0.19.2
-AIDE_MD5	:= 538a5660b753fe6ccdd1093f8924f5c3
+AIDE_VERSION	:= 0.19.3
+AIDE_MD5	:= 4129c3250f1cd8437ab59f35a427956e
 AIDE		:= aide-$(AIDE_VERSION)
 AIDE_SUFFIX	:= tar.gz
 AIDE_URL	:= https://github.com/aide/aide/releases/download/v$(AIDE_VERSION)/$(AIDE).$(AIDE_SUFFIX)
@@ -25,7 +25,7 @@ AIDE_SOURCE	:= $(SRCDIR)/$(AIDE).$(AIDE_SUFFIX)
 AIDE_DIR	:= $(BUILDDIR)/$(AIDE)
 AIDE_LICENSE		:= GPLv2
 AIDE_LICENSE_FILE	:= COPYING
-AIDE_LICENSE_FILES	:= file://$(AIDE_LICENSE_FILE);md5=b234ee4d69f5fce4486a80fdaf4a4263
+AIDE_LICENSE_FILES	:= file://$(AIDE_LICENSE_FILE);md5=009def0d6e7c4b75309d13260cd35386
 
 # ----------------------------------------------------------------------------
 # Get

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -19,12 +19,13 @@ namespace wago {
 namespace wdx {
 inline namespace wdmm {
 
-struct enum_member {
+struct enum_member final
+{
     std::string name;
     enum_member_id_t id;
 };
 
-struct enum_definition
+struct enum_definition final
 {
     name_t name;
     std::vector<enum_member> members;

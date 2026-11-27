@@ -34,6 +34,7 @@ fi
 readonly ROUTING_CONFIG_FILE="/etc/specific/routing.conf"
 readonly ROUTING_CONFIG_REMOVE_FILE="/tmp/routing_remove.conf"
 readonly VALIDATE_GATEWAY_CONFIG="/etc/init.d/validate_gateway_config"
+readonly IP_DATA_CHECK="/etc/config-tools/ipdatacheck"
 
 readonly GATEWAY_DEFAULT_METRIC=20
 readonly GATEWAY_DEFAULT_VALUE=""
@@ -325,23 +326,260 @@ function print_routes
 function read_config_file
 {
     local -r routing_config_file="$1"
-    
-    if [[ -f $routing_config_file ]]; then
-        . "$routing_config_file"
 
-        # Validate data read from config file.
-        if ! static_route_arrays_have_same_length static_dest static_dest_mask static_gw static_interface static_metric static_routing_type static_state ; then
+    if [[ -f $routing_config_file ]]; then
+        local parsed_state=""
+        local -a parsed_static_dest=( )
+        local -a parsed_static_dest_mask=( )
+        local -a parsed_static_gw=( )
+        local -a parsed_static_interface=( )
+        local -a parsed_static_metric=( )
+        local -a parsed_static_routing_type=( )
+        local -a parsed_static_state=( )
+        local -a parsed_masquerading_interface=( )
+        local -a parsed_masquerading_state=( )
+        local -a parsed_masquerading_routing_type=( )
+        local -a parsed_port_forwarding_state=( )
+        local -a parsed_port_forwarding_interface=( )
+        local -a parsed_port_forwarding_port=( )
+        local -a parsed_port_forwarding_protocol=( )
+        local -a parsed_port_forwarding_forward_ip=( )
+        local -a parsed_port_forwarding_forward_port=( )
+        local line
+        local name
+        local index
+        local value
+
+        while IFS= read -r line || [[ -n $line ]]; do
+            [[ -z $line ]] && continue
+
+            if [[ $line =~ ^state=(enabled|disabled)$ ]]; then
+                [[ -n $parsed_state ]] && return $CONFIG_FILE_INCONSISTENT
+                parsed_state=${BASH_REMATCH[1]}
+                continue
+            fi
+
+            if [[ ! $line =~ ^([a-z_]+)\[([0-9]+)\]=(.*)$ ]]; then
+                return $CONFIG_FILE_INCONSISTENT
+            fi
+
+            name=${BASH_REMATCH[1]}
+            index=${BASH_REMATCH[2]}
+            value=${BASH_REMATCH[3]}
+
+            case "$name" in
+                static_dest)
+                    [[ $index == ${#parsed_static_dest[@]} && ( $value == default || $(is_valid_ipv4 "$value") == true ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_dest[$index]=$value
+                    ;;
+                static_dest_mask)
+                    [[ $index == ${#parsed_static_dest_mask[@]} && $(is_valid_netmask "$value") == true ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_dest_mask[$index]=$value
+                    ;;
+                static_gw)
+                    [[ $index == ${#parsed_static_gw[@]} && ( -z $value || $(is_valid_ipv4 "$value") == true ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_gw[$index]=$value
+                    ;;
+                static_interface)
+                    [[ $index == ${#parsed_static_interface[@]} && ( -z $value || $(is_valid_interface "$value") == true ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_interface[$index]=$value
+                    ;;
+                static_metric)
+                    [[ $index == ${#parsed_static_metric[@]} && $value =~ ^[0-9]+$ ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_metric[$index]=$value
+                    ;;
+                static_routing_type)
+                    [[ $index == ${#parsed_static_routing_type[@]} && $value =~ ^[A-Za-z0-9_.-]+$ ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_routing_type[$index]=$value
+                    ;;
+                static_state)
+                    [[ $index == ${#parsed_static_state[@]} && ( $value == enabled || $value == disabled ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_static_state[$index]=$value
+                    ;;
+                masquerading_interface)
+                    [[ $index == ${#parsed_masquerading_interface[@]} && $(is_valid_interface "$value") == true ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_masquerading_interface[$index]=$value
+                    ;;
+                masquerading_state)
+                    [[ $index == ${#parsed_masquerading_state[@]} && ( $value == enabled || $value == disabled ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_masquerading_state[$index]=$value
+                    ;;
+                masquerading_routing_type)
+                    [[ $index == ${#parsed_masquerading_routing_type[@]} && $value =~ ^[A-Za-z0-9_.-]+$ ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_masquerading_routing_type[$index]=$value
+                    ;;
+                port_forwarding_state)
+                    [[ $index == ${#parsed_port_forwarding_state[@]} && ( $value == enabled || $value == disabled ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_port_forwarding_state[$index]=$value
+                    ;;
+                port_forwarding_interface)
+                    [[ $index == ${#parsed_port_forwarding_interface[@]} && $(is_valid_interface "$value") == true ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_port_forwarding_interface[$index]=$value
+                    ;;
+                port_forwarding_port)
+                    [[ $index == ${#parsed_port_forwarding_port[@]} && $(is_valid_port "$value") == true ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_port_forwarding_port[$index]=$value
+                    ;;
+                port_forwarding_protocol)
+                    [[ $index == ${#parsed_port_forwarding_protocol[@]} && ( $value == tcp || $value == udp || $value == tcpudp ) ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_port_forwarding_protocol[$index]=$value
+                    ;;
+                port_forwarding_forward_ip)
+                    [[ $index == ${#parsed_port_forwarding_forward_ip[@]} && $(is_valid_ipv4 "$value") == true ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_port_forwarding_forward_ip[$index]=$value
+                    ;;
+                port_forwarding_forward_port)
+                    [[ $index == ${#parsed_port_forwarding_forward_port[@]} && $(is_valid_port "$value") == true ]] || return $CONFIG_FILE_INCONSISTENT
+                    parsed_port_forwarding_forward_port[$index]=$value
+                    ;;
+                *)
+                    return $CONFIG_FILE_INCONSISTENT
+                    ;;
+            esac
+        done < "$routing_config_file"
+
+        [[ -n $parsed_state ]] || return $CONFIG_FILE_INCONSISTENT
+
+        if ! static_route_arrays_have_same_length parsed_static_dest parsed_static_dest_mask parsed_static_gw parsed_static_interface parsed_static_metric parsed_static_routing_type parsed_static_state ; then
             return $CONFIG_FILE_INCONSISTENT
         fi
-        if ! masquerading_arrays_have_same_length masquerading_interface masquerading_routing_type masquerading_state ; then
+        if ! masquerading_arrays_have_same_length parsed_masquerading_interface parsed_masquerading_routing_type parsed_masquerading_state ; then
             return $CONFIG_FILE_INCONSISTENT
         fi
-        if ! port_forwarding_arrays_have_same_length port_forwarding_state port_forwarding_interface port_forwarding_port port_forwarding_protocol port_forwarding_forward_ip port_forwarding_forward_port ; then
+        if ! port_forwarding_arrays_have_same_length parsed_port_forwarding_state parsed_port_forwarding_interface parsed_port_forwarding_port parsed_port_forwarding_protocol parsed_port_forwarding_forward_ip parsed_port_forwarding_forward_port ; then
             return $CONFIG_FILE_INCONSISTENT
         fi
+
+        state=$parsed_state
+        static_dest=("${parsed_static_dest[@]}")
+        static_dest_mask=("${parsed_static_dest_mask[@]}")
+        static_gw=("${parsed_static_gw[@]}")
+        static_interface=("${parsed_static_interface[@]}")
+        static_metric=("${parsed_static_metric[@]}")
+        static_routing_type=("${parsed_static_routing_type[@]}")
+        static_state=("${parsed_static_state[@]}")
+        masquerading_interface=("${parsed_masquerading_interface[@]}")
+        masquerading_state=("${parsed_masquerading_state[@]}")
+        masquerading_routing_type=("${parsed_masquerading_routing_type[@]}")
+        port_forwarding_state=("${parsed_port_forwarding_state[@]}")
+        port_forwarding_interface=("${parsed_port_forwarding_interface[@]}")
+        port_forwarding_port=("${parsed_port_forwarding_port[@]}")
+        port_forwarding_protocol=("${parsed_port_forwarding_protocol[@]}")
+        port_forwarding_forward_ip=("${parsed_port_forwarding_forward_ip[@]}")
+        port_forwarding_forward_port=("${parsed_port_forwarding_forward_port[@]}")
     fi
 
     replace_default_gw_destination_by_quad_zero static_dest
+
+    return $SUCCESS
+}
+
+function routing_config_values_are_valid
+{
+    [[ $state == enabled || $state == disabled ]] || return 1
+    static_route_arrays_have_same_length static_dest static_dest_mask static_gw static_interface static_metric static_routing_type static_state || return 1
+    masquerading_arrays_have_same_length masquerading_interface masquerading_routing_type masquerading_state || return 1
+    port_forwarding_arrays_have_same_length port_forwarding_state port_forwarding_interface port_forwarding_port port_forwarding_protocol port_forwarding_forward_ip port_forwarding_forward_port || return 1
+
+    local index=0
+    while [[ $index -lt ${#static_dest[@]} ]]; do
+        [[ ${static_dest[$index]} == default || $(is_valid_ipv4 "${static_dest[$index]}") == true ]] || return 1
+        [[ $(is_valid_netmask "${static_dest_mask[$index]}") == true ]] || return 1
+        [[ -z ${static_gw[$index]} || $(is_valid_ipv4 "${static_gw[$index]}") == true ]] || return 1
+        [[ -z ${static_interface[$index]} || $(is_valid_interface "${static_interface[$index]}") == true ]] || return 1
+        [[ ${static_metric[$index]} =~ ^[0-9]+$ ]] || return 1
+        [[ ${static_routing_type[$index]} =~ ^[A-Za-z0-9_.-]+$ ]] || return 1
+        [[ ${static_state[$index]} == enabled || ${static_state[$index]} == disabled ]] || return 1
+        ((index++))
+    done
+
+    index=0
+    while [[ $index -lt ${#masquerading_interface[@]} ]]; do
+        [[ $(is_valid_interface "${masquerading_interface[$index]}") == true ]] || return 1
+        [[ ${masquerading_state[$index]} == enabled || ${masquerading_state[$index]} == disabled ]] || return 1
+        [[ ${masquerading_routing_type[$index]} =~ ^[A-Za-z0-9_.-]+$ ]] || return 1
+        ((index++))
+    done
+
+    index=0
+    while [[ $index -lt ${#port_forwarding_interface[@]} ]]; do
+        [[ $(is_valid_interface "${port_forwarding_interface[$index]}") == true ]] || return 1
+        [[ ${port_forwarding_state[$index]} == enabled || ${port_forwarding_state[$index]} == disabled ]] || return 1
+        [[ $(is_valid_port "${port_forwarding_port[$index]}") == true ]] || return 1
+        [[ ${port_forwarding_protocol[$index]} == tcp || ${port_forwarding_protocol[$index]} == udp || ${port_forwarding_protocol[$index]} == tcpudp ]] || return 1
+        [[ $(is_valid_ipv4 "${port_forwarding_forward_ip[$index]}") == true ]] || return 1
+        [[ $(is_valid_port "${port_forwarding_forward_port[$index]}") == true ]] || return 1
+        ((index++))
+    done
+
+    return 0
+}
+
+function print_routing_config
+{
+    local index=0
+
+    printf 'state=%s\n' "$state"
+
+    while [[ $index -lt ${#static_dest[@]} ]]; do
+        printf '\nstatic_dest[%d]=%s\n' "$index" "${static_dest[$index]}"
+        printf 'static_dest_mask[%d]=%s\n' "$index" "${static_dest_mask[$index]}"
+        printf 'static_gw[%d]=%s\n' "$index" "${static_gw[$index]}"
+        printf 'static_interface[%d]=%s\n' "$index" "${static_interface[$index]}"
+        printf 'static_metric[%d]=%s\n' "$index" "${static_metric[$index]}"
+        printf 'static_routing_type[%d]=%s\n' "$index" "${static_routing_type[$index]}"
+        printf 'static_state[%d]=%s\n' "$index" "${static_state[$index]}"
+        ((index++))
+    done
+
+    index=0
+    while [[ $index -lt ${#masquerading_interface[@]} ]]; do
+        printf '\nmasquerading_interface[%d]=%s\n' "$index" "${masquerading_interface[$index]}"
+        printf 'masquerading_state[%d]=%s\n' "$index" "${masquerading_state[$index]}"
+        printf 'masquerading_routing_type[%d]=%s\n' "$index" "${masquerading_routing_type[$index]}"
+        ((index++))
+    done
+
+    index=0
+    while [[ $index -lt ${#port_forwarding_interface[@]} ]]; do
+        printf '\nport_forwarding_interface[%d]=%s\n' "$index" "${port_forwarding_interface[$index]}"
+        printf 'port_forwarding_state[%d]=%s\n' "$index" "${port_forwarding_state[$index]}"
+        printf 'port_forwarding_port[%d]=%s\n' "$index" "${port_forwarding_port[$index]}"
+        printf 'port_forwarding_protocol[%d]=%s\n' "$index" "${port_forwarding_protocol[$index]}"
+        printf 'port_forwarding_forward_ip[%d]=%s\n' "$index" "${port_forwarding_forward_ip[$index]}"
+        printf 'port_forwarding_forward_port[%d]=%s\n' "$index" "${port_forwarding_forward_port[$index]}"
+        ((index++))
+    done
+
+    return $SUCCESS
+}
+
+function write_routing_config_file
+{
+    local target_file="$1"
+    local tmp_file
+    local old_umask
+
+    routing_config_values_are_valid || return $CONFIG_DATA_ERROR
+
+    old_umask=$(umask)
+    umask 077
+    tmp_file=$(mktemp -- "${target_file}.tmp.XXXXXX")
+    local status=$?
+    umask "$old_umask"
+    [[ $status -eq 0 ]] || return $INTERNAL_ERROR
+
+    if ! print_routing_config > "$tmp_file"; then
+        rm -f -- "$tmp_file"
+        return $INTERNAL_ERROR
+    fi
+
+    sync
+    if ! /bin/mv -- "$tmp_file" "$target_file"; then
+        rm -f -- "$tmp_file"
+        return $INTERNAL_ERROR
+    fi
+    sync
 
     return $SUCCESS
 }
@@ -383,6 +621,15 @@ function write_static_routes_to_file
     # Routing enabled/IP forwarding state
     local state=disabled
 
+    # Static routing parameters
+    local -a static_dest=( )
+    local -a static_dest_mask=( )
+    local -a static_gw=( )
+    local -a static_interface=( )
+    local -a static_metric=( )
+    local -a static_routing_type=( )
+    local -a static_state=( )
+
     # Masquerading parameters
     local -a masquerading_interface=( )
     local -a masquerading_state=( )
@@ -396,72 +643,63 @@ function write_static_routes_to_file
     local -a port_forwarding_forward_ip=( )
     local -a port_forwarding_forward_port=( )
 
-    local tmp_file="/tmp/config_routing.tmp"
-    local read_status
-    read_config_file $ROUTING_CONFIG_FILE
-    read_status=$?
+    local read_status=$SUCCESS
+    if [[ -s $ROUTING_CONFIG_FILE ]]; then
+        read_config_file "$ROUTING_CONFIG_FILE"
+        read_status=$?
 
-    if [[ $read_status -ne $SUCCESS ]];  then
-        return $read_status
+        if [[ $read_status -ne $SUCCESS ]];  then
+            return $read_status
+        fi
     fi
 
-    # Write temporary file first. After write operation is completed move temporary file to routing config file.
+    static_dest=("${dest_arr[@]}")
+    static_dest_mask=("${dest_mask_arr[@]}")
+    static_gw=("${gw_arr[@]}")
+    static_interface=("${interface_arr[@]}")
+    static_metric=("${metric_arr[@]}")
+    static_routing_type=("${routing_type_arr[@]}")
+    static_state=("${state_arr[@]}")
 
-    # Write general routing parameters
-    echo "state=$state" > "$tmp_file"
-
-    #Write static routing parameters
-    local index=0
-    local count="${#dest_arr[@]}"
-    echo >> "$tmp_file"
-    while [[ $index -lt $count ]]; do
-        echo "static_dest[$index]=${dest_arr[$index]}" >> "$tmp_file"
-        echo "static_dest_mask[$index]=${dest_mask_arr[$index]}" >> "$tmp_file"
-        echo "static_gw[$index]=${gw_arr[$index]}" >> "$tmp_file"
-        echo "static_interface[$index]=${interface_arr[$index]}" >> "$tmp_file"
-        echo "static_metric[$index]=${metric_arr[$index]}" >> "$tmp_file"
-        echo "static_routing_type[$index]=${routing_type_arr[$index]}" >> "$tmp_file"
-        echo "static_state[$index]=${state_arr[$index]}" >> "$tmp_file"
-        ((index++))
-    done
-
-    # Write masquerading parameters
-    index=0
-    count="${#masquerading_interface[@]}"
-    echo >> "$tmp_file"
-    while [[ $index -lt $count ]]; do
-        echo "masquerading_interface[$index]=${masquerading_interface[$index]}" >> "$tmp_file"
-        echo "masquerading_state[$index]=${masquerading_state[$index]}" >> "$tmp_file"
-        echo "masquerading_routing_type[$index]=${masquerading_routing_type[$index]}" >> "$tmp_file"
-        ((index++))
-    done
-
-    # Write port-forwarding parameters
-    index=0
-    count="${#port_forwarding_interface[@]}"
-    echo >> "$tmp_file"
-    while [[ $index -lt $count ]]; do
-        echo "port_forwarding_interface[$index]=${port_forwarding_interface[$index]}" >> "$tmp_file"
-        echo "port_forwarding_state[$index]=${port_forwarding_state[$index]}" >> "$tmp_file"
-        echo "port_forwarding_port[$index]=${port_forwarding_port[$index]}" >> "$tmp_file"
-        echo "port_forwarding_protocol[$index]=${port_forwarding_protocol[$index]}" >> "$tmp_file"
-        echo "port_forwarding_forward_ip[$index]=${port_forwarding_forward_ip[$index]}" >> "$tmp_file"
-        echo "port_forwarding_forward_port[$index]=${port_forwarding_forward_port[$index]}" >> "$tmp_file"
-        ((index++))
-    done
-    sync
-    /usr/bin/mv "$tmp_file" "$ROUTING_CONFIG_FILE"
-    sync
-
-    return $SUCCESS
+    write_routing_config_file "$ROUTING_CONFIG_FILE"
 }
 
 function is_valid_interface
 {
-    local itf=$1
+    local itf="$1"
     local ret="false"
-    pat='^[^[:space:]/]{1,15}$'
+    local pat='^[A-Za-z0-9][A-Za-z0-9_.-]{0,14}$'
     [[ "${itf}" =~ $pat ]] && ret="true"
+    echo "$ret"
+}
+
+function is_valid_ipv4
+{
+    if "$IP_DATA_CHECK" --verify-ip "$1" >/dev/null 2>&1; then
+        echo "true"
+    else
+        echo "false"
+    fi
+}
+
+function is_valid_netmask
+{
+    if "$IP_DATA_CHECK" --verify-netmask "$1" >/dev/null 2>&1; then
+        echo "true"
+    else
+        echo "false"
+    fi
+}
+
+function is_valid_port
+{
+    local port="$1"
+    local ret="false"
+
+    if [[ $port =~ ^[0-9]{1,5}$ ]] && ((10#$port <= 65535)); then
+        ret="true"
+    fi
+
     echo "$ret"
 }
 

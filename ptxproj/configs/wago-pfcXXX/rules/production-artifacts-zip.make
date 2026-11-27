@@ -18,21 +18,18 @@ IMAGE_PRODUCTION_ARTIFACTS_DOWNLOAD_PATH := wago_intern/artifactory_sources
 ifndef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES
 
 IMAGE_PRODUCTION_ARTIFACTS_HEX_RAW	:= firmware.tar
-SVNREV = $(call assert,$(shell ptxd_get_svn_revision | sed 's/svn/r/g'),"Error: cannot determine SVN revision. Aborting!")
-FWVER = $(call assert,$(shell cat "$(PTXDIST_WORKSPACE)/projectroot/etc/REVISIONS" | sed 's/FIRMWARE=/V/g' | sed 's/\.//g' | sed 's/\x28/_/g' | sed 's/\x29//g'), "Error: cannot determine FW version. Aborting!")
+SVNREV = $(call assert,$(shell ptxd_get_svn_revision | sed -e 's/svn/r/g'),"Error: cannot determine SVN revision. Aborting!")
+FWREV = $(call ptx/get-alternative, projectroot, etc/REVISIONS)
+FWVER = $(call assert,$(shell cat "$(FWREV)" | sed -e 's/FIRMWARE=/V/g' -e 's/\.//g' -e 's/\x28/_/g' -e 's/\x29//g'), "Error: cannot determine FW version. Aborting!")
 
 NAME_PTXCONF := PFC-G2
-
-MODEM_FW_IMAGE_DE := EC25EFAR06A06M4G_01.006.01.006.mfw
-MODEM_FW_IMAGE_GLOBAL := EG25GGBR07A08M2G_01.002.01.002.mfw
 ARTIFACTORY_BASE_URL			:= $(call remove_quotes, ${PTXCONF_ARTIFACTORY_BASE_URL})
+MODEM_FW_IMAGE_DE := EC25EFAR06A21M4G_20.300.20.300.mfw
+MODEM_FW_IMAGE_GLOBAL := EG25GGBR07A08M2G_01.002.01.002.mfw
 PROD_ARTIFACTS_MODEM_FW_IMAGE_DE := ${ARTIFACTORY_BASE_URL}/modem-firmware-generic-prod/quectel/EC25E/$(MODEM_FW_IMAGE_DE)
 PROD_ARTIFACTS_MODEM_FW_IMAGE_GLOBAL := ${ARTIFACTORY_BASE_URL}/modem-firmware-generic-prod/quectel/EG25G/$(MODEM_FW_IMAGE_GLOBAL)
 
 IMAGE_PRODUCTION_ARTIFACTS_EMMC_HDIMG	:= emmc-wago-production-pfc200v3.hdimg emmc-wago-production-pfc100g2.hdimg
-
-PROD_ARTIFACTS_MODEM_FW_MD5_FILE	:= ${IMAGE_PRODUCTION_ARTIFACTS_ZIP_PATH}/$(PROD_ARTIFACTS_MODEM_FW_IMAGE).md5
-PROD_ARTIFACTS_MODEM_FW_MD5	= $(shell [ -f "$(PROD_ARTIFACTS_MODEM_FW_MD5_FILE)" ] && cat "$(PROD_ARTIFACTS_MODEM_FW_MD5_FILE)")
 
 IMAGE_PRODUCTION_ARTIFACTS_ZIP_ARCHIVE = $(IMAGEDIR)/production-artifacts_$(NAME_PTXCONF)_$(FWVER)_$(SVNREV).zip
 IMAGE_PRODUCTION_ARTIFACTS_HEX_NAME = firmware_$(FWVER)_$(SVNREV)_development.hex
@@ -40,7 +37,7 @@ IMAGE_PRODUCTION_ARTIFACTS_ZIP_IMAGE = production-artifacts_$(NAME_PTXCONF)_*.zi
 
 $(IMAGE_PRODUCTION_ARTIFACTS_ZIP_IMAGE):
 	@$(call targetinfo)
-	
+
 	# prepare: copy all necessary production artifacts to images/production-artifacts-zip
 	@mkdir -p $(IMAGEDIR)/$(IMAGE_PRODUCTION_ARTIFACTS_ZIP)
 	${PTXDIST_WORKSPACE}/scripts/production-helpers/download_modem_fw.sh \
@@ -54,6 +51,7 @@ $(IMAGE_PRODUCTION_ARTIFACTS_ZIP_IMAGE):
 	@for emmc_image in $(IMAGE_PRODUCTION_ARTIFACTS_EMMC_HDIMG) ; do \
 		cp $(IMAGEDIR)/$$emmc_image $(IMAGE_PRODUCTION_ARTIFACTS_ZIP_PATH)/$$(sed 's/\(emmc-wago-production-pfc.*\).*\.hdimg/\1_$(FWVER)_$(SVNREV)_development.img/' <<< $$emmc_image); \
 	done
+
 	# modem fw files
 	cp $(IMAGE_PRODUCTION_ARTIFACTS_DOWNLOAD_PATH)/$(MODEM_FW_IMAGE_DE) $(IMAGE_PRODUCTION_ARTIFACTS_ZIP_PATH)/
 	cp $(IMAGE_PRODUCTION_ARTIFACTS_DOWNLOAD_PATH)/$(MODEM_FW_IMAGE_GLOBAL) $(IMAGE_PRODUCTION_ARTIFACTS_ZIP_PATH)/

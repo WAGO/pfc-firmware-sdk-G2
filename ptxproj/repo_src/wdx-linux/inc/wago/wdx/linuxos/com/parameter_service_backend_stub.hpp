@@ -72,13 +72,19 @@ public:
     ///   Group for socket to be set.
     /// \param channel
     ///   Trace channel to start/stop on incoming IPC calls.
+    /// \param asset_bundle_directory
+    ///   Directory containing asset bundle files.
+    /// \param asset_bundle_base_url
+    ///   Base URL for asset bundle URLs.
     //------------------------------------------------------------------------------
     WDXLINUXOSCOM_API parameter_service_backend_stub(std::string                               const &connection_name,
                                                      wdx::parameter_service_backend_extended_i       &original_backend,
                                                      std::string                               const &socket_path,
                                                      uid_t                                            socket_owner,
                                                      gid_t                                            socket_group,
-                                                     wc_trace_channels                         const  channel);
+                                                     wc_trace_channels                         const  channel,
+                                                     std::string                               const &asset_bundle_directory,
+                                                     std::string                               const &asset_bundle_base_url);
 
     WDXLINUXOSCOM_API parameter_service_backend_stub(parameter_service_backend_stub&&) noexcept;
     WDXLINUXOSCOM_API parameter_service_backend_stub& operator=(parameter_service_backend_stub&&) noexcept;

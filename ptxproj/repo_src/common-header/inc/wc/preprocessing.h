@@ -5,7 +5,7 @@
 //
 // This file is part of project common-header.
 //
-// Copyright (c) 2017-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2017-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -33,6 +33,12 @@
 //------------------------------------------------------------------------------
 // macros
 //------------------------------------------------------------------------------
+
+/// \def WC_EXPAND(x)
+/// Helper macro expands an expression.
+//lint -estring(960, WC_EXPAND) to disable Rule 19.4 it is necessary to disable all 960 messages,
+//                              disallowed definition for macro
+#define WC_EXPAND(x) x
 
 /// \def WC_STR(x)
 /// Helper macro makes a string of an expression.

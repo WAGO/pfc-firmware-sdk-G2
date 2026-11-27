@@ -1,0 +1,121 @@
+## SECTION=core
+
+menu "gcc libraries                 "
+
+config GCCLIBS
+	bool
+	select BASE if RUNTIME
+
+config GCCLIBS_GCC_S
+	bool "libgcc_s"
+	select GCCLIBS
+	help
+	  Installs the libgcc_s Library
+
+
+config GCCLIBS_CXX
+	bool "libstdc++"
+	select GCCLIBS
+	select GCCLIBS_GCC_S
+	select LIBC_M
+	help
+	  Installs the GNU Standard C++ Library
+	  libstdc++
+
+config GCCLIBS_ATOMIC
+	bool "libatomic"
+	select GCCLIBS
+	select LIBC_PTHREAD
+	help
+	  Installs the libatomic Library
+
+
+config GCCLIBS_GCJ
+	bool "libgcj"
+	select GCCLIBS_CXX
+	select GCCLIBS_GCC_S
+	select LIBC_DL
+	select LIBC_M
+	select LIBC_PTHREAD
+	select LIBC_RT
+	help
+	  Installs the GNU Java Library
+	  libgcj
+
+config GCCLIBS_GFORTRAN
+	bool "libgfortran"
+	select GCCLIBS_QUADMATH
+	help
+	  Installs the libgfortran Library
+
+config GCCLIBS_GOMP
+	bool "libgomp"
+	help
+	  Installs the libgomp Library
+	  GOMP is an implementation of OpenMP for the C, C++, and Fortran
+	  compilers in the GNU Compiler Collection.
+
+config GCCLIBS_QUADMATH
+	bool "libquadmath"
+	help
+	  GCC Quad-Precision Math Library
+	  A library, which provides quad-precision mathematical functions on
+	  targets supporting the __float128 datatype. The library is used to
+	  provide on such targets the REAL(16) type in the GNU Fortran
+	  compiler.
+
+
+
+config GCCLIBS_LIBASAN
+	bool "libasan"
+	select GCCLIBS
+	select GCCLIBS_CXX
+	select GCCLIBS_GCC_S
+	select LIBC_DL
+	select LIBC_M
+	select LIBC_PTHREAD
+	select LIBC_RT
+	help
+	  Installs the AddressSanitizer runtime library
+	  libasan
+
+config GCCLIBS_LIBLSAN
+	bool "liblsan"
+	select GCCLIBS
+	select GCCLIBS_CXX
+	select GCCLIBS_GCC_S
+	select LIBC_DL
+	select LIBC_M
+	select LIBC_PTHREAD
+	select LIBC_RT
+	help
+	  Installs the LeakSanitizer runtime library
+	  liblsan
+
+config GCCLIBS_LIBTSAN
+	bool "libtsan"
+	select GCCLIBS
+	select GCCLIBS_CXX
+	select GCCLIBS_GCC_S
+	select LIBC_DL
+	select LIBC_M
+	select LIBC_PTHREAD
+	select LIBC_RT
+	help
+	  Installs the ThreadSanitizer runtime library
+	  libtsan
+
+config GCCLIBS_LIBUBSAN
+	bool "libubsan"
+	select GCCLIBS
+	select GCCLIBS_CXX
+	select GCCLIBS_GCC_S
+	select LIBC_DL
+	select LIBC_M
+	select LIBC_PTHREAD
+	select LIBC_RT
+	help
+	  Installs the UndefinedBehaviorSanitizer runtime library
+	  libubsan
+
+endmenu

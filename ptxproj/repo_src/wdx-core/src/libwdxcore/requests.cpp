@@ -24,9 +24,62 @@ parameter_filter::parameter_filter(parameter_filter const &other) = default;
 parameter_filter parameter_filter::operator|(parameter_filter const &other)
 {
     parameter_filter p = *this;
-    if(other._device != device_selector::any)
+    if(!other._device.is_any_selector())
     {
-        p._device = other._device;
+        if(p._device.is_any_selector())
+        {
+            p._device = other._device;
+        }
+        else if(other._device.is_subdevice_selector())
+        {
+            if(p._device.is_headstation())
+            {
+                // No match possible with this filter combination
+                p._device = device_selector::specific(device_id(slot_index_invalid, device_collection_id_invalid));
+            }
+        }
+        else if(p._device.is_subdevice_selector())
+        {
+            if(other._device.is_headstation())
+            {
+                // No match possible with this filter combination
+                p._device = device_selector::specific(device_id(slot_index_invalid, device_collection_id_invalid));
+            }
+            else
+            {
+                // Other may be more specific
+                p._device = other._device;
+            }
+        }
+        else if(other._device.is_collection_selector())
+        {
+            if(p._device.get_selected_collection() != other._device.get_selected_collection())
+            {
+                // No match possible with this filter combination
+                p._device = device_selector::specific(device_id(slot_index_invalid, device_collection_id_invalid));
+            }
+        }
+        else if(p._device.is_collection_selector())
+        {
+            if(p._device.get_selected_collection() != other._device.get_selected_collection())
+            {
+                // No match possible with this filter combination
+                p._device = device_selector::specific(device_id(slot_index_invalid, device_collection_id_invalid));
+            }
+            else
+            {
+                // Other may be more specific
+                p._device = other._device;
+            }
+        }
+        else
+        {
+            if(p._device != other._device)
+            {
+                // No match possible with this filter combination
+                p._device = device_selector::specific(device_id(slot_index_invalid, device_collection_id_invalid));
+            }
+        }
     }
     if(other._without_usersettings)
     {
@@ -75,6 +128,14 @@ parameter_filter parameter_filter::operator|(parameter_filter const &other)
     if(other._only_deprecated)
     {
         p._only_deprecated = true;
+    }
+    if(other._without_process_variables)
+    {
+        p._without_process_variables = true;
+    }
+    if(other._only_process_variables)
+    {
+        p._only_process_variables = true;
     }
     if(!other._only_features.empty())
     {
@@ -211,6 +272,20 @@ parameter_filter parameter_filter::only_deprecated()
     return p;
 }
 
+parameter_filter parameter_filter::without_process_variables()
+{
+    parameter_filter p;
+    p._without_process_variables = true;
+    return p;
+}
+
+parameter_filter parameter_filter::only_process_variables()
+{
+    parameter_filter p;
+    p._only_process_variables = true;
+    return p;
+}
+
 parameter_filter parameter_filter::only_feature(std::string const &name)
 {
     parameter_filter p;
@@ -235,24 +310,26 @@ parameter_filter parameter_filter::only_subpath(std::string const &path)
 const parameter_filter parameter_filter::any = parameter_filter(); // parasoft-suppress CERT_CPP-ERR58-a-2 CERT_CPP-ERR50-f-3 "bad_alloc exception is not thrown on Linux, parameter_filter constructor/destructor is not known to throw"
 
 bool operator==(const parameter_filter& lhs, const parameter_filter& rhs) noexcept {
-  return    (lhs._device               == rhs._device)
-         && (lhs._without_usersettings == rhs._without_usersettings)
-         && (lhs._only_usersettings    == rhs._only_usersettings)
-         && (lhs._without_writeable    == rhs._without_writeable)
-         && (lhs._only_writeable       == rhs._only_writeable)
-         && (lhs._without_methods      == rhs._without_methods)
-         && (lhs._only_methods         == rhs._only_methods)
-         && (lhs._without_file_ids     == rhs._without_file_ids)
-         && (lhs._only_file_ids        == rhs._only_file_ids)
-         && (lhs._without_beta         == rhs._without_beta)
-         && (lhs._only_beta            == rhs._only_beta)
-         && (lhs._without_deprecated   == rhs._without_deprecated)
-         && (lhs._only_deprecated      == rhs._only_deprecated)
-         && (lhs._only_features.size() == rhs._only_features.size())
+  return    (lhs._device                    == rhs._device)
+         && (lhs._without_usersettings      == rhs._without_usersettings)
+         && (lhs._only_usersettings         == rhs._only_usersettings)
+         && (lhs._without_writeable         == rhs._without_writeable)
+         && (lhs._only_writeable            == rhs._only_writeable)
+         && (lhs._without_methods           == rhs._without_methods)
+         && (lhs._only_methods              == rhs._only_methods)
+         && (lhs._without_file_ids          == rhs._without_file_ids)
+         && (lhs._only_file_ids             == rhs._only_file_ids)
+         && (lhs._without_beta              == rhs._without_beta)
+         && (lhs._only_beta                 == rhs._only_beta)
+         && (lhs._without_deprecated        == rhs._without_deprecated)
+         && (lhs._only_deprecated           == rhs._only_deprecated)
+         && (lhs._only_features.size()      == rhs._only_features.size())
+         && (lhs._without_process_variables == rhs._without_process_variables)
+         && (lhs._only_process_variables    == rhs._only_process_variables)
          // no mismatching element pair => container elements are equal (https://en.cppreference.com/w/cpp/algorithm/mismatch)
          && (std::mismatch(lhs._only_features.begin(), lhs._only_features.end(),
                            rhs._only_features.begin(), rhs._only_features.end()).first == lhs._only_features.end())
-         && (lhs._only_subpath         == rhs._only_subpath);
+         && (lhs._only_subpath              == rhs._only_subpath);
 }
 
 bool operator!=(const parameter_filter& lhs, const parameter_filter& rhs) noexcept {

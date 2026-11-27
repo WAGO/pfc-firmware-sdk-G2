@@ -1,0 +1,20 @@
+## SECTION=x_windowmanagers
+
+config ICEWM
+	bool
+	prompt "icewm"
+	select IMLIB2
+	select HOST_CMAKE
+	select FONTCONFIG
+	select XORG_LIB_SM
+	select XORG_LIB_XPM
+	select XORG_LIB_XRENDER
+	select XORG_LIB_XCOMPOSITE
+	select XORG_LIB_XDAMAGE
+	select GDK_PIXBUF
+	select GDK_PIXBUF_XLIB
+	select XORG_LIB_XFT
+	select LIBPNG
+	select LIBJPEG
+	help
+	  icewm window manager

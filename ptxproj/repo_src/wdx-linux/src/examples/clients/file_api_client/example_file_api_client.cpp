@@ -61,7 +61,8 @@ std::atomic<driver_i *> driver(nullptr);
 //------------------------------------------------------------------------------
 // function implementation
 //------------------------------------------------------------------------------
-void shutdown_handler(int WC_UNUSED_PARAM(arg))
+extern "C" {
+static void shutdown_handler(int WC_UNUSED_PARAM(arg))
 {
     // this will break the main loop
     shutdown_requested = true;
@@ -69,6 +70,7 @@ void shutdown_handler(int WC_UNUSED_PARAM(arg))
     {
         driver.load()->stop();
     }
+}
 }
 
 void read_file(wago::wdx::linuxos::com::parameter_service_file_api_proxy       &service,
@@ -228,98 +230,114 @@ void print_usage(std::ostream       &out,
 /// \return
 ///   This examples returns 0 in every case.
 //------------------------------------------------------------------------------
-int main(int    argc,
+int main(int    argc, // parasoft-suppress CERT_CPP-ERR50-d-3 "Minimal log handling in catch for main necessary"
          char** argv)
 {
-    if (argc < 2)
+    try
     {
-        print_usage(std::cerr, argv[0]);
-        exit(1);
-    }
-
-    // Setup signals for shutdown request
-    struct sigaction act;
-    sigemptyset(&act.sa_mask);
-    act.sa_flags = 0;
-    act.sa_handler = shutdown_handler;
-    sigaction(SIGINT, &act, nullptr);
-    sigaction(SIGTERM, &act, nullptr);
-
-    std::string const service_name = "Example file API client";
-
-    // Evaluate program options
-    // TODO: Currently no verbose flag is available in program options
-    unsigned verbose_count = 0;
-    std::string parameter_path;
-    verbose_count = (verbose_count > 3) ? 3 : verbose_count;
-
-    // Setup parameter service
-    wago::logging::set_log_function(wago::logging::log_stdout);
-    wago::logging::set_log_level(static_cast<log_level_t>((static_cast<unsigned>(log_level_t::error) + verbose_count)));
-    wago::wdx::linuxos::com::parameter_service_file_api_proxy service(service_name);
-    driver = &service;
-
-    std::string command = argv[1];
-    if (command == "read" && (argc > 4))
-    {
-        std::string const file_id     = argv[2];
-        uint64_t    const file_offset = std::strtoull(argv[3], nullptr, 10);
-        uint32_t    const file_length = std::strtoul(argv[4], nullptr, 10);
-        read_file(service, file_id, file_offset, file_length, (verbose_count > 0));
-    }
-    else if (command == "write" && (argc > 3))
-    {
-        std::string const file_id     = argv[2];
-        uint64_t    const file_offset = std::strtoull(argv[3], nullptr, 10);
-
-        std::vector<uint8_t> file_data;
-
-        uint8_t buffer[1024];
-        size_t buffer_size = sizeof(buffer);
-        WC_ASSERT(buffer_size <= std::numeric_limits<ssize_t>::max());
-        do
+        if (argc < 2)
         {
-            std::cin.read(reinterpret_cast<char*>(buffer), static_cast<ssize_t>(buffer_size));
-            file_data.insert(file_data.end(), buffer, buffer + std::cin.gcount());
-        } 
-        while(std::cin);
+            print_usage(std::cerr, argv[0]);
+            exit(1);
+        }
 
-        write_file(service, file_id, file_offset, file_data);
-    }
-    else if (command == "create" && (argc > 3))
-    {
-        std::string const file_id       = argv[2];
-        uint64_t    const file_capacity = std::strtoull(argv[3], nullptr, 10);
-        create_file(service, file_id, file_capacity);
-    }
-    else if (command == "info" && (argc > 2))
-    {
-        std::string const file_id = argv[2];
-        get_file_info(service, file_id);
-    }
-    else
-    {
-        print_usage(std::cerr, argv[0]);
-        exit(1);
-    }
+        // Setup signals for shutdown request
+        struct sigaction act;
+        sigemptyset(&act.sa_mask);
+        act.sa_flags = 0;
+        act.sa_handler = shutdown_handler;
+        // parasoft-begin-suppress CERT_C-CON37-a "Only used to react on signals from outside this process."
+        sigaction(SIGINT, &act, nullptr);
+        sigaction(SIGTERM, &act, nullptr);
+        // parasoft-end-suppress CERT_C-CON37-a
 
-    // Start service and wait for shutdown request
-    while(!shutdown_requested)
-    {
-        service.run();
-        // Alternatively use single steps:
-//        bool const something_done = service.run_once(1000);
-//        if(something_done)
-//        {
-//            wc_log(log_level_t::info, "One task done!");
-//        }
-//        else
-//        {
-//            wc_log(log_level_t::info, "Nothing to do within the last second...");
-//        }
-    }
 
-    return 0;
+        std::string const service_name = "Example file API client";
+
+        // Evaluate program options
+        // TODO: Currently no verbose flag is available in program options
+        unsigned verbose_count = 0;
+        std::string parameter_path;
+        verbose_count = (verbose_count > 3) ? 3 : verbose_count;
+
+        // Setup parameter service
+        wago::logging::set_log_function(wago::logging::log_stdout);
+        wago::logging::set_log_level(static_cast<log_level_t>((static_cast<unsigned>(log_level_t::error) + verbose_count))); // parasoft-suppress CERT_CPP-INT50-a "Intentional: log level is calculated from verbose count, which is guaranteed to be within valid range."
+        wago::wdx::linuxos::com::parameter_service_file_api_proxy service(service_name);
+        driver = &service;
+
+        std::string command = argv[1];
+        if (command == "read" && (argc > 4))
+        {
+            std::string const file_id     = argv[2];
+            uint64_t    const file_offset = std::strtoull(argv[3], nullptr, 10);
+            uint32_t    const file_length = std::strtoul(argv[4], nullptr, 10);
+            read_file(service, file_id, file_offset, file_length, (verbose_count > 0));
+        }
+        else if (command == "write" && (argc > 3))
+        {
+            std::string const file_id     = argv[2];
+            uint64_t    const file_offset = std::strtoull(argv[3], nullptr, 10);
+
+            std::vector<uint8_t> file_data;
+
+            uint8_t buffer[1024];
+            size_t buffer_size = sizeof(buffer);
+            WC_ASSERT(buffer_size <= std::numeric_limits<ssize_t>::max());
+            do
+            {
+                std::cin.read(reinterpret_cast<char*>(buffer), static_cast<ssize_t>(buffer_size));
+                file_data.insert(file_data.end(), buffer, buffer + std::cin.gcount());
+            } 
+            while(std::cin);
+
+            write_file(service, file_id, file_offset, file_data);
+        }
+        else if (command == "create" && (argc > 3))
+        {
+            std::string const file_id       = argv[2];
+            uint64_t    const file_capacity = std::strtoull(argv[3], nullptr, 10);
+            create_file(service, file_id, file_capacity);
+        }
+        else if (command == "info" && (argc > 2))
+        {
+            std::string const file_id = argv[2];
+            get_file_info(service, file_id);
+        }
+        else
+        {
+            print_usage(std::cerr, argv[0]);
+            exit(1);
+        }
+
+        // Start service and wait for shutdown request
+        while(!shutdown_requested)
+        {
+            service.run();
+            // Alternatively use single steps:
+    //        bool const something_done = service.run_once(1000);
+    //        if(something_done)
+    //        {
+    //            wc_log(log_level_t::info, "One task done!");
+    //        }
+    //        else
+    //        {
+    //            wc_log(log_level_t::info, "Nothing to do within the last second...");
+    //        }
+        }
+
+        return 0;
+    }
+    catch(std::exception const &e)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: " + std::string(e.what()));
+        std::terminate();
+    }
+    catch(...)
+    {
+        wc_log(fatal, "Terminated due to a critical program failure: unknown exception");
+        std::terminate();
+    }  
 }
 
 GNUC_DIAGNOSTIC_PUSH
@@ -336,7 +354,7 @@ GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-attribute=noreturn")
 /// \param line
 ///   Line number where the failure occurred.
 //------------------------------------------------------------------------------
-void wc_Fail(char const * const szReason,
+void wc_Fail(char const * const szReason, // parasoft-suppress CERT_CPP-DCL60-a "Intentional: each executable provides its own wc_Fail definition, they are never linked together"
              char const * const szFile,
              char const * const szFunction,
              int const line)

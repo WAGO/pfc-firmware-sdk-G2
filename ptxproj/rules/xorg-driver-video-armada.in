@@ -1,0 +1,13 @@
+## SECTION=multimedia_xorg_driver_video
+
+config XORG_DRIVER_VIDEO_ARMADA
+	tristate
+	depends on XORG_DRIVER_VIDEO
+	select XORG_SERVER
+	select XORG_SERVER_XORG
+	select XORGPROTO
+	select LIBETNAVIV
+	select LIBDRM_ARMADA
+	prompt "xorg-driver-video-armada"
+	help
+	  xorg video driver for etnaviv gpu driver

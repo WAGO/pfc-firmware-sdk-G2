@@ -16,7 +16,7 @@ PACKAGES-$(PTXCONF_ONLINE_UPDATE) += online_update
 #
 # Paths and names
 #
-ONLINE_UPDATE_VERSION        := 0.1.0
+ONLINE_UPDATE_VERSION        := 0.2.0
 ONLINE_UPDATE_MD5            :=
 ONLINE_UPDATE                := online_update
 ONLINE_UPDATE_BUILDCONFIG    := Release

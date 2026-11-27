@@ -78,7 +78,8 @@ void response_helper::send_password_setup_page(http::request_i                  
                                                response_helper_i::error_type const &error_type,
                                                std::string                  const &additional_error_message) const
 {
-    if (json_response_requested(request)) {
+    if (json_response_requested(request))
+    {
         send_json_confirmation(request, code, error_type, additional_error_message);
         return;
     }
@@ -113,7 +114,8 @@ void response_helper::send_login_page(http::request_i                     &reque
                                       std::string                   const &success_message) const
 {
     // Message for invalid username and / or password is more important than failure loading "system use notification"
-    if (json_response_requested(request)) {
+    if (json_response_requested(request))
+    {
         send_json_confirmation(request, code, error_type, additional_error_message);
         return;
     }
@@ -190,7 +192,8 @@ void response_helper::send_password_change_page(http::request_i                 
                                                 std::string                   const &additional_error_message,
                                                 std::string                   const &info_message) const
 {
-    if (json_response_requested(request)) {
+    if (json_response_requested(request))
+    {
         send_json_confirmation(request, code, error_type, additional_error_message);
         return;
     }
@@ -224,7 +227,8 @@ void response_helper::send_success_confirmation(http::request_i              &re
                                                 http::http_status_code        code,
                                                 std::string            const &success_message) const
 {
-    if (json_response_requested(request)) {
+    if (json_response_requested(request))
+    {
         send_json_confirmation(request, code);
         return;
     }
@@ -256,7 +260,8 @@ void response_helper::send_error_confirmation(http::request_i                   
                                               response_helper_i::error_type const &error_type,
                                               std::string                   const &additional_error_message) const
 {
-    if (json_response_requested(request)) {
+    if (json_response_requested(request))
+    {
         send_json_confirmation(request, code, error_type, additional_error_message);
         return;
     }
@@ -303,7 +308,8 @@ bool json_response_requested(http::request_i const &request)
 
 std::string get_enum_error_representation(response_helper_i::error_type const &error_type)
 {
-    switch(error_type) {
+    switch(error_type)
+    {
         case response_helper_i::no_error:
             return "";
         case response_helper_i::internal_error:
@@ -321,7 +327,8 @@ std::string get_enum_error_representation(response_helper_i::error_type const &e
 
 std::string get_error_message(response_helper_i::error_type const &error_type)
 {
-    switch(error_type) {
+    switch(error_type)
+    {
         case response_helper_i::no_error:
             return "";
         case response_helper_i::internal_error:

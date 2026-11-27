@@ -22,7 +22,7 @@ config HOST_CT_BUILD_DEV
 config HOST_CT_BUILD_GIT_CHECKOUT_REF
   string
   prompt "Checkout this ref (branch/commit hash)."
-  default "master"
+  default ""
   help
     Check out this reference. This field is used as an argument for git checkout.
 endif

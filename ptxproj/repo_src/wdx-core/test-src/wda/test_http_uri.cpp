@@ -125,12 +125,12 @@ TEST(http_uri, parse_query_empty)
     EXPECT_EQ(0,       parsed_query.size());
 }
 
-TEST(http_uri, parse_query_keeps_encoding)
+TEST(http_uri, parse_query_decodes_uri)
 {
     auto parsed_query = uri::parse_query("test=%20query%3F%26&para%20meters");
-    EXPECT_EQ(2,                parsed_query.size());
-    EXPECT_EQ("%20query%3F%26", parsed_query.at("test"));
-    EXPECT_EQ("",               parsed_query.at("para%20meters"));
+    EXPECT_EQ(2,          parsed_query.size());
+    EXPECT_EQ(" query?&", parsed_query.at("test"));
+    EXPECT_EQ("",         parsed_query.at("para meters"));
 }
 
 TEST(http_uri, construct_uri_complete_with_fragment)

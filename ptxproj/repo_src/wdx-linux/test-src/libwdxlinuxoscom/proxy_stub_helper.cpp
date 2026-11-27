@@ -36,6 +36,7 @@
 #include "proxy_stub_helper.hpp"
 
 #include <gtest/gtest.h>
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -66,8 +67,6 @@ proxy_stub_helper::proxy_stub_helper(mock_driver    &driver,
 , sender_mock(sender)
 , proxy(proxy_object)
 , stub(stub_object)
-, msg_for_proxy(std::make_shared<message_data>())
-, msg_for_stub(std::make_shared<message_data>())
 { }
 
 proxy_stub_helper::roundtrip proxy_stub_helper::expect_roundtrip(bool is_async,
@@ -88,8 +87,8 @@ proxy_stub_helper::roundtrip proxy_stub_helper::roundtrip_internal(bool is_async
 {
     roundtrip_run_helper();
 
-    roundtrip_send_helper(proxy, msg_for_stub, proxy_stub_number);
-    roundtrip_send_helper(stub, msg_for_proxy, stub_proxy_number);
+    roundtrip_send_helper(proxy, &queue_for_stub, proxy_stub_number);
+    roundtrip_send_helper(stub, &queue_for_proxy, stub_proxy_number);
 
     return [this, run_count=(is_async ? static_cast<size_t>((proxy_stub_number + stub_proxy_number)*2) : 0U)] {
         for(size_t i = 0; i < run_count; ++i)
@@ -102,18 +101,18 @@ proxy_stub_helper::roundtrip proxy_stub_helper::roundtrip_internal(bool is_async
 void proxy_stub_helper::roundtrip_run_helper()
 {
     auto run_helper = [&](auto) {
-        if (!msg_for_proxy->empty())
+        if (!queue_for_proxy.empty())
         {
-            data_input_stream message_stream(*msg_for_proxy);
+            data_input_stream message_stream(*(queue_for_proxy.front()));
             proxy.handle_message(message_stream);
-            msg_for_proxy->clear();
+            queue_for_proxy.pop();
             return true;
         }
-        else if (!msg_for_stub->empty())
+        else if (!queue_for_stub.empty())
         {
-            data_input_stream message_stream(*msg_for_stub);
+            data_input_stream message_stream(*(queue_for_stub.front()));
             stub.handle_message(message_stream);
-            msg_for_stub->clear();
+            queue_for_stub.pop();
             return true;
         }
         return false;
@@ -128,20 +127,22 @@ void proxy_stub_helper::roundtrip_run_helper()
         .WillRepeatedly(Invoke([run_helper]() { return run_helper(0); }));
 }
 
-void proxy_stub_helper::roundtrip_send_helper(managed_object                &object,
-                                              std::shared_ptr<message_data> &message_for_target,
-                                              int                            number)
+void proxy_stub_helper::roundtrip_send_helper(managed_object                            &object,
+                                              std::queue<std::shared_ptr<message_data>> *messages_for_target,
+                                              int                                        number)
 {
-    if (number > 0)
+    for(size_t i = 0; i < static_cast<size_t>(number); ++i)
     {
         EXPECT_CALL(sender_mock, send(testing::Ref(object), testing::_, testing::_))
-            .Times(number)
-            .WillRepeatedly(Invoke([&, message_for_target](auto const &,
-                                    auto const &message,
-                                    auto        sent_handler) {
+            .WillOnce(Invoke([&, messages_for_target](auto const &,
+                                                      auto const &message,
+                                                      auto        sent_handler) {
                 sent_handler("");
+                auto message_for_target = std::make_shared<message_data>();
                 message_for_target->insert(message_for_target->begin(), message.begin(), message.end());
-            }));
+                messages_for_target->push(message_for_target);
+            }))
+            .RetiresOnSaturation();
     }
 }
 

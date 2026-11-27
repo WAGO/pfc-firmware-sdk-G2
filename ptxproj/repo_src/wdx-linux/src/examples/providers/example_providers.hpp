@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2020-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -37,6 +37,8 @@
 //------------------------------------------------------------------------------
 #include <wago/wdx/parameter_service_backend_i.hpp>
 
+#include <wc/structuring.h>
+
 #include <memory>
 #include <vector>
 
@@ -59,6 +61,7 @@ class example_method_provider;
 //------------------------------------------------------------------------------
 class example_providers final
 {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(example_providers);
 private:
     wdx::parameter_service_backend_i             &m_backend;
     vector<wdx::parameter_provider_i*>            m_parameter_providers;

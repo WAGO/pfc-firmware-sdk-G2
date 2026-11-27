@@ -153,6 +153,7 @@ menuconfig CONFIG_TOOLS
   select CT_IPC_MSG_HEADER if PLCLINUXRT && (CT_GET_RTS_INFO || CT_GET_PLC_CONFIG)
   select TYPELABEL if CT_FEATURE_TYPELABEL_SUPPORT && (CT_GET_COUPLER_DETAILS || CT_GET_TYPELABEL_VALUE)
   select OMS if CT_GET_RUN_STOP_SWITCH_VALUE
+  select UMKIMAGE if CT_GET_UIMAGE_SIZE
   select LIBNL3 if CT_LIBCTNETWORK
   select LIBMODBUSCONFIG if CT_MODBUS_CONFIG
 
@@ -283,14 +284,6 @@ config CT_CONFIG_DEFAULT_GATEWAY
   depends on CONFIG_TOOLS
   help
    Set default gw settings.
-
-config CT_CONFIG_OVERWRITE_DHCP_GATEWAY
-  bool
-  default n
-  prompt "config_overwrite_dhcp_gateway"
-  depends on CONFIG_TOOLS
-  help
-   Set specific destination and genmask to dhcp-gateways
 
 config CT_CONFIG_INTERFACES
   bool
@@ -455,15 +448,6 @@ config CT_GET_PLC_CONFIG
 #  prompt "config_plc"
 #  help
 #   Toggle plc-runtime selecion.
-
-config CT_CONFIG_MODBUS
-  bool
-  default n
-  depends on CONFIG_TOOLS && PLCLINUXRT && CT_DEPRECATED
-  prompt "config_modbus [deprecated]"
-  help
-   Change the modbus configuration (IPC-specific shell script).
-   Was historically placed at the HMI page in the IPC-WBM
 
 config CT_CHANGE_RTS_CONFIG
   bool
@@ -943,18 +927,6 @@ config CT_FAT_FORMAT
   prompt "fat_format"
   help
    Create a FAT partition on device.
-
-###############################################################
-comment "Downloads related config-tools"
-depends on CONFIG_TOOLS
-
-config CT_GET_WBM_UPLOADS
-  bool
-  default n
-  depends on CONFIG_TOOLS
-  prompt "get_wbm_uploads"
-  help
-   Get previously uploaded files.
 
 
 ###############################################################

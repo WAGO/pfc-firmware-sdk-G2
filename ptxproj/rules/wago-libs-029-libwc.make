@@ -17,7 +17,7 @@ PACKAGES-$(PTXCONF_LIBCOMMONHEADER) += libcommonheader
 # Paths and names
 #
 LIBCOMMONHEADER_BASE           := common-header
-LIBCOMMONHEADER_VERSION        := 2.3.0
+LIBCOMMONHEADER_VERSION        := 2.6.5
 LIBCOMMONHEADER_MD5            :=
 LIBCOMMONHEADER                := $(LIBCOMMONHEADER_BASE)
 LIBCOMMONHEADER_GIT_URL        := git@svgithub01001.wago.local:BU-Automation/common-header

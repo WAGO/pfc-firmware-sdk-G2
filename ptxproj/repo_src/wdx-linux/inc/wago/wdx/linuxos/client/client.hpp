@@ -143,6 +143,22 @@ public:
     /// \remark: Do NOT call by your self!
     //------------------------------------------------------------------------------
     virtual void init(init_args args) = 0;
+
+    //------------------------------------------------------------------------------
+    /// Called when the backend connection was re-established after a disconnect
+    /// (e.g. a paramd restart). The default implementation does nothing and the
+    /// providers are re-registered automatically by the backend proxy.
+    ///
+    /// A client whose registration is done asynchronously (so that a disconnect
+    /// during the initial registration can leave providers unregistered) may
+    /// override this to re-establish its registrations.
+    ///
+    /// \remark: Do NOT call by your self!
+    //------------------------------------------------------------------------------
+    virtual void on_reconnect(init_args args)
+    {
+        (void)args;
+    }
 };
 
 

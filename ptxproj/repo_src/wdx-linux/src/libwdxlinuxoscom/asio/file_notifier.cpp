@@ -57,7 +57,7 @@ file_notifier::file_notifier(boost::asio::io_context &context,
 , file_path_m(std::move(file_path))
 , file_dir_m(file_path_m.substr(0, file_path_m.find_last_of('/')))
 , file_name_m(file_path_m.substr(file_path_m.find_last_of('/') + 1))
-, inotify_fd_m(sal::inotify::get_instance().init1(IN_NONBLOCK))
+, inotify_fd_m(sal::inotify::get_instance().init1(IN_NONBLOCK | IN_CLOEXEC))
 , watch_handle_m(-1)
 , stream_m(context_m)
 , buffer_m({})
@@ -203,18 +203,21 @@ void file_notifier::read_inotify_watch(char   *buffer_pos,
             auto remaining_length = length;
             constexpr auto event_size_without_len = offsetof(inotify_event, name);
 
-            inotify_event * event;
+            size_t buffer_offset = 0;
+            char* buffer_start;
             {
                 std::lock_guard<std::mutex> lock(mutex_m);
-                GNUC_DIAGNOSTIC_PUSH
-                GNUC_DIAGNOSTIC_IGNORE("-Wcast-align")
-                event = reinterpret_cast<inotify_event *>(buffer_m.data());
-                GNUC_DIAGNOSTIC_POP
+                buffer_start = buffer_m.data();
             }
             while(event_size_without_len <= remaining_length)
             {
                 WC_DEBUG_LOG(("Event meta data (" + std::to_string(event_size_without_len) + " bytes) complete").c_str());
-                auto event_size = event_size_without_len + event->len;
+                
+                // Safely copy the event header to check its size
+                inotify_event event_header;
+                ::memcpy(&event_header, buffer_start + buffer_offset, event_size_without_len);
+                
+                auto event_size = event_size_without_len + event_header.len;
                 WC_DEBUG_LOG(("Event size is " + std::to_string(event_size) + " bytes").c_str());
 
                 // Event not complete
@@ -222,6 +225,16 @@ void file_notifier::read_inotify_watch(char   *buffer_pos,
                 {
                     break;
                 }
+
+                // Create a complete event structure with proper alignment
+                char aligned_event_data[event_size];
+                ::memcpy(aligned_event_data, buffer_start + buffer_offset, event_size);
+                
+                // Now we can safely cast the aligned data
+                GNUC_DIAGNOSTIC_PUSH
+                GNUC_DIAGNOSTIC_IGNORE("-Wcast-align")
+                auto* event = reinterpret_cast<inotify_event*>(aligned_event_data);
+                GNUC_DIAGNOSTIC_POP
 
                 WC_DEBUG_LOG(("Event data is complete, process event \"" + std::string(WC_ARRAY_TO_PTR(event->name)) + "\"").c_str());
                 if(process_event(event))
@@ -231,12 +244,8 @@ void file_notifier::read_inotify_watch(char   *buffer_pos,
                     return;
                 }
 
-                // Set pointer to next event
-                GNUC_DIAGNOSTIC_PUSH
-                GNUC_DIAGNOSTIC_IGNORE("-Wcast-align")
-                // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
-                event = reinterpret_cast<inotify_event *>(reinterpret_cast<char *>(event) + event_size);
-                GNUC_DIAGNOSTIC_POP
+                // Move to next event
+                buffer_offset += event_size;
                 remaining_length -= event_size;
                 WC_DEBUG_LOG(("Remaining event data: " + std::to_string(remaining_length) + " bytes").c_str());
             }
@@ -246,7 +255,7 @@ void file_notifier::read_inotify_watch(char   *buffer_pos,
             size_t   new_buffer_size;
             {
                 std::lock_guard<std::mutex> lock(mutex_m);
-                ::memmove(buffer_m.data(), event, remaining_length);
+                ::memmove(buffer_m.data(), buffer_start + buffer_offset, remaining_length);
                 // Set read position to after remaining length
                 new_buffer_pos  = buffer_m.data() + remaining_length;
                 new_buffer_size = buffer_m.size() - remaining_length;

@@ -58,7 +58,7 @@ private:
     std::map<size_t, size_t>       m_chunk_map;
     size_t                   const m_file_capacity;
     size_t                         m_received_size;
-    size_t                   const m_sqrt_file_capacity;
+    size_t                   const m_max_parallel_chunks;
 
 };
 

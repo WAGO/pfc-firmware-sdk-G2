@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -38,8 +38,8 @@ class data_error : public core_error
 private:
     int    const data_index_m;
 public:
-    template <class WdaResposne, class WdaRequest>
-    data_error(WdaResposne const &response, 
+    template <class WdaResponse, class WdaRequest>
+    data_error(WdaResponse const &response, 
                WdaRequest  const &request,
                int                request_data_index = -1)
     : core_error(response, request)

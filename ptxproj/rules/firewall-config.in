@@ -1,7 +1,6 @@
-
 ## SECTION=separated_config_tools
 
-config FIREWALL_CONFIG
+menuconfig FIREWALL_CONFIG
 	bool
 	default n
 	select CONFIG_TOOLS
@@ -10,6 +9,15 @@ config FIREWALL_CONFIG
 	prompt "Firewall configuration tool"
 	help
 	  Firewall configuration tool.
+
+if FIREWALL_CONFIG
+
+config FIREWALL_CONFIG_DISABLE_SERVICES_ON_LOCAL_IF
+	bool
+	default n
+	prompt "Disable services on local interfaces"
+	help
+	  Default state for services on local interfaces
 
 config FIREWALL_CONFIG_RC_LINK
 	string
@@ -26,3 +34,5 @@ config FIREWALL_V6_CONFIG_RC_LINK
 # The firewall has to be started before network -> choose a name which 
 # alphanumerically preceeds the networking start script!!
 	default "S01_firewallv6"
+
+endif

@@ -1,0 +1,9 @@
+## SECTION=elrest_specific_drivers
+
+config TERMINATION_RES_SWITCH_DRV
+	tristate
+	select KERNEL
+	prompt "termination_res_switch_drv"
+	help
+	  Driver to relay switch of CAN/RS485 termination resistors on/off
+	  switch controlled by two GPIOs.

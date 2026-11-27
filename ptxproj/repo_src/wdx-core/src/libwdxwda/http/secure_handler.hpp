@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -24,6 +24,8 @@
 
 #include <memory>
 
+#include <wc/structuring.h>
+
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
@@ -38,6 +40,7 @@ using std::shared_ptr;
 
 class secure_handler : public request_handler_i
 {
+    WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(secure_handler)
 private:
     shared_ptr<request_handler_i> handler_m;
 

@@ -60,7 +60,7 @@ BACNETNATIVE_MAKE_ENV          := $(CROSS_ENV) \
                                   BIN_DIR=$(BACNETNATIVE_BIN_DIR) \
                                   TARGET_ARCH=$(PTXCONF_ARCH_STRING) \
                                   ARM_ARCH_VERSION=7 \
-                                  SCRIPT_DIR=$(PTXDIST_SYSROOT_HOST)/lib/ct-build
+                                  SCRIPT_DIR=$(PTXDIST_SYSROOT_HOST)/usr/lib/ct-build
 
 BACNETNATIVE_PATH              := PATH=$(CROSS_PATH)
 BACNETNATIVE_PACKAGE_NAME      := $(BACNETNATIVE)_$(BACNETNATIVE_VERSION)_$(PTXDIST_IPKG_ARCH_STRING)

@@ -18,9 +18,9 @@ PACKAGES-$(PTXCONF_SYSLOGNG) += syslogng
 #
 # Paths and names
 #
-SYSLOGNG_VERSION	:= 4.0.1
-SYSLOG_LIBVERSION	:= 4.0
-SYSLOGNG_MD5		:= d217fd29873a063bcc21409eaa7a7b19
+SYSLOGNG_VERSION	:= 4.8.3
+SYSLOG_LIBVERSION	:= 4.8
+SYSLOGNG_MD5		:= f6fbd231a5f92229f066f31cd893923d
 SYSLOGNG		:= syslog-ng-$(SYSLOGNG_VERSION)
 SYSLOGNG_SUFFIX		:= tar.gz
 SYSLOGNG_URL		:= https://github.com/balabit/syslog-ng/releases/download/syslog-ng-$(SYSLOGNG_VERSION)/$(SYSLOGNG).$(SYSLOGNG_SUFFIX)
@@ -54,10 +54,9 @@ SYSLOGNG_AUTOCONF := \
 	--with-systemd-journal=$(call ptx/ifdef, PTXCONF_SYSLOGNG_SYSTEMD,system,no) \
 	--with-systemdsystemunitdir=/usr/lib/systemd/system \
 	--without-net-snmp \
-	--localstatedir=/var/run \
+	--with-pidfile-dir=/var/run \
 	--with-libnet=$(SYSROOT)/usr/bin \
-	--disable-java \
-	--with-jsonc=no
+	--disable-java
 
 # ----------------------------------------------------------------------------
 # Target-Install
@@ -79,6 +78,7 @@ $(STATEDIR)/syslogng.targetinstall:
 	@$(call install_lib, syslogng, 0, 0, 0644, libevtlog-$(SYSLOG_LIBVERSION))
 	@$(call install_lib, syslogng, 0, 0, 0644, libsecret-storage)
 	@$(call install_glob, syslogng, 0, 0, -, /usr/lib/syslog-ng, *.so, */libexamples.so)
+	@$(call install_copy, syslogng, 0, 0, 0644, -, /usr/share/syslog-ng/smart-multi-line.fsm)
 
 
 #	# config

@@ -265,7 +265,8 @@ void authenticate_user(http::request_i                &request,
                        settings_store_i         const &settings_store,
                        oauth_token_handler_i          &token_handler,
                        authenticator_i                &auth_handler,
-                       oauth_return_info        const &return_info) {
+                       oauth_return_info        const &return_info)
+{
 
     auto auth_result = auth_handler.authenticate(request, return_info.scopes);
     if(auth_result.expired)
@@ -289,12 +290,13 @@ void authenticate_user(http::request_i                &request,
     }
     else
     {
-        log_authentication_info("Successfully authenticated", auth_result.user_name, basic_info.client_id, return_info.scopes_plain, "authorization_code");
+        log_authentication_notice("Successfully authenticated", auth_result.user_name, basic_info.client_id, return_info.scopes_plain, "authorization_code");
         redirect_successful_authentication(request, basic_info, settings_store, token_handler, return_info, auth_result);
     }
 }
 
-void handle_authentication_errors(http::request_i &request, oauth_return_info const &return_info, std::exception_ptr const &e_ptr) {
+void handle_authentication_errors(http::request_i &request, oauth_return_info const &return_info, std::exception_ptr const &e_ptr)
+{
     try
     {
         try
@@ -333,7 +335,8 @@ void change_user_password(std::shared_ptr<http::request_i>              request,
                           std::shared_ptr<oauth_token_handler_i>        token_handler,
                           authenticator_i                              &auth_handler,
                           oauth_return_info                      const &return_info,
-                          bool                                          is_setup) {
+                          bool                                          is_setup)
+{
     auto auth_result = auth_handler.authenticate(*request, return_info.scopes);
     if(!auth_result.success)
     {
@@ -368,12 +371,12 @@ void change_user_password(std::shared_ptr<http::request_i>              request,
                 {
                     if (is_setup)
                     {
-                        response_helper->send_password_setup_page(*request, basic_info.cancel_uri, http::http_status_code::bad_request, response_helper_i::internal_error, e.what());
+                        response_helper->send_password_setup_page(*request, basic_info.cancel_uri, http::http_status_code::bad_request, e.type(), e.what());
                     }
                     else
                     {
                         std::string &&info_msg = auth_result.expired ? password_expired_message : ""; // add expired warning if applicable
-                        response_helper->send_password_change_page(*request, basic_info.cancel_uri, http::http_status_code::bad_request, auth_result.user_name, response_helper_i::internal_error, e.what(), info_msg);
+                        response_helper->send_password_change_page(*request, basic_info.cancel_uri, http::http_status_code::bad_request, auth_result.user_name, e.type(), e.what(), info_msg);
                     }
                 }
                 catch (...)
@@ -389,7 +392,7 @@ void change_user_password(std::shared_ptr<http::request_i>              request,
         catch (password_change_error const &e)
         {
             std::string &&info_msg = auth_result.expired ? password_expired_message : ""; // add expired warning if applicable
-            response_helper->send_password_change_page(*request, basic_info.cancel_uri, http::http_status_code::bad_request, auth_result.user_name, response_helper_i::internal_error, e.what(), info_msg);
+            response_helper->send_password_change_page(*request, basic_info.cancel_uri, http::http_status_code::bad_request, auth_result.user_name, e.type(), e.what(), info_msg);
         }
     }
 }

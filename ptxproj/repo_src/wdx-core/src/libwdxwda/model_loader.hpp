@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -32,7 +32,7 @@ private:
     parameter_service::wdm_getter model_getter_m;
 public:
     model_loader(parameter_service::wdm_getter model_getter)
-    : model_getter_m(model_getter)
+    : model_getter_m(std::move(model_getter))
     { }
     ~model_loader() noexcept override = default;
     future<wdm_response> get_model_information() override

@@ -1,0 +1,8 @@
+## SECTION=wago_specific_demo
+
+config SOCKETCANDEMO
+        bool
+	prompt "SocketCAN Demoprogramm "
+	select LIBSOCKETCAN
+	help
+	  Libsocketcan demo

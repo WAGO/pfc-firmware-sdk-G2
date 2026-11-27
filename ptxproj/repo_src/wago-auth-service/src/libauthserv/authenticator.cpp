@@ -93,7 +93,7 @@ bool authenticator::has_form_auth_data(http::request_i const &request)
 bool authenticator::has_form_password_change_data(http::request_i const &request)
 {
     return (    has_form_auth_data(request)
-            &&  (request.has_form_parameter(form_param_new_password) || request.has_form_parameter("new-password")) // FIXME remove legacy parameter
+            &&  request.has_form_parameter(form_param_new_password)
             && !request.get_form_parameter(form_param_username).empty()); // username should be set by server
 }
 
@@ -110,10 +110,12 @@ auth_result authenticator::authenticate(http::request_i          const &request,
             // TODO: Handle when user denies access for requested scopes - for future implementations
             std::string const user     = request.get_form_parameter(form_param_username);
             std::string const password = request.get_form_parameter(form_param_password);
-            if (user.empty()) {
+            if (user.empty())
+            {
                 authenticated.success = false;
             }
-            else {
+            else
+            {
                 // Authenticate using PAM
                 authenticated = password_backend_m->authenticate(user, password);
             }
@@ -167,15 +169,8 @@ wago::future<void> authenticator::password_change(http::request_i const &request
             // TODO: Handle when user denies access for requested scopes - for future implementations
             std::string const user                 = request.get_form_parameter(form_param_username);
             std::string const password             = request.get_form_parameter(form_param_password);
-            std::string       new_password;
-            if (request.has_form_parameter(form_param_new_password))
-            {
-                new_password = request.get_form_parameter(form_param_new_password);
-            }
-            else
-            {
-                new_password = request.get_form_parameter("new-password"); // FIXME remove legacy parameter
-            }
+            std::string const new_password         = request.get_form_parameter(form_param_new_password);
+
             return password_change_backend_m->change_password(user, password, new_password);
         }
         else

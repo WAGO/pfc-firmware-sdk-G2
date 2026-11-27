@@ -1,7 +1,7 @@
 # -*-makefile-*-
 # $Id$
 #
-# Copyright (C) 2008 by 
+# Copyright (C) 2008 by
 #
 # See CREDITS for details about who has contributed to this project.
 #
@@ -14,7 +14,7 @@
 #
 PACKAGES-$(PTXCONF_DALSHELL) += dalshell
 
-DALSHELL_VERSION    := 1.0.2
+DALSHELL_VERSION    := 1.0.3
 DALSHELL            := dalshell
 DALSHELL_DIR        := $(BUILDDIR)/$(DALSHELL)
 DALSHELL_URL        := file://$(PTXDIST_WORKSPACE)/wago_intern/plc/$(DALSHELL)
@@ -85,11 +85,11 @@ $(STATEDIR)/dalshell.targetinstall:
 	@$(call install_fixup,dalshell,SECTION,base)
 	@$(call install_fixup,dalshell,AUTHOR,"WAGO")
 	@$(call install_fixup,dalshell,DESCRIPTION,missing)
-ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES 
+ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES
 	# Extract precompiled binaries from archive
 	mkdir -p $(DALSHELL_PACKAGE_DIR)
 	cd $(DALSHELL_PACKAGE_DIR) && \
-	ar -xov $(DALSHELL_PLATFORMCONFIGPACKAGEDIR)/$(DALSHELL_PACKAGE_NAME).ipk  
+	ar -xov $(DALSHELL_PLATFORMCONFIGPACKAGEDIR)/$(DALSHELL_PACKAGE_NAME).ipk
 	@$(call install_archive, dalshell, 0, 0, $(DALSHELL_PACKAGE_DIR)/data.tar.gz, /)
 else
 	# WAGO_TOOLS_BUILD_VERSION_TRUNK | WAGO_TOOLS_BUILD_VERSION_RELEASE
@@ -101,7 +101,7 @@ else
 	@$(call install_copy, dalshell, 0, 0, 0644, $(DALSHELL_DIR)/project/data/pfc_batch_process.conf.0x000F, /etc/specific/pfc_batch_process.conf.0x000F);
 	@$(call install_copy, dalshell, 0, 0, 0644, $(DALSHELL_DIR)/project/data/pfc_batch_process.conf.0x004E, /etc/specific/pfc_batch_process.conf.0x004E);
 	@$(call install_copy, dalshell, 0, 0, 0644, $(DALSHELL_DIR)/project/data/pfc_batch_process.conf.0x100C, /etc/specific/pfc_batch_process.conf.0x100C);
-	#@$(call install_link, dalshell, ../../etc/specific/pfc_batch_process.conf.default, /usr/share/pfc_batch_process.conf)	
+	#@$(call install_link, dalshell, ../../etc/specific/pfc_batch_process.conf.default, /usr/share/pfc_batch_process.conf)
 endif
 	@$(call install_finish,dalshell)
 ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_RELEASE

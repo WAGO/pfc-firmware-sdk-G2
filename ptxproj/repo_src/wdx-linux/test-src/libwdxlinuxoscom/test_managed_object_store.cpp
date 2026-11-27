@@ -68,9 +68,16 @@ class example_object : public managed_object
 public:
     using managed_object::managed_object;
     void handle_message(data_istream &received) override;
+    void on_connection_lost() noexcept override;
+
+    size_t connection_lost_count = 0;
 };
 void example_object::handle_message(data_istream &)
 { /* no implementation needed for this test */ }
+void example_object::on_connection_lost() noexcept
+{
+    ++connection_lost_count;
+}
 }
 
 class managed_object_store_fixture : public testing::Test
@@ -200,6 +207,17 @@ TEST_F(managed_object_store_fixture, remove_objects)
     EXPECT_TRUE(store.has_object(generated_id));
     EXPECT_NO_THROW(store.remove_objects(test_predicate_true));
     EXPECT_FALSE(store.has_object(generated_id));
+}
+
+TEST_F(managed_object_store_fixture, notify_connection_lost)
+{
+    auto &first_object  = static_cast<example_object &>(store.add_object(create_test_object(store.generate_object_id())));
+    auto &second_object = static_cast<example_object &>(store.add_object(create_test_object(store.generate_object_id())));
+
+    store.notify_connection_lost();
+
+    EXPECT_EQ(1u, first_object.connection_lost_count);
+    EXPECT_EQ(1u, second_object.connection_lost_count);
 }
 
 

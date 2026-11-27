@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,7 +16,9 @@
 ///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "rest/parameter_filter.hpp"
 #include "rest/data_exception.hpp"
@@ -29,6 +31,9 @@
 #include <wc/log.h>
 #include <chrono>
 
+//------------------------------------------------------------------------------
+// internal prototypes
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -78,6 +83,9 @@ future<std::unique_ptr<response_i>> redirect_method_arg_enum_internal(operation_
 
 }
 
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 future<unique_ptr<response_i>> operation::get_methods(operation_i *operation, std::shared_ptr<request> req)
 {
     WC_DEBUG_LOG(string("Operation called: ") + __func__);
@@ -120,11 +128,19 @@ future<unique_ptr<response_i>> operation::get_methods(operation_i *operation, st
         }
 
         // Create document
+        if(core_response.total_entries > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: core responses count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_core_responses = static_cast<unsigned>(core_response.total_entries);
+
         std::unique_ptr<response_i> resp = create_methods_response(core_response.param_responses,
                                                                     serializer,
                                                                     errors_as_attributes,
                                                                     base_path, query, doc_link,
-                                                                    page_limit, page_offset, core_response.total_entries);
+                                                                    page_limit, page_offset, total_core_responses);
         return resp;
     };
     return CALL_CORE_FRONTEND(operation->get_service_frontend(),
@@ -230,7 +246,7 @@ future<unique_ptr<response_i>> operation::post_method_run(operation_i *operation
 
     WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: invoke_method_by_path");
     auto pending_core_response = operation->get_service_frontend().invoke_method_by_path(instance_path,
-                                                                                          get_method_arguments_from_request_body(req));
+                                                                                         get_method_arguments_from_request_body(req));
     if(pending_core_response.has_value()) // Check for sync permanent errors
     {
         auto core_response = pending_core_response.get();
@@ -292,10 +308,17 @@ future<unique_ptr<response_i>> operation::post_method_run(operation_i *operation
         ](std::string run_id){
             WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: invoke_method_by_path");
 
-            auto run_object = run_manager->get_run(instance_path, run_id);
-            auto self_link  = base_path + "/" + run_id;
-            std::unique_ptr<response_i> resp = create_method_response(req, self_link, run_id, run_object, http_status_code::created);
-            resp_promise->set_value(std::move(resp));
+            try
+            {
+                auto run_object = run_manager->get_run(instance_path, run_id);
+                auto self_link  = base_path + "/" + run_id;
+                std::unique_ptr<response_i> resp = create_method_response(req, self_link, run_id, run_object, http_status_code::created);
+                resp_promise->set_value(std::move(resp));
+            }
+            catch(...)
+            {
+                resp_promise->set_exception(std::current_exception());
+            }
         });
         return resp_promise->get_future();
     }
@@ -367,6 +390,7 @@ future<unique_ptr<response_i>> operation::get_method_definition(operation_i *ope
         std::unique_ptr<response_i> resp = std::make_unique<response<method_definition_document>>(http_status_code::ok, serializer, std::move(document));
         return resp;
     };
+
     return CALL_CORE_FRONTEND(operation->get_service_frontend(),
                               get_parameter_definitions_by_path,
                               std::move(core_response_handler),
@@ -405,19 +429,53 @@ future<unique_ptr<response_i>> operation::get_contained_methods_of_feature(opera
     std::string feature_name;
     get_feature_id_parts_from_request_url(req, device, feature_name);
 
-    // Get filters like that for BETA parameters from query
-    // And always filter out methods
-    auto parameter_filter = wdx::parameter_filter::only_feature(feature_name)
-                          | wdx::parameter_filter::only_device(wdx::device_selector::specific(wda_ipc::from_string<wdx::device_id>(device)))
-                          | extract_filters_from_query(
-                                {
-                                    {"beta",       combine_with_beta_filter       },
-                                    {"deprecated", combine_with_deprecated_filter },
-                                    {"path",       combine_with_path_filter       }
-                                },
-                                req->get_filter_queries()
-                            );
-    return get_method_definitions_internal(operation, req, parameter_filter);
+    auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
+
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_feature_definition");
+    auto core_future = operation->get_service_frontend().get_feature_definition(device, feature_name);
+    core_future.set_exception_notifier([resp_promise](auto &&e)
+    {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_feature_definition");
+        resp_promise->set_exception(e);
+    });
+    core_future.set_notifier([
+        resp_promise,
+        req,
+        operation,
+        device,
+        feature_name
+    ](wdx::feature_response &&core_feature_response) {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_feature_definition");
+
+        try
+        {
+            verify_core_response(core_feature_response, device + "-" + feature_name);
+
+            // Get filters like that for BETA parameters from query
+            auto parameter_filter = wdx::parameter_filter::only_feature(feature_name)
+                                  | wdx::parameter_filter::only_device(wdx::device_selector::specific(wda_ipc::from_string<wdx::device_id>(device)))
+                                  | extract_filters_from_query(
+                                          {
+                                              {"beta",       combine_with_beta_filter       },
+                                              {"deprecated", combine_with_deprecated_filter },
+                                              {"path",       combine_with_path_filter       }
+                                          },
+                                          req->get_filter_queries()
+                                      );
+            auto definitions = get_method_definitions_internal(operation, req, parameter_filter);
+            definitions.set_notifier([resp_promise] (unique_ptr<response_i> &&resp) {
+                resp_promise->set_value(std::move(resp));
+            });
+            definitions.set_exception_notifier([resp_promise] (auto e) {
+                resp_promise->set_exception(e);
+            });
+        }
+        catch(...)
+        {
+            resp_promise->set_exception(std::current_exception());
+        }
+    });
+    return resp_promise->get_future();
 }
 
 future<unique_ptr<response_i>> operation::redirect_method_definition(operation_i *operation, std::shared_ptr<request> req)
@@ -533,13 +591,28 @@ future<std::unique_ptr<response_i>> get_all_method_arg_definitions_internal(oper
                                          ? response_method.get_method_definition()->in_args
                                          : response_method.get_method_definition()->out_args;
         method_arg_defs.reserve(response_method_args.size());
-        for(auto const &arg_def_resp : response_method_args) {
+        for(auto const &arg_def_resp : response_method_args)
+        {
             method_arg_defs.emplace_back(responses.at(0), arg_def_resp.name, arg_type);
         }
 
-        method_arg_definition_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(method_arg_defs), page_offset, page_limit, method_arg_defs.size());
+        if(method_arg_defs.size() > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: method argument definitions count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned const method_arg_defs_count = static_cast<unsigned>(method_arg_defs.size());
+        method_arg_definition_collection_document document(base_path,
+                                                           query,
+                                                           {{"doc", doc_link}},
+                                                           std::move(method_arg_defs),
+                                                           page_offset,
+                                                           page_limit,
+                                                           method_arg_defs_count);
         return std::make_unique<response<method_arg_definition_collection_document>>(http_status_code::ok, serializer, std::move(document));
     };
+
     return CALL_CORE_FRONTEND(operation->get_service_frontend(),
                               get_parameter_definitions_by_path,
                               std::move(core_response_handler),
@@ -587,6 +660,7 @@ future<std::unique_ptr<response_i>> get_method_arg_definition_internal(operation
         method_arg_definition_document document(base_path, query, {{"doc", doc_link}}, method_arg_definition_resource(std::move(*arg_def_data)));
         return std::make_unique<response<method_arg_definition_document>>(http_status_code::ok, serializer, std::move(document));
     };
+
     return CALL_CORE_FRONTEND(operation->get_service_frontend(),
                               get_parameter_definitions_by_path,
                               std::move(core_response_handler),
@@ -617,8 +691,14 @@ future<std::unique_ptr<response_i>> get_method_definitions_internal(operation_i 
         // we need responses in vector of our own type
         std::vector<method_definition_data> method_defs;
         method_defs.insert(method_defs.begin(), core_response.param_responses.begin(), core_response.param_responses.end());
-
-        method_definition_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(method_defs), page_offset, page_limit, core_response.total_entries);
+        if(core_response.total_entries > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: core responses count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_entries = static_cast<unsigned>(core_response.total_entries);
+        method_definition_collection_document document(base_path, query, {{"doc", doc_link}}, std::move(method_defs), page_offset, page_limit, total_entries);
 
         if(document.has_errors())
         {
@@ -634,6 +714,7 @@ future<std::unique_ptr<response_i>> get_method_definitions_internal(operation_i 
         // Create document
         return std::make_unique<response<method_definition_collection_document>>(http_status_code::ok, serializer, std::move(document));
     };
+
     return CALL_CORE_FRONTEND(operation->get_service_frontend(),
                               get_all_method_definitions,
                               std::move(core_response_handler),
@@ -787,6 +868,7 @@ future<std::unique_ptr<response_i>> redirect_method_arg_enum_internal(operation_
         return resp;
 
     };
+
     std::vector<wdx::parameter_instance_path> instance_paths({ definition_path });
     return CALL_CORE_FRONTEND(operation->get_service_frontend(),
                               get_parameter_definitions_by_path,

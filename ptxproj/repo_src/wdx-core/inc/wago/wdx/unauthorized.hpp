@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -16,12 +16,13 @@
 
 #include <string>
 #include <memory>
+#include <utility>
 
 namespace wago {
 namespace wdx {
 
 /// User data structure used for authorization.
-struct user_data
+struct user_data final
 {
     /// Name of the user.
     std::string name;
@@ -30,7 +31,7 @@ struct user_data
     /// \param name_
     ///   The name of the user.
     explicit user_data(std::string name_)
-    : name(name_)
+    : name(std::move(name_))
     { }
 };
 

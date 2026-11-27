@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -38,7 +38,8 @@
 #include <limits>
 
 #include "wago/wdx/parameter_value.hpp"
-#include "instances/check_parameter_value.hpp"
+#include "wago/wdx/parameter_exception.hpp"
+#include "instances/check_values.hpp"
 #include "wda_ipc/ipc.hpp"
 
 using namespace wago::wdx;
@@ -567,7 +568,7 @@ namespace {
     }
 }
 
-TEST(check_parameter_value_test, valid_instance_identity_ref)
+TEST(parameter_value_test, valid_instance_identity_ref)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -575,10 +576,10 @@ TEST(check_parameter_value_test, valid_instance_identity_ref)
     create_test_definitions_for_instance_identity_checks(class_def, param_def, base_path);
 
     auto test_value = parameter_value::create_instance_identity_ref(base_path, 15);
-    EXPECT_FALSE(has_error(check_parameter_value(test_value, &param_def)));
+    EXPECT_FALSE(has_error(check_and_update_parameter_value(test_value, &param_def)));
 }
 
-TEST(check_parameter_value_test, valid_instance_identity_ref_case_insensitive)
+TEST(parameter_value_test, valid_instance_identity_ref_case_insensitive)
 {
     char const base_path[]       = "some/baseCamel/path";
     char const base_path_lower[] = "some/basecamel/path";
@@ -587,10 +588,10 @@ TEST(check_parameter_value_test, valid_instance_identity_ref_case_insensitive)
     create_test_definitions_for_instance_identity_checks(class_def, param_def, base_path);
 
     auto test_value = parameter_value::create_instance_identity_ref(base_path_lower, 15);
-    EXPECT_FALSE(has_error(check_parameter_value(test_value, &param_def)));
+    EXPECT_FALSE(has_error(check_and_update_parameter_value(test_value, &param_def)));
 }
 
-TEST(check_parameter_value_test, unset_instance_identity_ref)
+TEST(parameter_value_test, unset_instance_identity_ref)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -598,10 +599,10 @@ TEST(check_parameter_value_test, unset_instance_identity_ref)
     create_test_definitions_for_instance_identity_checks(class_def, param_def, base_path);
 
     auto test_value = parameter_value::create_unset_instance_identity_ref();
-    EXPECT_FALSE(has_error(check_parameter_value(test_value, &param_def)));
+    EXPECT_FALSE(has_error(check_and_update_parameter_value(test_value, &param_def)));
 }
 
-TEST(check_parameter_value_test, invalid_instance_identity_ref)
+TEST(parameter_value_test, invalid_instance_identity_ref)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -609,8 +610,8 @@ TEST(check_parameter_value_test, invalid_instance_identity_ref)
     create_test_definitions_for_instance_identity_checks(class_def, param_def, base_path);
 
     auto test_value = parameter_value::create_instance_identity_ref("some/other/path", 15);
-    EXPECT_TRUE(has_error(check_parameter_value(test_value, &param_def)));
-    EXPECT_EQ(status_codes::invalid_value, check_parameter_value(test_value, &param_def));
+    EXPECT_TRUE(has_error(check_and_update_parameter_value(test_value, &param_def)));
+    EXPECT_EQ(status_codes::invalid_value, check_and_update_parameter_value(test_value, &param_def));
 }
 
 namespace {
@@ -625,7 +626,7 @@ namespace {
     }
 }
 
-TEST(check_parameter_value_test, valid_instance_identity_ref_array)
+TEST(parameter_value_test, valid_instance_identity_ref_array)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -634,10 +635,10 @@ TEST(check_parameter_value_test, valid_instance_identity_ref_array)
 
     auto test_value = parameter_value::create_instance_identity_ref_array({ std::make_pair(base_path, 15),
                                                                             std::make_pair(base_path, 32) });
-    EXPECT_FALSE(has_error(check_parameter_value(test_value, &param_def)));
+    EXPECT_FALSE(has_error(check_and_update_parameter_value(test_value, &param_def)));
 }
 
-TEST(check_parameter_value_test, unset_instance_identity_ref_array)
+TEST(parameter_value_test, unset_instance_identity_ref_array)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -647,10 +648,10 @@ TEST(check_parameter_value_test, unset_instance_identity_ref_array)
     auto test_value = parameter_value::create_instance_identity_ref_array({ std::make_pair(base_path, 15),
                                                                             std::make_pair("",         0),
                                                                             std::make_pair(base_path, 32)  });
-    EXPECT_FALSE(has_error(check_parameter_value(test_value, &param_def)));
+    EXPECT_FALSE(has_error(check_and_update_parameter_value(test_value, &param_def)));
 }
 
-TEST(check_parameter_value_test, empty_instance_identity_ref_array)
+TEST(parameter_value_test, empty_instance_identity_ref_array)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -658,10 +659,10 @@ TEST(check_parameter_value_test, empty_instance_identity_ref_array)
     create_test_definitions_for_instance_identity_array_checks(class_def, param_def, base_path);
 
     auto test_value = parameter_value::create_instance_identity_ref_array(std::vector<std::string>());
-    EXPECT_FALSE(has_error(check_parameter_value(test_value, &param_def)));
+    EXPECT_FALSE(has_error(check_and_update_parameter_value(test_value, &param_def)));
 }
 
-TEST(check_parameter_value_test, invalid_instance_identity_ref_array)
+TEST(parameter_value_test, invalid_instance_identity_ref_array)
 {
     char const base_path[] = "some/base/path";
     auto class_def = std::make_shared<class_definition>();
@@ -671,8 +672,8 @@ TEST(check_parameter_value_test, invalid_instance_identity_ref_array)
     auto test_value = parameter_value::create_instance_identity_ref_array({ std::make_pair(base_path, 15),
                                                                             std::make_pair("some/other/path", 42),
                                                                             std::make_pair(base_path, 32)  });
-    EXPECT_TRUE(has_error(check_parameter_value(test_value, &param_def)));
-    EXPECT_EQ(status_codes::invalid_value, check_parameter_value(test_value, &param_def));
+    EXPECT_TRUE(has_error(check_and_update_parameter_value(test_value, &param_def)));
+    EXPECT_EQ(status_codes::invalid_value, check_and_update_parameter_value(test_value, &param_def));
 }
 
 TEST_P(parameter_value_fixture, ipc_serialization)
@@ -747,3 +748,208 @@ INSTANTIATE_TEST_CASE_P(values, parameter_value_fixture, testing::Values(
     parameter_value::create_enum_value_array({UINT16_MAX, 0}),
     parameter_value::create_bytes_array({{1, 2, 3, 4, 5}, {1, 2, 4, 8}})
     ));
+
+//------------------------------------------------------------------------------
+// is_enum_stored_as_name tests
+//------------------------------------------------------------------------------
+TEST(parameter_value_test, is_enum_stored_as_name_false_for_numeric_enum)
+{
+    auto v = parameter_value::create_enum_value(42);
+    EXPECT_FALSE(v->is_enum_stored_as_name());
+}
+
+TEST(parameter_value_test, is_enum_stored_as_name_true_for_string_enum)
+{
+    auto v = parameter_value::create_with_unknown_type("\"MyEnumName\"");
+    v->set_type_internal(parameter_value_types::enum_member, parameter_value_rank::scalar);
+    EXPECT_TRUE(v->is_enum_stored_as_name());
+}
+
+TEST(parameter_value_test, is_enum_stored_as_name_false_for_non_enum_types)
+{
+    auto v_string = parameter_value::create("hello");
+    EXPECT_FALSE(v_string->is_enum_stored_as_name());
+
+    auto v_uint = parameter_value::create_uint32(123);
+    EXPECT_FALSE(v_uint->is_enum_stored_as_name());
+
+    auto v_bool = parameter_value::create(true);
+    EXPECT_FALSE(v_bool->is_enum_stored_as_name());
+
+    auto v_uint_array = parameter_value::create_uint32_array({1, 2, 3});
+    EXPECT_FALSE(v_uint_array->is_enum_stored_as_name());
+}
+
+//------------------------------------------------------------------------------
+// get_enum_name tests
+//------------------------------------------------------------------------------
+TEST(parameter_value_test, get_enum_name_returns_name_for_string_enum)
+{
+    auto v = parameter_value::create_with_unknown_type("\"MyEnumName\"");
+    v->set_type_internal(parameter_value_types::enum_member, parameter_value_rank::scalar);
+    EXPECT_EQ("MyEnumName", v->get_enum_name());
+}
+
+TEST(parameter_value_test, get_enum_name_throws_for_numeric_enum)
+{
+    auto v = parameter_value::create_enum_value(42);
+    EXPECT_ANY_THROW(v->get_enum_name());
+}
+
+TEST(parameter_value_test, get_enum_name_throws_for_non_enum_type)
+{
+    auto v = parameter_value::create("hello");
+    EXPECT_ANY_THROW(v->get_enum_name());
+
+    auto v_uint_array = parameter_value::create_uint32_array({1, 2, 3});
+    EXPECT_ANY_THROW(v_uint_array->get_enum_name());
+}
+
+//------------------------------------------------------------------------------
+// has_string_value_representation tests
+//------------------------------------------------------------------------------
+TEST(parameter_value_test, has_string_value_representation_true_for_numeric_types)
+{
+    EXPECT_TRUE(parameter_value::create_uint8(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_uint16(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_uint32(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_uint64(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_int8(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_int16(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_int32(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_int64(1)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_float32(1.0f)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_float64(1.0)->has_string_value_representation());
+}
+
+TEST(parameter_value_test, has_string_value_representation_true_for_enum_member)
+{
+    EXPECT_TRUE(parameter_value::create_enum_value(42)->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_enum_value_array({1, 2, 42})->has_string_value_representation());
+}
+
+TEST(parameter_value_test, has_string_value_representation_false_for_non_numeric_types)
+{
+    EXPECT_FALSE(parameter_value::create("hello")->has_string_value_representation());
+    EXPECT_FALSE(parameter_value::create(true)->has_string_value_representation());
+    EXPECT_FALSE(parameter_value::create_bytes({1, 2, 3})->has_string_value_representation());
+    EXPECT_FALSE(parameter_value::create_instance_ref(1)->has_string_value_representation());
+}
+
+TEST(parameter_value_test, has_string_value_representation_true_for_numeric_arrays)
+{
+    EXPECT_TRUE(parameter_value::create_uint32_array({1, 2, 3})->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_int64_array({-1, 0, 1})->has_string_value_representation());
+    EXPECT_TRUE(parameter_value::create_float64_array({1.5, 2.5})->has_string_value_representation());
+}
+
+//------------------------------------------------------------------------------
+// get_string_value_representation tests
+//------------------------------------------------------------------------------
+TEST(parameter_value_test, get_string_value_representation_for_uint32)
+{
+    auto v = parameter_value::create_uint32(42);
+    EXPECT_EQ("42", v->get_string_value_representation());
+}
+
+TEST(parameter_value_test, get_string_value_representation_for_int64)
+{
+    auto v = parameter_value::create_int64(-123);
+    EXPECT_EQ("-123", v->get_string_value_representation());
+}
+
+TEST(parameter_value_test, get_string_value_representation_for_uint64_large_value)
+{
+    auto v = parameter_value::create_uint64(UINT64_MAX);
+    EXPECT_EQ(std::to_string(UINT64_MAX), v->get_string_value_representation());
+}
+
+TEST(parameter_value_test, get_string_value_representation_for_float64)
+{
+    auto v = parameter_value::create_float64(3.14);
+    auto str = v->get_string_value_representation();
+    std::cout << "String representation of float64: " << str << std::endl;
+    EXPECT_FALSE(str.empty());
+    EXPECT_NE(std::string::npos, str.find("3.14"));
+}
+
+TEST(parameter_value_test, get_string_value_representation_for_enum)
+{
+    auto v = std::make_shared<wago::wdx::parameter_value>((uint64_t) 42, wago::wdx::parameter_value_types::enum_member, "MyEnumName");
+    EXPECT_EQ("MyEnumName", v->get_string_value_representation());
+}
+
+TEST(parameter_value_test, get_string_value_representation_throws_for_string_type)
+{
+    auto v = parameter_value::create("hello");
+    EXPECT_ANY_THROW(v->get_string_value_representation());
+}
+
+TEST(parameter_value_test, get_string_value_representation_throws_for_boolean_type)
+{
+    auto v = parameter_value::create(true);
+    EXPECT_ANY_THROW(v->get_string_value_representation());
+}
+
+TEST(parameter_value_test, get_string_value_representation_throws_for_array)
+{
+    auto v = parameter_value::create_uint32_array({1, 2, 3});
+    EXPECT_ANY_THROW(v->get_string_value_representation());
+}
+
+//------------------------------------------------------------------------------
+// get_string_value_array_representation tests
+//------------------------------------------------------------------------------
+TEST(parameter_value_test, get_string_value_array_representation_for_uint32_array)
+{
+    auto v = parameter_value::create_uint32_array({1, 2, 3});
+    auto result = v->get_string_value_array_representation();
+    ASSERT_EQ(3u, result.size());
+    EXPECT_EQ("1", result[0]);
+    EXPECT_EQ("2", result[1]);
+    EXPECT_EQ("3", result[2]);
+}
+
+TEST(parameter_value_test, get_string_value_array_representation_for_int64_array)
+{
+    auto v = parameter_value::create_int64_array({-100, 0, 100});
+    auto result = v->get_string_value_array_representation();
+    ASSERT_EQ(3u, result.size());
+    EXPECT_EQ("-100", result[0]);
+    EXPECT_EQ("0", result[1]);
+    EXPECT_EQ("100", result[2]);
+}
+
+TEST(parameter_value_test, get_string_value_array_representation_for_uint64_array)
+{
+    auto v = parameter_value::create_uint64_array({UINT64_MAX, 0});
+    auto result = v->get_string_value_array_representation();
+    ASSERT_EQ(2u, result.size());
+    EXPECT_EQ(std::to_string(UINT64_MAX), result[0]);
+    EXPECT_EQ("0", result[1]);
+}
+
+TEST(parameter_value_test, get_string_value_array_representation_for_enum_array)
+{
+    std::vector<wago::wdx::parameter_value> items = {
+        wago::wdx::parameter_value((uint64_t) 1, wago::wdx::parameter_value_types::enum_member, "Enum1"),
+        wago::wdx::parameter_value((uint64_t) 2, wago::wdx::parameter_value_types::enum_member, "Enum2")
+    };
+    auto v = std::make_shared<wago::wdx::parameter_value>(std::move(items), wago::wdx::parameter_value_types::enum_member);
+    auto result = v->get_string_value_array_representation();
+    ASSERT_EQ(2u, result.size());
+    EXPECT_EQ("Enum1", result[0]);
+    EXPECT_EQ("Enum2", result[1]);
+}
+
+TEST(parameter_value_test, get_string_value_array_representation_throws_for_scalar)
+{
+    auto v = parameter_value::create_uint32(42);
+    EXPECT_ANY_THROW(v->get_string_value_array_representation());
+}
+
+TEST(parameter_value_test, get_string_value_array_representation_throws_for_string_array)
+{
+    auto v = parameter_value::create_string_array({"hello", "world"});
+    EXPECT_ANY_THROW(v->get_string_value_array_representation());
+}

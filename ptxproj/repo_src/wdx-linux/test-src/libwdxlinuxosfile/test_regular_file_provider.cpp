@@ -35,12 +35,14 @@
 //------------------------------------------------------------------------------
 #include "wago/wdx/linuxos/file/regular_file_provider.hpp"
 
+#include "linux_file.hpp"
 #include "file_factory_override.hpp"
 
 #include "mocks/mock_file.hpp"
 #include "mocks/mock_filemanagement.hpp"
 
 #include <gtest/gtest.h>
+#include <ostream>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -117,6 +119,21 @@ struct regular_file_provider_fixture_params
         return params;
     }
 };
+
+void PrintTo(regular_file_provider_fixture_params const & value, std::ostream * os)
+{
+    *os << "regular_file_provider_fixture_params{" 
+        << "created_for_readonly=" << (value.created_for_readonly ? "true" : "false") << ", "
+        << "created_for_replace=" << (value.created_for_replace ? "true" : "false") << ", "
+        << "created_for_new_file=" << (value.created_for_new_file ? "true" : "false") << ", "
+        << "file_path='" << (value.file_path != nullptr ? value.file_path : "<null>") << "', "
+        << "keep_file_open=" << (value.keep_file_open ? "true" : "false") << ", "
+        << "no_empty_file_on_disk=" << (value.no_empty_file_on_disk ? "true" : "false") << ", "
+        << "file_size_limit=" << value.file_size_limit << ", "
+        << "file_mode=" << value.file_mode << ", "
+        << "file_owner='" << (value.file_owner != nullptr ? value.file_owner : "<null>") << "'"
+        << "}";
+}
 
 class regular_file_provider_fixture : public ::testing::TestWithParam<regular_file_provider_fixture_params>
 {
@@ -646,5 +663,18 @@ INSTANTIATE_TEST_CASE_P(regular_file_provider_for_new_file_no_empty_on_disk, reg
         regular_file_provider_fixture_params::for_new_file( a_file_path, true,  142ull, 123, ""  ), // 10
         regular_file_provider_fixture_params::for_new_file( a_file_path, true,  142ull, 123, "me")
     ));
+
+TEST(regular_file_provider_static, cleanup_temp_file)
+{
+    mock_filemanagement  file_mgmt_mock;
+    std::string test_file_path = "/imaginary/path/to/a/test/file";
+
+    file_mgmt_mock.set_default_expectations();
+    EXPECT_CALL(file_mgmt_mock, delete_old_temp_files(::testing::StrEq(test_file_path), ::testing::StrEq(wago::wdx::linuxos::file::linux_file::temp_file_suffix)))
+        .Times(Exactly(1))
+        .WillRepeatedly(Return());
+
+    regular_file_provider::cleanup_temp_file(test_file_path);
+}
 
 //---- End of source file ------------------------------------------------------

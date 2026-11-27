@@ -35,7 +35,7 @@
 //------------------------------------------------------------------------------
 // include files
 //------------------------------------------------------------------------------
-#include <wago/wdx/wda/settings_store_i.hpp>
+#include <wago/wdx/linuxos/settings_store_i.hpp>
 #include <wc/compiler.h>
 #include <wc/structuring.h>
 
@@ -45,7 +45,6 @@
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
 //------------------------------------------------------------------------------
-using wago::wdx::wda::settings_store_i;
 using std::string;
 
 //------------------------------------------------------------------------------
@@ -53,7 +52,7 @@ using std::string;
 //------------------------------------------------------------------------------
 GNUC_DIAGNOSTIC_PUSH
 GNUC_DIAGNOSTIC_IGNORE("-Wsuggest-override")
-class mock_settings_store: public settings_store_i
+class mock_settings_store: public wago::wdx::linuxos::settings_store_i
 {
   public:
     MOCK_CONST_METHOD1(get_setting, string(string const &key));

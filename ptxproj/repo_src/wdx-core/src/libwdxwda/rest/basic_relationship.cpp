@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -39,22 +39,22 @@ namespace rest {
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-basic_relationship::basic_relationship(map<string, string> const &links)
-: links_m(links)
+basic_relationship::basic_relationship(map<string, string> links)
+: links_m(std::move(links))
 , mode_m(data_mode::none)
 { }
 
-basic_relationship::basic_relationship(map<string, string>      const &links,
-                                       vector<related_resource> const &data)
-: links_m(links)
-, data_m(data)
+basic_relationship::basic_relationship(map<string, string>      links,
+                                       vector<related_resource> data)
+: links_m(std::move(links))
+, data_m(std::move(data))
 , mode_m(data_mode::multi)
 { }
 
-basic_relationship::basic_relationship(map<string, string> const &links,
-                                       related_resource    const &data)
-: links_m(links)
-, data_m({data})
+basic_relationship::basic_relationship(map<string, string> links,
+                                       related_resource    data)
+: links_m(std::move(links))
+, data_m({std::move(data)})
 , mode_m(data_mode::single)
 { }
 

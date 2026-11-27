@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,10 +14,13 @@
 #ifndef INC_WAGO_WDX_FILE_TRANSFER_FILE_PROVIDER_I_HPP_
 #define INC_WAGO_WDX_FILE_TRANSFER_FILE_PROVIDER_I_HPP_
 
-#include <vector>
-#include <wago/future.hpp>
 #include "wago/wdx/file_transfer/file_transfer_definitions.hpp"
 #include "wago/wdx/responses.hpp"
+
+#include <wago/future.hpp>
+#include <wc/structuring.h>
+
+#include <vector>
 
 namespace wago {
 namespace wdx {
@@ -33,8 +36,9 @@ inline namespace file_transfer {
 */
 class file_provider_i
 {
-    public:
-    
+    WC_INTERFACE_CLASS(file_provider_i)
+
+public:
     /**
     Reads `length` bytes of the file, starting at `offset`.
     Problems should be reported with the following `status_codes`:
@@ -71,8 +75,6 @@ class file_provider_i
     `internal_error`
      */
     virtual wago::future<response> create(uint64_t capacity) = 0;
-    
-    virtual ~file_provider_i() noexcept = default;
 };
 
 }}}

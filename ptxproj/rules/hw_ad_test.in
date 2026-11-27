@@ -1,0 +1,7 @@
+## SECTION=elrest_specific_tools
+
+config HW_AD_TEST
+	tristate
+	prompt "hw_ad_test"
+	help
+	  FIXME

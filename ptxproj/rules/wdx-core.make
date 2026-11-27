@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2019-2025 WAGO GmbH & Co. KG
+# Copyright (c) 2019-2026 WAGO GmbH & Co. KG
 #
 # Contributors:
 #   MP:  WAGO GmbH & Co. KG
@@ -24,7 +24,7 @@ PACKAGES-$(PTXCONF_WDX_CORE) += wdx-core
 # Paths and names
 #
 WDX_CORE_BASE           := wdx-core
-WDX_CORE_VERSION        := 2.2.4
+WDX_CORE_VERSION        := 2.14.1
 WDX_CORE_MD5            :=
 WDX_CORE                := $(WDX_CORE_BASE)
 WDX_CORE_GIT_URL        := git@svgithub01001.wago.local:BU-Automation/wdx-core
@@ -80,7 +80,7 @@ endif
 # ----------------------------------------------------------------------------
 WDX_CORE_PATH      := PATH=$(CROSS_PATH)
 WDX_CORE_CONF_TOOL := cmake
-WDX_CORE_CONF_OPT  := $(CROSS_CMAKE_USR) -D CMAKE_BUILD_TYPE=$(WDX_CORE_BUILDCONFIG) -D WITHOUT_TEST:BOOL=ON -D ADMIN_WITH_ALL_PERMISSIONS=ON -D WDA_PARAMETER_PROVIDER=ON -D WDA_ENABLE_SUBDEVICES=OFF
+WDX_CORE_CONF_OPT  := $(CROSS_CMAKE_USR) -D CMAKE_BUILD_TYPE=$(WDX_CORE_BUILDCONFIG) -D WITHOUT_TEST:BOOL=ON -D ADMIN_WITH_ALL_PERMISSIONS=ON -D WDA_PARAMETER_PROVIDER=ON
 WDX_CORE_MAKE_ENV  := $(CROSS_ENV)
 
 ifdef PTXCONF_WAGO_TOOLS_BUILD_VERSION_BINARIES

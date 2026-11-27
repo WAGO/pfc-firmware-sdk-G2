@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -40,8 +40,8 @@ private:
 public:
     device_description_loader(device_selector               selected_devices,
                               parameter_service::wdd_getter description_getter)
-    : selected_devices_m(selected_devices)
-    , description_getter_m(description_getter)
+    : selected_devices_m(std::move(selected_devices))
+    , description_getter_m(std::move(description_getter))
     { }
     ~device_description_loader() noexcept override = default;
 

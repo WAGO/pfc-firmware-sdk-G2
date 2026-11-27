@@ -102,14 +102,13 @@ function SetDownloadDir
     SetLastError "Missing input parameter"
   
   else
-    # check for invalid characters in directory name
-    echo $newDownloadDir | grep [\"*] > /dev/null 2> /dev/null
-    if [ "$SUCCESS" = $? ]; then
+    # allowlist: only plain path characters, no sed/shell metacharacters (blocks sed 's///e' injection)
+    if [[ ! "$newDownloadDir" =~ ^[A-Za-z0-9/_.-]+$ ]]; then
       status=$INVALID_PARAMETER
       SetLastError "Invalid download directory"
     fi
 
-    if [[ ! -d "$newDownloadDir" ]]; then
+    if [ "$SUCCESS" = "$status" ] && [[ ! -d "$newDownloadDir" ]]; then
       status=$INVALID_PARAMETER
       SetLastError "Directory does not exist."
     fi
@@ -119,7 +118,7 @@ function SetDownloadDir
   
     # CASE 1 - download directory is configured actually - change old one to new one
     if [ -n "$actualDownloadDir" ]; then
-      sed -i '/^#* *tftp/ s?'$actualDownloadDir'?'$newDownloadDir'?g' $INETD_CONFIG_FILE
+      sed -i '/^#* *tftp/ s?'"$actualDownloadDir"'?'"$newDownloadDir"'?g' "$INETD_CONFIG_FILE"
       if [ "$SUCCESS" != $? ]; then
         status=$WRITE_FILE_ERROR
         ReportError $status "($INETD_CONFIG_FILE by sed)"
@@ -133,7 +132,7 @@ function SetDownloadDir
       tftpLine=`grep "^#* *tftp" $INETD_CONFIG_FILE 2> /dev/null`
       if [ "$SUCCESS" = $? ]; then
         # append download directory option at the end of tftp line
-        sed -i '/^#* *tftp/ c\'"$tftpLine"' -l '$newDownloadDir'' $INETD_CONFIG_FILE
+        sed -i '/^#* *tftp/ c\'"$tftpLine"' -l '"$newDownloadDir"'' "$INETD_CONFIG_FILE"
         if [ "$SUCCESS" != $? ]; then
           status=$WRITE_FILE_ERROR
           ReportError $status "($INETD_CONFIG_FILE by sed)"

@@ -2,7 +2,7 @@
 
 set -e
 
-TOOLCHAIN_PATH="/opt/gcc-Toolchain-2022.08-wago.1/LINARO.Toolchain-2022.08-wago.1/arm-linux-gnueabihf/bin/"
+TOOLCHAIN_PATH="/opt/ybp-glibc-x86_64-wago-toolchain-03.00.05/cortexa8hf-neon-wago-arm-toolchain/sysroots/x86_64-pokysdk-linux/usr/bin/arm-poky-linux-gnueabi"
 
 print_usage() {
     cat << EOF

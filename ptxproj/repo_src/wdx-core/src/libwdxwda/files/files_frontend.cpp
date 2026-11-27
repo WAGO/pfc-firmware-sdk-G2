@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -41,10 +41,10 @@ namespace files {
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-files_frontend::files_frontend(std::string                                     const &service_base,
-                               shared_ptr<settings_store_i>                    const  settings_store,
-                               unauthorized<wdx::parameter_service_file_api_i> const  frontend)
-: service_base_m(service_base)
+files_frontend::files_frontend(std::string                                           service_base,
+                               shared_ptr<settings_store_i>                    const settings_store,
+                               unauthorized<wdx::parameter_service_file_api_i> const frontend)
+: service_base_m(std::move(service_base))
 , settings_store_m(settings_store)
 , frontend_m(frontend)
 { }
@@ -121,7 +121,7 @@ void files_frontend::handle(std::unique_ptr<request_i> request, auth::authentica
     }
     catch(const std::exception& e)
     {
-        WC_DEBUG_LOG("An unexpected internal server error on files frontend request handling (exception caught)");
+        wc_log(log_level_t::debug, std::string("An unexpected internal server error on files frontend request handling (exception caught): ") + e.what());
         request->respond(http::head_response(http::http_status_code::internal_server_error));
     }
 }

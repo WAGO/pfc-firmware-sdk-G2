@@ -44,7 +44,7 @@ using wdx::wda::http::http_method;
 using wdx::wda::trace_route;
 
 typedef int dsocket_t;
-using parametermap = std::map<std::string, std::string>;
+using headermap = std::map<std::string, std::string>;
 
 class service_request : public request_i
 {
@@ -54,10 +54,9 @@ class service_request : public request_i
     http_method                         method_m;
     std::string                         remote_host_m;
     wdx::wda::http::uri                 uri_m;
-    parametermap                        query_parameters_m;
     content_stream                      content_m;
     bool                                content_touched_m;
-    parametermap                        response_header_m;
+    headermap                           response_header_m;
     enum request_states
     {
       initial,
@@ -78,25 +77,25 @@ class service_request : public request_i
 
     bool accept();
 
-    bool                 is_https() const override;
-    bool                 is_localhost() const override;
-    http_method          get_method() const override;
-    wdx::wda::http::uri  get_request_uri() const override;
-    bool                 has_query_parameter(std::string const & name) const override;
-    std::string          get_query_parameter(std::string const & name, bool decode = true) const override;
-    bool                 has_http_header(std::string const &header_name) const override;
-    std::string          get_http_header(std::string const &header_name) const override;
-    std::string          get_accepted_types() const override;
-    std::string          get_content_type() const override;
-    std::string          get_content_length() const override;
-    std::string          get_content() override;
-    std::istream        &get_content_stream() override;
-    void                 add_response_header(std::string const &header_name,
-                                             std::string const &header_value) override;
-    void                 respond(response_i const &response) noexcept override;
-    bool                 is_responded() const override;
-    void                 send_data(char const *bytes, size_t size) override;
-    void                 finish() override;
+    bool                       is_https() const override;
+    bool                       is_localhost() const override;
+    http_method                get_method() const override;
+    wdx::wda::http::uri const &get_request_uri() const override;
+    bool                       has_query_parameter(std::string const &name) const override;
+    std::string                get_query_parameter(std::string const &name) const override;
+    bool                       has_http_header(std::string const &header_name) const override;
+    std::string                get_http_header(std::string const &header_name) const override;
+    std::string                get_accepted_types() const override;
+    std::string                get_content_type() const override;
+    std::string                get_content_length() const override;
+    std::string                get_content() override;
+    std::istream              &get_content_stream() override;
+    void                       add_response_header(std::string const &header_name,
+                                                   std::string const &header_value) override;
+    void                       respond(response_i const &response) noexcept override;
+    bool                       is_responded() const override;
+    void                       send_data(char const *bytes, size_t size) override;
+    void                       finish() override;
 
   private:
     char const * get_fcgi_param(char const * const param_name) const;

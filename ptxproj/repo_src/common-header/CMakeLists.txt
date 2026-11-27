@@ -6,7 +6,7 @@ project(common-header
 
 # Default C/C++ options
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 14)
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 option(WITHOUT_TEST "Disable unit test" OFF)
@@ -21,9 +21,13 @@ endif(CCACHE_FOUND)
 
 # Enable C/C++test target
 if(WITH_CPPTEST)
-    set(CPPTEST_VERSION  "2024.2.0")
-    set(CPPTEST_COMPILER gcc_13-aarch64)
-    find_package(cpptest)
+    if(PROJECT_IS_TOP_LEVEL)
+        list(APPEND CPPTEST_ADDITIONAL_OPTS "-exclude" "/**/_deps/**")
+
+        include(tools/cmake/CppTestWrapperHelper.cmake)
+        # override target specified by library
+        add_custom_target(lint DEPENDS cpptest-wagoseicertc) # Run only a subset of all possible analysis rules, taken from `common-header.bb`.
+    endif(PROJECT_IS_TOP_LEVEL)
 endif(WITH_CPPTEST)
 
 add_library(libcommonheader INTERFACE)
@@ -61,7 +65,11 @@ if(NOT(WITHOUT_TEST))
     gtest_discover_tests(${PROJECT_NAME}_test XML_OUTPUT_DIR "${CMAKE_BINARY_DIR}/test-results")
     target_include_directories(${PROJECT_NAME}_test PRIVATE inc)
 
-    if(WITH_COVERAGE)
+    if(PROJECT_IS_TOP_LEVEL)
+        add_custom_target(check DEPENDS ${PROJECT_NAME}_test COMMAND ${CMAKE_BINARY_DIR}/${PROJECT_NAME}_test --gtest_output=xml:${CMAKE_BINARY_DIR}/test-results.xml)
+    endif(PROJECT_IS_TOP_LEVEL)
+
+    if(WITH_COVERAGE AND PROJECT_IS_TOP_LEVEL)
         list(APPEND CMAKE_PREFIX_PATH "cmake")
         find_package(CodeCoverage)
         # Enable GCC code coverage
@@ -70,9 +78,9 @@ if(NOT(WITHOUT_TEST))
         if(PROJECT_IS_TOP_LEVEL)
             setup_target_for_coverage_gcovr(
                 NAME coverage
-                EXECUTABLE ${core_lib_target}_test
-                EXCLUDE "test-*/*" "inc/*" # do not count test sources or headers towards coverage
-                )
+                EXECUTABLE ${PROJECT_NAME}_test
+                EXCLUDE "test-*/*" # do not count test sources towards coverage
+            )
         endif()
     endif()
 

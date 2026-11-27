@@ -170,15 +170,16 @@ void process_token_request_by_auth_code(settings_store_i      const &settings_st
 
     // Generate and respond tokens
     auto const access_token_lifetime_s = static_cast<uint32_t>(std::stoul(settings_store.get_global_setting(settings_store_i::access_token_lifetime)));
-    std::string const access_token     = token_handler.generate_access_token(access_token_lifetime_s, client_id, result.scopes, result.user_name);
     if(request.is_localhost())
     {
         auto const refresh_token_lifetime_s = static_cast<uint32_t>(std::stoul(settings_store.get_global_setting(settings_store_i::refresh_token_lifetime)));
         std::string const refresh_token     = token_handler.generate_refresh_token(refresh_token_lifetime_s, client_id, result.scopes, result.user_name);
+        std::string const access_token      = token_handler.generate_access_token(access_token_lifetime_s, client_id, result.scopes, result.user_name, refresh_token);
         request.respond(token_document(access_token, refresh_token, access_token_lifetime_s));
     }
     else
     {
+        std::string const access_token     = token_handler.generate_access_token(access_token_lifetime_s, client_id, result.scopes, result.user_name);
         // A refresh token should not be given into an application frontend (running e.g. in a webbrowser).
         // All known clients placing a backend running on the same device, so limitation to localhost improves security.
         // The token backend does not support client authentication, with limitation to localhost we avoid an external
@@ -211,8 +212,9 @@ void process_token_request_by_refresh_token(settings_store_i      const &setting
         throw oauth_error(oauth_error::error_type::invalid_request, "Missing \"refresh_token\" parameter");
     }
 
+    std::string refresh_token = request.get_form_parameter(form_param_refresh_token);
     // Check used refresh token
-    auto const result = token_handler.validate_refresh_token(request.get_form_parameter(form_param_refresh_token));
+    auto const result = token_handler.validate_refresh_token(refresh_token);
     if(!result.valid || result.expired)
     {
         wc_log(log_level_t::warning, "Got token request with invalid refresh token" +
@@ -228,9 +230,9 @@ void process_token_request_by_refresh_token(settings_store_i      const &setting
     }
 
     // Generate and respond
-    log_authentication_info("Successfully authenticated", result.user_name, result.client_id, result.scopes, "refresh_token");
+    log_authentication_notice("Successfully authenticated", result.user_name, result.client_id, result.scopes, "refresh_token");
     auto const access_token_lifetime_s = static_cast<uint32_t>(std::stoul(settings_store.get_global_setting(settings_store_i::access_token_lifetime)));
-    std::string const access_token     = token_handler.generate_access_token(access_token_lifetime_s, result.client_id, result.scopes, result.user_name);
+    std::string const access_token     = token_handler.generate_access_token(access_token_lifetime_s, result.client_id, result.scopes, result.user_name, refresh_token);
     request.respond(token_document(access_token, access_token_lifetime_s));
 }
 
@@ -322,12 +324,12 @@ void process_token_request_by_password(settings_store_i      const &settings_sto
     }
 
     // Generate tokens and respond
-    log_authentication_info("Successfully authenticated", auth_result.user_name, client_id, scopes_plain, "password");
+    log_authentication_notice("Successfully authenticated", auth_result.user_name, client_id, scopes_plain, "password");
 
     auto const access_token_lifetime_s  = static_cast<uint32_t>(std::stoul(settings_store.get_global_setting(settings_store_i::access_token_lifetime)));
     auto const refresh_token_lifetime_s = static_cast<uint32_t>(std::stoul(settings_store.get_global_setting(settings_store_i::refresh_token_lifetime)));
-    std::string const access_token      = token_handler.generate_access_token(access_token_lifetime_s, client_id, scopes_plain, auth_result.user_name);
     std::string const refresh_token     = token_handler.generate_refresh_token(refresh_token_lifetime_s, client_id, scopes_plain, auth_result.user_name);
+    std::string const access_token      = token_handler.generate_access_token(access_token_lifetime_s, client_id, scopes_plain, auth_result.user_name, refresh_token);
     request.respond(token_document(access_token, refresh_token, access_token_lifetime_s, auth_result.expired));
 }
 

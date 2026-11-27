@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -47,8 +47,8 @@ struct related_resource {
     string type;
 
     related_resource(string id_, string type_)
-    : id(id_)
-    , type(type_)
+    : id(std::move(id_))
+    , type(std::move(type_))
     { }
 };
 
@@ -65,11 +65,11 @@ private:
     vector<related_resource> data_m;
     data_mode                mode_m;
 public:
-    basic_relationship(map<string, string>      const &links);
-    basic_relationship(map<string, string>      const &links, 
-                       vector<related_resource> const &data);
-    basic_relationship(map<string, string>      const &links, 
-                       related_resource         const &data);
+    basic_relationship(map<string, string>      links);
+    basic_relationship(map<string, string>      links, 
+                       vector<related_resource> data);
+    basic_relationship(map<string, string>      links, 
+                       related_resource         data);
     map<string, string>      const & get_links() const;
     data_mode                        get_data_mode() const;
     vector<related_resource> const & get_data() const;

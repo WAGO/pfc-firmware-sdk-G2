@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-linux.
 //
-// Copyright (c) 2020-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2020-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -24,6 +24,7 @@
 #include "common/manager.hpp"
 #include "backend/parameter_provider_proxy.hpp"
 #include "backend/file_provider_proxy.hpp"
+#include "wago/wdx/linuxos/com/device_file_utils.hpp"
 
 #include <wago/wdx/status_codes.hpp>
 #include <wc/log.h>
@@ -57,26 +58,34 @@ static void post_provider_unregister_processing(std::vector<managed_object_id> c
 // class implementation
 //------------------------------------------------------------------------------
 
-// TODO: Remove and refactor were used
+
 remote_backend::remote_backend(wdx::parameter_service_backend_extended_i &original_backend,
-                               std::unique_ptr<manager>                   manager)
+                               std::unique_ptr<manager>                   manager,
+                               std::string const                         &asset_bundle_directory,
+                               std::string const                         &asset_bundle_base_url)
 : backend_m(original_backend)
 , store_m(manager->get_object_store())
 , receiver_m(std::move(manager))
+, asset_bundle_directory_m(asset_bundle_directory)
+, asset_bundle_base_url_m(asset_bundle_base_url)
 { }
 
 remote_backend::remote_backend(wdx::parameter_service_backend_extended_i &original_backend,
                                std::unique_ptr<receiver_i>                receiver,
-                               managed_object_store_i                    &store)
+                               managed_object_store_i                    &store,
+                               std::string const                         &asset_bundle_directory,
+                               std::string const                         &asset_bundle_base_url)
 : backend_m(original_backend)
 , store_m(store)
 , receiver_m(std::move(receiver))
+, asset_bundle_directory_m(asset_bundle_directory)
+, asset_bundle_base_url_m(asset_bundle_base_url)
 { }
 
 remote_backend::~remote_backend() noexcept
 {
-    wc_log(log_level_t::debug, ("[" + store_m.get_connection_name() + " Stub 0] " // parasoft-suppress CERT_CPP-DCL57-a CERT_CPP-ERR50-b "bad_alloc exception is not thrown on Linux"
-                                "Remote backend closing, unregister providers").c_str());
+    wc_log(log_level_t::debug, "[" + store_m.get_connection_name() + " Stub 0] " // parasoft-suppress CERT_CPP-DCL57-a CERT_CPP-ERR50-b "bad_alloc exception is not thrown on Linux"
+                               "Remote backend closing, unregister providers");
     for(auto proxy : registered_parameter_providers_m)
     {
         try
@@ -105,16 +114,46 @@ future<std::vector<wdx::response>> remote_backend::remote_register_devices(std::
 {
     auto response_promise = std::make_shared<promise<std::vector<wdx::response>>>();
 
+    // Override asset bundle url for every registered device
+    for (auto &request : requests) 
+    {
+        // we don't expect the backend user to provide us an asset bundle url
+        if (!request.asset_bundle_url.empty()) 
+        {
+            wc_log(log_level_t::warning, "[" + store_m.get_connection_name()
+                                       + " Stub 0] asset bundle URL in register_device_request for device with id "
+                                       + wdx::to_description(request.device_id) + " is ignored: "
+                                       + request.asset_bundle_url);
+        }
+
+        // Detect and populate asset bundle URL if available
+        std::string asset_bundle_file_path = find_best_matching_device_file(asset_bundle_directory_m, request.order_number, request.firmware_version, ".json");
+        if (asset_bundle_file_path.empty())
+        {
+            wc_log(warning, "Did not find an asset bundle for device"
+                            " with ordernumber " + request.order_number + 
+                            " and firmware " + request.firmware_version);
+        }
+        else
+        {
+            auto pos = asset_bundle_file_path.rfind('/');
+            std::string asset_bundle_filename = (pos != std::string::npos) ? asset_bundle_file_path.substr(pos + 1) : asset_bundle_file_path;
+            request.asset_bundle_url = asset_bundle_base_url_m + "/" + asset_bundle_filename;
+            wc_log(info, "Provide asset bundle as\"" + request.asset_bundle_url + "\" "
+                         "for device " + wdx::to_description(request.device_id));
+        }
+    }
+
     auto future_responses = backend_m.register_devices(requests);
     future_responses.set_notifier([response_promise, requests, store = &store_m](std::vector<wdx::response> responses){
         for(size_t i = 0; i < requests.size(); ++i)
         {
             log_level_t const level = responses.at(i).has_error() ? log_level_t::error : log_level_t::info;
-            wc_log(level, ("[" + store->get_connection_name()
-                               + " Stub 0] registered device ("
-                               + wdx::to_description(requests.at(i).device_id) + ", order-no "
-                               + requests.at(i).order_number + ") result: "
-                               + wdx::to_string(responses.at(i).status)).c_str());
+            wc_log(level, "[" + store->get_connection_name()
+                              + " Stub 0] registered device ("
+                              + wdx::to_description(requests.at(i).device_id) + ", order-no "
+                              + requests.at(i).order_number + ") result: "
+                              + wdx::to_string(responses.at(i).status));
         }
         response_promise->set_value(std::move(responses));
     });
@@ -130,10 +169,10 @@ future<std::vector<wdx::response>> remote_backend::remote_unregister_devices(std
     future_responses.set_notifier([response_promise, device_ids, store = &store_m](std::vector<wdx::response> responses){
         for(size_t i = 0; i < device_ids.size(); ++i)
         {
-            WC_DEBUG_LOG(("[" + store->get_connection_name()
-                              + " Stub 0] unregistered device ("
-                              + wdx::to_description(device_ids.at(i)) + ") result: "
-                              + wdx::to_string(responses.at(i).status)).c_str());
+            WC_DEBUG_LOG("[" + store->get_connection_name()
+                             + " Stub 0] unregistered device ("
+                             + wdx::to_description(device_ids.at(i)) + ") result: "
+                             + wdx::to_string(responses.at(i).status));
         }
         response_promise->set_value(std::move(responses));
     });
@@ -147,11 +186,11 @@ future<wdx::response> remote_backend::remote_unregister_all_devices(wdx::device_
 
     auto future_responses = backend_m.unregister_all_devices(device_collection);
     future_responses.set_notifier([response_promise, device_collection, store = &store_m](wdx::response response){
-        WC_DEBUG_LOG(("[" + store->get_connection_name()
-                          + " Stub 0] unregistered all devices (device collection "
-                          // FIXME: Use wdx::to-string when available
-                          + std::to_string(static_cast<unsigned>(device_collection)) + "), result: "
-                          + wdx::to_string(response.status)).c_str());
+        WC_DEBUG_LOG("[" + store->get_connection_name()
+                         + " Stub 0] unregistered all devices (device collection "
+                         // FIXME: Use wdx::to-string when available
+                         + std::to_string(static_cast<unsigned>(device_collection)) + "), result: "
+                         + wdx::to_string(response.status));
         response_promise->set_value(std::move(response));
     });
 
@@ -176,7 +215,7 @@ future<no_return> remote_backend::remote_update_parameter_provider_proxies(std::
     WC_ASSERT(proxies.size() == object_ids.size());
     for(size_t i = 0; i < proxies.size(); ++i)
     {
-        WC_DEBUG_LOG(("Update invars for proxy " + names[i]).c_str());
+        WC_DEBUG_LOG("Update invars for proxy " + names[i]);
         proxies[i]->set_name(               std::move(names[i]));
         proxies[i]->set_provided_parameters(std::move(selected_parameters[i]));
     }
@@ -279,7 +318,8 @@ std::vector<Proxy*> remote_backend::get_provider_proxies(std::vector<managed_obj
     // get proxies for managed object ids
     std::vector<Proxy*> proxies;
     proxies.reserve(object_ids.size());
-    for(auto obj_id : object_ids) {
+    for(auto obj_id : object_ids)
+    {
         proxies.push_back(&dynamic_cast<Proxy &>(store_m.get_object(obj_id)));
     }
     return proxies;
@@ -291,7 +331,8 @@ std::vector<Interface*> remote_backend::get_provider_proxy_interfaces(std::vecto
 {
     // get proxy interfaces for managed object ids
     std::vector<Interface*> providers;
-    for(auto obj_id : object_ids) {
+    for(auto obj_id : object_ids)
+    {
         Interface &proxy = dynamic_cast<Proxy &>(store_m.get_object(obj_id));
         providers.push_back(&proxy);
     }
@@ -309,7 +350,7 @@ std::vector<managed_object_id> remote_backend::create_provider_proxies(uint32_t 
         obj_id = store_m.generate_object_id();
         store_m.create_proxy<Proxy>(obj_id);
     }
-    WC_DEBUG_LOG(("Created " + std::to_string(count) + " provider proxies of type " + typeid(Proxy).name()).c_str());
+    WC_DEBUG_LOG("Created " + std::to_string(count) + " provider proxies of type " + typeid(Proxy).name());
     return object_ids;
 }
 
@@ -336,10 +377,10 @@ static void post_provider_register_processing(std::vector<managed_object_id> con
     for(size_t i = 0; i < responses.size(); ++i)
     {
         log_level_t const level = responses.at(i).has_error() ? log_level_t::error : log_level_t::info;
-        wc_log(level, ("[" + store.get_connection_name()
-                           + " Stub 0] registered provider (object_id="
-                           + std::to_string(object_ids.at(i)) + ") result: "
-                           + wdx::to_string(responses.at(i).status)).c_str());
+        wc_log(level, "[" + store.get_connection_name()
+                          + " Stub 0] registered provider (object_id="
+                          + std::to_string(object_ids.at(i)) + ") result: "
+                          + wdx::to_string(responses.at(i).status));
         if(responses.at(i).has_error())
         {
             store.remove_object(object_ids.at(i));
@@ -373,9 +414,9 @@ static void post_provider_unregister_processing(std::vector<managed_object_id> c
     for(size_t i = 0; i < object_ids.size(); ++i)
     {
         auto const proxy_id = object_ids.at(i);
-        WC_DEBUG_LOG(("[" + store.get_connection_name()
-                          + " Stub 0] unregistered provider (object_id="
-                          + std::to_string(proxy_id) + ")").c_str());
+        WC_DEBUG_LOG("[" + store.get_connection_name()
+                         + " Stub 0] unregistered provider (object_id="
+                         + std::to_string(proxy_id) + ")");
         registered_providers.erase(proxies.at(i));
         if(proxy_meta_vector.at(i).get() != nullptr)
         {
@@ -394,8 +435,8 @@ static void post_provider_unregister_processing(std::vector<managed_object_id> c
             }
             catch(...)
             {
-                wc_log(log_level_t::fatal, ("Failed to remove proxy (object_id="
-                                           + std::to_string(proxy_id) + ")").c_str());
+                wc_log(log_level_t::fatal,   "Failed to remove proxy (object_id="
+                                           + std::to_string(proxy_id) + ")");
                 // Catch all exceptions to avoid throwing.
                 // - std::lock_guard throws when recursivly locking the same mutex, which
                 //   is most certainly not the case.

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,8 +14,12 @@
 #ifndef INC_WAGO_WDX_PARAMETER_EXCEPTION_HPP_
 #define INC_WAGO_WDX_PARAMETER_EXCEPTION_HPP_
 
-#include <stdexcept>
 #include "wago/wdx/status_codes.hpp"
+
+#include <wc/structuring.h>
+
+#include <string>
+#include <stdexcept>
 
 namespace wago {
 namespace wdx {
@@ -27,6 +31,8 @@ namespace wdx {
 class parameter_exception : public std::runtime_error
 {
 public:
+    WC_DEFAULT_FIVE(parameter_exception, override)
+
     parameter_exception(std::string const &message);
     parameter_exception(status_codes error);
     parameter_exception(status_codes error, std::string const &message);

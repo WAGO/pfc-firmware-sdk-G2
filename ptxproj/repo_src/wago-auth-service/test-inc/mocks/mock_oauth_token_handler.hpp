@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2023-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2023-2025 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -60,10 +60,11 @@ class mock_oauth_token_handler: public oauth_token_handler_i
                                                  std::string const &scopes,
                                                  std::string const &user_name,
                                                  std::string const &code_challenge));
-    MOCK_METHOD4(generate_access_token, std::string(uint32_t    const  duration_s,
+    MOCK_METHOD5(generate_access_token, std::string(uint32_t    const  duration_s,
                                                     std::string const &client_id,
                                                     std::string const &scopes,
-                                                    std::string const &user_name));
+                                                    std::string const &user_name,
+                                                    std::string const &refresh_token));
     MOCK_METHOD4(generate_refresh_token, std::string(uint32_t    const  duration_s,
                                                      std::string const &client_id,
                                                      std::string const &scopes,
@@ -72,6 +73,7 @@ class mock_oauth_token_handler: public oauth_token_handler_i
                                                        std::string const &code_verifier));
     MOCK_METHOD1(validate_access_token, validation_result(std::string const &token));
     MOCK_METHOD1(validate_refresh_token, validation_result(std::string const &token));
+    MOCK_METHOD1(basic_check_token, validation_result(std::string const &token));
 
     MOCK_METHOD1(revoke_token, void(std::string const &token));
     MOCK_METHOD0(revoke_all_tokens, void());
@@ -86,7 +88,7 @@ class mock_oauth_token_handler: public oauth_token_handler_i
     {
         EXPECT_CALL(*this, generate_auth_code(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
             .Times(0);
-        EXPECT_CALL(*this, generate_access_token(::testing::_, ::testing::_, ::testing::_, ::testing::_))
+        EXPECT_CALL(*this, generate_access_token(::testing::_, ::testing::_, ::testing::_, ::testing::_, ::testing::_))
             .Times(0);
         EXPECT_CALL(*this, generate_refresh_token(::testing::_, ::testing::_, ::testing::_, ::testing::_))
             .Times(0);
@@ -95,6 +97,8 @@ class mock_oauth_token_handler: public oauth_token_handler_i
         EXPECT_CALL(*this, validate_access_token(::testing::_))
             .Times(0);
         EXPECT_CALL(*this, validate_refresh_token(::testing::_))
+            .Times(0);
+        EXPECT_CALL(*this, basic_check_token(::testing::_))
             .Times(0);
         EXPECT_CALL(*this, revoke_token(::testing::_))
             .Times(0);

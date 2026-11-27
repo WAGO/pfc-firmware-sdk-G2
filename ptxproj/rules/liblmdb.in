@@ -1,0 +1,8 @@
+## SECTION=system_libraries
+
+config LIBLMDB
+	tristate
+	select HOST_CMAKE
+	prompt "liblmdb"
+	help
+	  FIXME

@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2025 WAGO GmbH & Co. KG
+// Copyright (c) 2025-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,9 +14,12 @@
 ///
 ///  \author   PEn:  WAGO GmbH & Co. KG
 ///  \author   MaHe: WAGO GmbH & Co. KG
+///  \author   MaWi: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
-
+//------------------------------------------------------------------------------
+// include files
+//------------------------------------------------------------------------------
 #include "rest/operation.hpp"
 #include "rest/parameter_filter.hpp"
 #include "rest/data_exception.hpp"
@@ -28,6 +31,9 @@
 
 #include <wc/log.h>
 
+//------------------------------------------------------------------------------
+// operation implementation
+//------------------------------------------------------------------------------
 namespace wago {
 namespace wdx {
 namespace wda {
@@ -88,11 +94,18 @@ future<unique_ptr<response_i>> operation::get_parameters(operation_i *operation,
         page_offset
     ] (wdx::parameter_response_list_response &&core_response) {
         // Create document
+        if(core_response.total_entries > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: core responses count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_entries = static_cast<unsigned>(core_response.total_entries);
         std::unique_ptr<response_i> resp = create_parameters_response(core_response.param_responses, 
                                                                       serializer, 
                                                                       errors_as_attributes,
                                                                       base_path, query, doc_link,
-                                                                      page_limit, page_offset, core_response.total_entries);
+                                                                      page_limit, page_offset, total_entries);
         return resp;
     };
 
@@ -165,21 +178,25 @@ future<unique_ptr<response_i>> operation::set_parameters(operation_i *operation,
         }
 
         // Collect errors and info about deferred and adjusted parameters
-        char const * error_message = "Some or all parameter requests deferred.";
+        char const * error_message = nullptr;
         std::vector<shared_ptr<data_error>>  parameter_errors;
         std::vector<wdx::value_path_request> deferred_parameter_requests;
-        std::vector<set_parameter_resource>  adjusted_parameters;
+        std::vector<set_parameter_resource>  deferred_and_adjusted_parameters;
+        bool has_adjusted_parameters = false;
 
         for(size_t index = 0; index < responses.size(); ++index)
         {
             auto const &requested_parameter = set_value_requests.at(index);
-            auto const &response = responses.at(index);
+            auto       &response = responses.at(index);
             auto const  is_deferred = response.status == core_status_code::wda_connection_changes_deferred;
             auto const  is_adjusted = response.status == core_status_code::success_but_value_adjusted;
 
             if(is_deferred)
             {
                 deferred_parameter_requests.push_back(set_value_requests.at(index));
+                // mirror requested value in response for deferred parameters, as the actual value will only be known after processing the deferred request
+                response.value = set_value_requests.at(index).value;
+                deferred_and_adjusted_parameters.push_back(set_parameter_resource(requested_parameter, response));
                 if(handle_deferred_as_error)
                 {
                     parameter_errors.push_back(std::make_shared<data_error>(
@@ -189,7 +206,8 @@ future<unique_ptr<response_i>> operation::set_parameters(operation_i *operation,
             }
             else if(is_adjusted)
             {
-                adjusted_parameters.push_back(set_parameter_resource(requested_parameter, response));
+                has_adjusted_parameters = true;
+                deferred_and_adjusted_parameters.push_back(set_parameter_resource(requested_parameter, response));
                 if(handle_adjusted_as_error)
                 {
                     parameter_errors.push_back(std::make_shared<data_error>(
@@ -210,7 +228,16 @@ future<unique_ptr<response_i>> operation::set_parameters(operation_i *operation,
         bool const has_deferred_parameters = !deferred_parameter_requests.empty();
         if(has_deferred_parameters)
         {
+            if(error_message == nullptr)
+            {
+                error_message = "Some or all parameter requests deferred.";
+            }
             set_parameters_deferred(operation, core_frontend, deferred_parameter_requests);
+        }
+
+        if(has_adjusted_parameters && error_message == nullptr)
+        {
+            error_message = "Some or all parameter values were adjusted.";
         }
 
         if(!parameter_errors.empty())
@@ -219,10 +246,9 @@ future<unique_ptr<response_i>> operation::set_parameters(operation_i *operation,
         }
 
         std::unique_ptr<response_i> resp;
-        bool const has_adjusted_parameters = !adjusted_parameters.empty();
         if (has_deferred_parameters || has_adjusted_parameters)
         {
-            set_parameter_collection_document document({{ "doc", doc_link }}, std::move(adjusted_parameters));
+            set_parameter_collection_document document({{ "doc", doc_link }}, std::move(deferred_and_adjusted_parameters));
             resp = std::make_unique<response<set_parameter_collection_document>>(has_deferred_parameters ? http_status_code::accepted : http_status_code::ok, 
                                                                                  serializer, std::move(document));
         }
@@ -389,11 +415,18 @@ future<unique_ptr<response_i>> operation::get_monitoring_list_parameters(operati
         verify_core_response(core_response);
         vector<wdx::parameter_response> const all_parameter_responses = core_response.parameter_values;
         vector<wdx::parameter_response> const parameter_responses     = apply_paging(all_parameter_responses, page_limit, page_offset);
+        if(parameter_responses.size() > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: parameter responses count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_entries = static_cast<unsigned>(all_parameter_responses.size());
         std::unique_ptr<response_i> resp = create_parameters_response(parameter_responses, 
                                                                       serializer,
                                                                       errors_as_attributes, 
                                                                       base_path, query, doc_link,
-                                                                      page_limit, page_offset, all_parameter_responses.size());
+                                                                      page_limit, page_offset, total_entries);
         return resp;
     };
 
@@ -411,19 +444,53 @@ future<unique_ptr<response_i>> operation::get_contained_parameters_of_feature(op
     std::string feature_name;
     get_feature_id_parts_from_request_url(req, device, feature_name);
 
-    // Get filters like that for BETA parameters from query
-    // And always filter out methods
-    auto parameter_filter = wdx::parameter_filter::only_feature(feature_name)
-                          | wdx::parameter_filter::only_device(wdx::device_selector::specific(wda_ipc::from_string<wdx::device_id>(device)))
-                          | extract_filters_from_query(
-                                { 
-                                    {"beta",       combine_with_beta_filter       },
-                                    {"deprecated", combine_with_deprecated_filter },
-                                    {"path",       combine_with_path_filter       }
-                                },
-                                req->get_filter_queries()
-                            );
-    return get_parameter_definitions_internal(operation, req, parameter_filter);
+    auto resp_promise = std::make_shared<promise<unique_ptr<response_i>>>();
+
+    WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: get_feature_definition");
+    auto core_future = operation->get_service_frontend().get_feature_definition(device, feature_name);
+    core_future.set_exception_notifier([resp_promise](auto &&e)
+    {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_feature_definition");
+        resp_promise->set_exception(e);
+    });
+    core_future.set_notifier([
+        resp_promise,
+        req,
+        operation,
+        device,
+        feature_name
+    ](wdx::feature_response &&core_feature_response) {
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: get_feature_definition");
+
+        try
+        {
+            verify_core_response(core_feature_response, device + "-" + feature_name);
+
+            // Get filters like that for BETA parameters from query
+            auto parameter_filter = wdx::parameter_filter::only_feature(feature_name)
+                                  | wdx::parameter_filter::only_device(wdx::device_selector::specific(wda_ipc::from_string<wdx::device_id>(device)))
+                                  | extract_filters_from_query(
+                                          { 
+                                              {"beta",       combine_with_beta_filter       },
+                                              {"deprecated", combine_with_deprecated_filter },
+                                              {"path",       combine_with_path_filter       }
+                                          },
+                                          req->get_filter_queries()
+                                      );
+            auto definitions = get_parameter_definitions_internal(operation, req, parameter_filter);
+            definitions.set_notifier([resp_promise] (unique_ptr<response_i> &&resp) {
+                resp_promise->set_value(std::move(resp));
+            });
+            definitions.set_exception_notifier([resp_promise] (auto e) {
+                resp_promise->set_exception(e);
+            });
+        }
+        catch(...)
+        {
+            resp_promise->set_exception(std::current_exception());
+        }
+    });
+    return resp_promise->get_future();
 }
 
 future<unique_ptr<response_i>> operation::redirect_parameter_definition(operation_i *operation, std::shared_ptr<request> req)
@@ -550,16 +617,12 @@ std::unique_ptr<response_i> create_parameters_response(std::vector<wdx::paramete
     return std::make_unique<response<parameter_collection_document>>(http_status_code::ok, serializer, std::move(document));
 }
 
-
-
-
-
 void set_parameters_deferred(operation_i                          *operation,
                              frontend_i                           &core_frontend,
                              std::vector<wdx::value_path_request>  deferred_parameter_requests)
 {
     operation->set_deferred_handler([&core_frontend, deferred_parameter_requests=std::move(deferred_parameter_requests)] () {
-        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: set_parameter_values_by_path (deferred parameters");
+        WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation: set_parameter_values_by_path (deferred parameters)");
         auto deferred_call = core_frontend.set_parameter_values_by_path(deferred_parameter_requests);
         deferred_call.set_notifier([deferred_parameter_requests] (std::vector<wdx::set_parameter_response> &&deferred_responses) {
             WC_TRACE_SET_MARKER(for_route(trace_route::rest_api_call), "Core operation done: set_parameter_values_by_path (deferred parameters");
@@ -601,7 +664,14 @@ future<std::unique_ptr<response_i>> get_parameter_definitions_internal(operation
         {
             definitions.emplace_back(param_response);
         }
-        parameter_definition_collection_document document(base_path, query, {{ "doc", doc_link }}, std::move(definitions), page_offset, page_limit, core_response.total_entries);
+        if(core_response.total_entries > std::numeric_limits<unsigned>::max())
+        {
+            const char* error_msg = "Internal error: core responses count exceeds supported range.";
+            WC_FAIL(error_msg);
+            throw http_exception(error_msg, http_status_code::internal_server_error);
+        }
+        unsigned total_entries = static_cast<unsigned>(core_response.total_entries);
+        parameter_definition_collection_document document(base_path, query, {{ "doc", doc_link }}, std::move(definitions), page_offset, page_limit, total_entries);
 
         if(!errors_as_attributes && document.has_errors())
         {

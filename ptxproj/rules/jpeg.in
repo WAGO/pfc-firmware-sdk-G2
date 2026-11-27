@@ -1,0 +1,7 @@
+## SECTION=system_libraries
+
+config JPEG
+	tristate
+	prompt "jpeg"
+	help
+	  FIXME

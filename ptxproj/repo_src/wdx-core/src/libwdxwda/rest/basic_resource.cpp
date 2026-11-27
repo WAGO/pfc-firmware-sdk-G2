@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -25,6 +25,7 @@
 #include "wago/wdx/requests.hpp"
 #include <wc/assertion.h>
 #include <algorithm>
+#include <utility>
 
 //------------------------------------------------------------------------------
 // defines; structure, enumeration and type definitions
@@ -332,14 +333,6 @@ std::map<string, basic_relationship> relationships_from(wdx::device_response con
     relationships.emplace("features", basic_relationship({
         {"related", self_link + "/features"}
     }));
-#if ENABLE_SUBDEVICES
-    if(device.id == wdx::device_id::headstation)
-    {
-        relationships.emplace("subdevices", basic_relationship({
-            {"related", self_link + "/subdevices"}
-        }));
-    }
-#endif
     return relationships;
 }
 
@@ -416,68 +409,60 @@ std::map<string, basic_relationship> relationships_from(class_instance_data cons
 //------------------------------------------------------------------------------
 // class implementation
 //------------------------------------------------------------------------------
-template class basic_resource<std::nullptr_t>;
-template class basic_resource<service_identity_i const *>;
-template class basic_resource<wdx::device_response>;
-template class basic_resource<wdx::parameter_response>;
-template class basic_resource<wdx::set_parameter_response>;
-template class basic_resource<method_response>;
-template class basic_resource<method_run_data>;
-template class basic_resource<monitoring_list_data>;
-template class basic_resource<wdx::enum_definition_response>;
-template class basic_resource<wdx::feature_response>;
-template class basic_resource<method_definition_data>;
-template class basic_resource<method_arg_definition_data>;
-template class basic_resource<parameter_definition_data>;
-template class basic_resource<class_instance_data>;
 
 template <class T>
-basic_resource<T>::basic_resource(string const &type,
-                                  string const &id,
-                                  T const &data,
-                                  map<string, basic_relationship> const &relationships,
-                                  map<string, string> const &data_links)
-: type_m(type)
-, id_m(id)
-, data_m(data)
-, relationships_m(relationships)
-, links_m(data_links)
+basic_resource<T>::basic_resource(string                          type,
+                                  string                          id,
+                                  T                               data,
+                                  map<string, basic_relationship> relationships,
+                                  map<string, string>             data_links)
+: type_m(std::move(type))
+, id_m(std::move(id))
+, data_m(std::move(data))
+, relationships_m(std::move(relationships))
+, links_m(std::move(data_links))
 {
     std::string self_link;
-    if (links_m.count("self") < 1)
+    auto self_it = links_m.find("self");
+    if (self_it == links_m.end())
     {
-        self_link = self_link_from(data, id);
+        self_link = self_link_from(data_m, id_m);
         links_m.emplace("self", self_link);
     }
     else
     {
-        self_link = links_m.at("self");
+        self_link = self_it->second;
     }
-    auto default_relationships = relationships_from(data, self_link);
+
+    auto default_relationships = relationships_from(data_m, self_link);
     relationships_m.insert(default_relationships.begin(), default_relationships.end());
 }
 
-template basic_resource<wdx::set_parameter_response>::basic_resource(wdx::value_path_request         const &, 
-                                                                     wdx::set_parameter_response     const &, 
-                                                                     map<string, basic_relationship> const &,
-                                                                     map<string, string>             const &);
+template basic_resource<wdx::set_parameter_response>::basic_resource(wdx::value_path_request, 
+                                                                     wdx::set_parameter_response, 
+                                                                     map<string, basic_relationship>,
+                                                                     map<string, string>);
 
 template <class T>
 template <class IdType>
-basic_resource<T>::basic_resource(IdType const &id_type, 
-                                  T const &data,
-                                  map<string, basic_relationship> const &relationships,
-                                  map<string, string> const &data_links)
-: basic_resource(type_from(data), id_from(id_type), data, relationships, data_links)
+basic_resource<T>::basic_resource(IdType                          id_type, 
+                                  T                               data,
+                                  map<string, basic_relationship> relationships,
+                                  map<string, string>             data_links)
+// Delegate via {} to guarantee left-to-right argument evaluation (C++17 [dcl.init.list]/4),
+// ensuring type_from/id_from are called before std::move(data).
+: basic_resource{type_from(data), id_from(id_type), std::move(data), std::move(relationships), std::move(data_links)}
 {
     return;
 }
 
 template <class T>
-basic_resource<T>::basic_resource(T const &data,
-                                  map<string, basic_relationship> const &relationships,
-                                  map<string, string> const &data_links)
-: basic_resource(type_from(data), id_from(data), data, relationships, data_links)
+basic_resource<T>::basic_resource(T                               data,
+                                  map<string, basic_relationship> relationships,
+                                  map<string, string>             data_links)
+// Delegate via {} to guarantee left-to-right argument evaluation (C++17 [dcl.init.list]/4),
+// ensuring type_from/id_from are called before std::move(data).
+: basic_resource{type_from(data), id_from(data), std::move(data), std::move(relationships), std::move(data_links)}
 {
     return;
 }
@@ -572,6 +557,29 @@ map<string, shared_ptr<core_error>> basic_resource<wdx::parameter_response>::get
     }
     return meta;
 }
+
+template <>
+map<string, shared_ptr<core_error>> basic_resource<wdx::set_parameter_response>::get_error_like_meta() const
+{
+    map<string, shared_ptr<core_error>> meta;
+    meta.emplace("value", std::make_shared<core_error>(data_m));
+    return meta;
+}
+
+template class basic_resource<std::nullptr_t>;
+template class basic_resource<service_identity_i const *>;
+template class basic_resource<wdx::device_response>;
+template class basic_resource<wdx::parameter_response>;
+template class basic_resource<wdx::set_parameter_response>;
+template class basic_resource<method_response>;
+template class basic_resource<method_run_data>;
+template class basic_resource<monitoring_list_data>;
+template class basic_resource<wdx::enum_definition_response>;
+template class basic_resource<wdx::feature_response>;
+template class basic_resource<method_definition_data>;
+template class basic_resource<method_arg_definition_data>;
+template class basic_resource<parameter_definition_data>;
+template class basic_resource<class_instance_data>;
 
 } // Namespace rest
 } // Namespace wda

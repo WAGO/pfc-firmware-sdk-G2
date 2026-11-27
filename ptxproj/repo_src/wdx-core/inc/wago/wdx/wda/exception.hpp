@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2019-2024 WAGO GmbH & Co. KG
+// Copyright (c) 2019-2025 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -49,7 +49,7 @@ public:
     explicit exception(std::exception const &e);
     explicit exception(std::runtime_error const &e);
 
-    ~exception() noexcept override = default;
+    WC_DEFAULT_FIVE(exception, override)
 };
 
 //------------------------------------------------------------------------------

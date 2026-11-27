@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,13 +14,19 @@
 #ifndef INC_WAGO_WDX_PARAMETER_SELECTOR_HPP_
 #define INC_WAGO_WDX_PARAMETER_SELECTOR_HPP_
 
-#include <string>
+#include "wago/wdx/wdmm/base_types.hpp"
 #include "wago/wdx/parameter_instance_id.hpp"
+#include "wago/wdx/device_id.hpp"
+
+#include <wc/structuring.h>
+
+#include <string>
 
 namespace wago {
 namespace wdx {
 
-enum class parameter_selector_type {
+enum class parameter_selector_type
+{
     feature,
     cls,
     parameter_definition,
@@ -30,8 +36,11 @@ enum class parameter_selector_type {
 /**
     A selector for devices, independent of when the device will actually be registered.
  * */
-class device_selector {
+class device_selector
+{
 public:
+    WC_DEFAULT_FIVE(device_selector)
+
     /**
     Selects every device, regardless of when it will be registered.
     */
@@ -41,6 +50,11 @@ public:
     Selects the headstation, even if it is only registered later.
     */
     static device_selector headstation() noexcept;
+
+    /**
+    Selects all subdevices (including devices that are registered later).
+    */
+    static device_selector all_subdevices() noexcept;
 
     /**
     Selects all device of the given device collection (including devices that are registered later).
@@ -53,9 +67,13 @@ public:
     static device_selector specific(device_id device) noexcept;
 
     device_id get_selected_device() const noexcept;
+    device_collections get_selected_collection() const noexcept;
 
     bool is_any_selector() const noexcept;
+    bool is_subdevice_selector() const noexcept;
     bool is_collection_selector() const noexcept;
+    bool is_specific_selector() const noexcept;
+    bool is_headstation() const noexcept;
 
     device_selector() noexcept;
 
@@ -75,8 +93,11 @@ bool operator!=(device_selector const &lhs, device_selector const &rhs) noexcept
 /**
     A selector for a subset of parameter instances.
  * */
-class parameter_selector {
+class parameter_selector
+{
 public:
+    WC_DEFAULT_FIVE(parameter_selector)
+
     /**
     Selects all parameter instances of a given `feature`, optionally filtered by `device_selector`.
     Providing for such a selector includes devices that might be registered later.

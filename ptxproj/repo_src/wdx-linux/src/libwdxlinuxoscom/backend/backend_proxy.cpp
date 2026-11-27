@@ -44,10 +44,13 @@ namespace com {
 //------------------------------------------------------------------------------
 namespace {
 void debug_log_exception_ptr(std::exception_ptr const &e_ptr);
-void check(future<std::vector<wdx::register_file_provider_response>>       &&future_responses,
-           std::string                                               const  &message);
-void check(future<std::vector<wdx::response>>       &&future_responses,
-           std::string                        const  &message);
+
+template<class RequestType, class ResponseType>
+void check_and_clear(future<std::vector<ResponseType>>       &&future_responses,
+                     std::set<RequestType>                    &requests,
+                     std::string                       const  &success_message,
+                     std::string                       const  &fail_message);
+
 void check(wdx::response const &response,
            std::string   const &message);
 
@@ -56,15 +59,17 @@ std::vector<ResponseType> create_error_responses(size_t const count);
 
 template<class RequestType,
          class StubType>
-bool extract_provider_from_stub(std::vector<RequestType> &providers, 
-                                managed_object const &obj, 
-                                std::function<bool(StubType const &)> filter);
+bool extract_provider_from_stub(std::set<RequestType>                       &providers, 
+                                managed_object                        const &obj, 
+                                std::function<bool(StubType const &)>        filter);
 
 template<class RequestType>
-bool extract_provider_from_stub(std::vector<RequestType> &providers, 
-                                managed_object const &obj);
+bool extract_provider_from_stub(std::set<RequestType>       &providers, 
+                                managed_object        const &obj);
 
-bool extract_provider_from_stub(std::vector<wdx::reregister_file_provider_request> &requests, managed_object const &obj, std::function<bool(file_provider_stub const &)> filter);
+bool extract_provider_from_stub(std::set<wdx::reregister_file_provider_request>       &requests,
+                                managed_object                                  const &obj,
+                                std::function<bool(file_provider_stub const &)>        filter);
 
 }
 
@@ -89,14 +94,20 @@ void backend_proxy::reregister_devices()
 {
     if(device_store_m.has_devices())
     {
-        std::vector<wdx::register_device_request> requests;
-        device_store_m.remove_devices([&](registered_device_store_i::device_meta const &meta){
-            wdx::register_device_request request = { meta.id, meta.order_number,  meta.firmware_version };
-            requests.push_back(std::move(request));
+        device_store_m.remove_devices([this](registered_device_store_i::device_meta const &meta){
+            wdx::register_device_request request = { meta.id, meta.order_number,  meta.firmware_version, meta.asset_bundle_url };
+            pending_device_requests_m.emplace(std::move(request));
             return true;
         });
-        wc_log(log_level_t::info, ("Try to re-register " + std::to_string(requests.size()) + " devices").c_str());
-        check(register_devices(requests), "Failed to register device");
+    }
+
+    if(!pending_device_requests_m.empty())
+    {
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_device_requests_m.size()) + " devices");
+        std::vector<wdx::register_device_request> requests(pending_device_requests_m.begin(), pending_device_requests_m.end());
+        check_and_clear(register_devices(requests), pending_device_requests_m,
+                        "Re-registration of devices done",
+                        "Failed to register devices");
     }
 }
 
@@ -106,33 +117,26 @@ void backend_proxy::reregister_providers()
     {
         // remove potentially old stubs from manager,
         // which were created for a recent connection
-        std::vector<wdx::model_provider_i *>               model_providers;
-        std::vector<wdx::device_description_provider_i *>  device_description_providers;
-        std::vector<wdx::device_extension_provider_i *>    device_extension_providers;
-        std::vector<wdx::parameter_provider_i *>           parameter_providers;
-        std::vector<wdx::parameter_provider_i *>           serial_parameter_providers;
-        std::vector<wdx::reregister_file_provider_request> file_providers;
-        std::vector<wdx::reregister_file_provider_request> serial_file_providers;
-        object_store_m.remove_objects([&](auto const &obj) {
+        object_store_m.remove_objects([this](auto const &obj) {
             if(obj.get_id() != backend_object_id)
             {
-                bool extracted_provider = extract_provider_from_stub(model_providers, obj)
-                                       || extract_provider_from_stub(device_description_providers, obj)
-                                       || extract_provider_from_stub(device_extension_providers, obj)
+                bool extracted_provider = extract_provider_from_stub(pending_model_providers_m, obj)
+                                       || extract_provider_from_stub(pending_device_description_providers_m, obj)
+                                       || extract_provider_from_stub(pending_device_extension_providers_m, obj)
                                        || extract_provider_from_stub<wdx::parameter_provider_i*, parameter_provider_stub>(
-                                            parameter_providers, obj,
+                                            pending_parameter_providers_m, obj,
                                             [](parameter_provider_stub const &stub) { return !stub.used_serial_mode_on_register; }
                                           )
                                        || extract_provider_from_stub<wdx::parameter_provider_i*, parameter_provider_stub>(
-                                            serial_parameter_providers, obj,
+                                            pending_serial_parameter_providers_m, obj,
                                             [](parameter_provider_stub const &stub) { return  stub.used_serial_mode_on_register; }
                                           )
                                        || extract_provider_from_stub(
-                                            file_providers, obj,
+                                            pending_file_providers_m, obj,
                                             [](file_provider_stub const &stub) { return !stub.used_serial_mode_on_register; }
                                           )
                                        || extract_provider_from_stub(
-                                            serial_file_providers, obj,
+                                            pending_serial_file_providers_m, obj,
                                             [](file_provider_stub const &stub) { return  stub.used_serial_mode_on_register; }
                                           );
                 WC_ASSERT(extracted_provider);
@@ -140,22 +144,76 @@ void backend_proxy::reregister_providers()
             }
             return false;
         });
-        wc_log(log_level_t::info, "Try to re-register providers:");
-        wc_log(log_level_t::info, ("Register " + std::to_string(model_providers.size()) + " model providers").c_str());
-        check(register_model_providers(model_providers), "Failed to register model provider");
-        wc_log(log_level_t::info, ("Register " + std::to_string(device_description_providers.size()) + " device description providers").c_str());
-        check(register_device_description_providers(device_description_providers), "Failed to register device description provider");
-        wc_log(log_level_t::info, ("Register " + std::to_string(device_extension_providers.size()) + " device extension providers").c_str());
-        check(register_device_extension_providers(device_extension_providers), "Failed to register device extension provider");
-        wc_log(log_level_t::info, ("Register " + std::to_string(parameter_providers.size()) + " parameter providers").c_str());
-        check(register_parameter_providers(parameter_providers, wdx::parameter_provider_call_mode::concurrent), "Failed to register parameter provider");
-        wc_log(log_level_t::info, ("Register " + std::to_string(serial_parameter_providers.size()) + " parameter providers (serial mode)").c_str());
-        check(register_parameter_providers(serial_parameter_providers, wdx::parameter_provider_call_mode::serialized), "Failed to register parameter provider (serial mode)");
-        wc_log(log_level_t::info, ("Register " + std::to_string(file_providers.size()) + " file providers").c_str());
-        check(reregister_file_providers(file_providers, wdx::provider_call_mode::concurrent), "Failed to register file provider");
-        wc_log(log_level_t::info, ("Register " + std::to_string(serial_file_providers.size()) + " file providers (serial mode)").c_str());
-        check(reregister_file_providers(serial_file_providers, wdx::provider_call_mode::serialized), "Failed to register file provider (serial mode)");
-        wc_log(log_level_t::info, "Re-registration of providers done");
+    }
+
+    if(!pending_model_providers_m.empty())
+    {
+        auto const type = "model providers";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_model_providers_m.size()) + " " + type);
+        std::vector<wdx::model_provider_i*> requests(pending_model_providers_m.begin(), pending_model_providers_m.end());
+        check_and_clear(register_model_providers(requests), pending_model_providers_m,
+                        "Re-registration of " + std::to_string(pending_model_providers_m.size()) + " " + type + " done",
+                        "Failed to register " + std::string(type));
+    }
+
+    if(!pending_device_description_providers_m.empty())
+    {
+        auto const type = "device description providers";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_device_description_providers_m.size()) + " " + type);
+        std::vector<wdx::device_description_provider_i*> requests(pending_device_description_providers_m.begin(), pending_device_description_providers_m.end());
+        check_and_clear(register_device_description_providers(requests), pending_device_description_providers_m,
+                        "Re-registration of " + std::to_string(pending_device_description_providers_m.size()) + " " + type + " done",      
+                        "Failed to register " + std::string(type));
+    }
+
+    if(!pending_device_extension_providers_m.empty())
+    {
+        auto const type = "device extension providers";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_device_extension_providers_m.size()) + " " + type);
+        std::vector<wdx::device_extension_provider_i*> requests(pending_device_extension_providers_m.begin(), pending_device_extension_providers_m.end());
+        check_and_clear(register_device_extension_providers(requests), pending_device_extension_providers_m,
+                        "Re-registration of " + std::to_string(pending_device_extension_providers_m.size()) + " " + type + " done",
+                        "Failed to register " + std::string(type));
+    }
+
+    if(!pending_parameter_providers_m.empty())
+    {
+        auto const type = "parameter providers";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_parameter_providers_m.size()) + " " + type);
+        std::vector<wdx::parameter_provider_i*> requests(pending_parameter_providers_m.begin(), pending_parameter_providers_m.end());
+        check_and_clear(register_parameter_providers(requests, wdx::parameter_provider_call_mode::concurrent), pending_parameter_providers_m,
+                        "Re-registration of " + std::to_string(pending_parameter_providers_m.size()) + " " + type + " done",
+                        "Failed to register " + std::string(type));
+    }
+
+    if(!pending_serial_parameter_providers_m.empty())
+    {
+        auto const type = "parameter providers (serial mode)";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_serial_parameter_providers_m.size()) + " " + type);
+        std::vector<wdx::parameter_provider_i*> requests(pending_serial_parameter_providers_m.begin(), pending_serial_parameter_providers_m.end());
+        check_and_clear(register_parameter_providers(requests, wdx::parameter_provider_call_mode::serialized), pending_serial_parameter_providers_m,
+                        "Re-registration of " + std::to_string(pending_serial_parameter_providers_m.size()) + " " + type + " done",
+                        "Failed to register " + std::string(type));
+    }
+
+    if(!pending_file_providers_m.empty())
+    {
+        auto const type = "file providers";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_file_providers_m.size()) + " " + type);
+        std::vector<wdx::reregister_file_provider_request> requests(pending_file_providers_m.begin(), pending_file_providers_m.end());
+        check_and_clear(reregister_file_providers(requests, wdx::provider_call_mode::concurrent), pending_file_providers_m,
+                        "Re-registration of " + std::to_string(pending_file_providers_m.size()) + " " + type + " done",
+                        "Failed to register " + std::string(type));
+    }
+
+    if(!pending_serial_file_providers_m.empty())
+    {
+        auto const type = "file providers (serial mode)";
+        wc_log(log_level_t::info, "Try to re-register " + std::to_string(pending_serial_file_providers_m.size()) + " " + type);
+        std::vector<wdx::reregister_file_provider_request> requests(pending_serial_file_providers_m.begin(), pending_serial_file_providers_m.end());
+        check_and_clear(reregister_file_providers(requests, wdx::provider_call_mode::serialized), pending_serial_file_providers_m,
+                        "Re-registration of " + std::to_string(pending_serial_file_providers_m.size()) + " " + type + " done",
+                        "Failed to register " + std::string(type));
     }
 }
 
@@ -497,21 +555,29 @@ void backend_proxy::remote_register_providers(std::shared_ptr<promise<std::vecto
                                               ArgumentTypes &...                                         args)
 {
     auto const providers_count = object_ids.size();
-    auto future_responses = call<future<std::vector<ResponseType>>>(register_id, object_ids, mode, args...);
-    if(notifier)
+    try
     {
-        future_responses.set_notifier(std::move(notifier));
-    }
-    else
-    {
-        future_responses.set_notifier([response_promise](std::vector<ResponseType> responses){
-            response_promise->set_value(std::move(responses));
+        auto future_responses = call<future<std::vector<ResponseType>>>(register_id, object_ids, mode, args...);
+        if(notifier)
+        {
+            future_responses.set_notifier(std::move(notifier));
+        }
+        else
+        {
+            future_responses.set_notifier([response_promise](std::vector<ResponseType> responses){
+                response_promise->set_value(std::move(responses));
+            });
+        }
+        future_responses.set_exception_notifier([response_promise, providers_count](std::exception_ptr const e_ptr){
+            debug_log_exception_ptr(e_ptr);
+            response_promise->set_value(create_error_responses<ResponseType>(providers_count));
         });
     }
-    future_responses.set_exception_notifier([response_promise, providers_count](std::exception_ptr const e_ptr){
-        debug_log_exception_ptr(e_ptr);
+    catch(std::exception const &e)
+    {
+        wc_log(log_level_t::error, std::string("Failed to register providers remotely: ") + e.what());
         response_promise->set_value(create_error_responses<ResponseType>(providers_count));
-    });
+    }
 }
 
 template<typename ResponseType,
@@ -632,28 +698,40 @@ void debug_log_exception_ptr(std::exception_ptr const &e_ptr)
     }
     catch(std::exception const &e)
     {
-        WC_DEBUG_LOG((std::string("Received unexpected exception from backend: ") + e.what()).c_str());
+        wc_log(log_level_t::debug, std::string("Received unexpected exception from backend: ") + e.what());
     }
 }
 
-void check(future<std::vector<wdx::register_file_provider_response>>       &&future_responses,
-           std::string                                               const  &message)
+template<class RequestType, class ResponseType>
+void check_and_clear(future<std::vector<ResponseType>>       &&future_responses,
+                     std::set<RequestType>                    &requests,
+                     std::string                       const  &success_message,
+                     std::string                       const  &fail_message)
 {
-    future_responses.set_notifier([message](std::vector<wdx::register_file_provider_response> const &responses){
-        for(auto &response : responses)
+    future_responses.set_notifier([&requests, success_message, fail_message](std::vector<ResponseType> responses){
+        try
         {
-            check(response, message);
+            for(auto &response : responses)
+            {
+                // Expect throw on error response
+                check(response, fail_message);
+            }
+            requests.clear();
+            wc_log(log_level_t::notice, success_message);
+        }
+        catch(const std::exception& e)
+        {
+            wc_log(log_level_t::error, e.what());
         }
     });
-}
-
-void check(future<std::vector<wdx::response>>       &&future_responses,
-           std::string                        const  &message)
-{
-    future_responses.set_notifier([message](std::vector<wdx::response> const &responses){
-        for(auto &response : responses)
+    future_responses.set_exception_notifier([fail_message](std::exception_ptr const e_ptr){
+        try
         {
-            check(response, message);
+            std::rethrow_exception(e_ptr);
+        }
+        catch(const std::exception& e)
+        {
+            wc_log(log_level_t::error, fail_message + ": " + e.what());
         }
     });
 }
@@ -663,8 +741,7 @@ void check(wdx::response const &response,
 {
     if(response.has_error())
     {
-        wc_log(log_level_t::fatal, message.c_str());
-        wc_Fail(message.c_str(), "<backend_proxy>", "<re-register>", 0);
+        throw exception(message + ": Error in response for registration, status code: " + to_string(response.status));
     }
 }
 
@@ -682,15 +759,15 @@ std::vector<ResponseType> create_error_responses(size_t const count)
 }
 
 template<class RequestType>
-bool extract_provider_from_stub(std::vector<RequestType>       &providers,
-                                managed_object           const &obj)
+bool extract_provider_from_stub(std::set<RequestType>       &providers,
+                                managed_object        const &obj)
 {
     return extract_provider_from_stub<RequestType, abstract_stub<std::remove_pointer_t<RequestType>>>(providers, obj, nullptr);
 }
 
 template<class RequestType,
          class StubType>
-bool extract_provider_from_stub(std::vector<RequestType>       &providers,
+bool extract_provider_from_stub(std::set<RequestType>                       &providers,
                                 managed_object                        const &obj,
                                 std::function<bool(StubType const &)>        filter)
 {
@@ -698,21 +775,21 @@ bool extract_provider_from_stub(std::vector<RequestType>       &providers,
     if(    (stub != nullptr)
         && ((filter == nullptr) || filter(*stub)))
     {
-        providers.push_back(&stub->target());
+        providers.emplace(&stub->target());
         return true;
     }
     return false;
 }
 
-bool extract_provider_from_stub(std::vector<wdx::reregister_file_provider_request>       &requests,
-                                managed_object                                     const &obj,
-                                std::function<bool(file_provider_stub const &)>           filter)
+bool extract_provider_from_stub(std::set<wdx::reregister_file_provider_request>       &requests,
+                                managed_object                                  const &obj,
+                                std::function<bool(file_provider_stub const &)>        filter)
 {
     auto *stub = dynamic_cast<file_provider_stub const *>(&obj); // parasoft-suppress CERT_C-EXP39-b-3 "Types are not incompatible"
     if(    (stub != nullptr)
         && ((filter == nullptr) || filter(*stub)))
     {
-        requests.emplace_back(&stub->target(), stub->get_file_id(), stub->get_context());
+        requests.emplace(&stub->target(), stub->get_file_id(), stub->get_context());
         return true;
     }
     return false;

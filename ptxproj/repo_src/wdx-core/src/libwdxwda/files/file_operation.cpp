@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -51,7 +51,6 @@ static constexpr char const default_file_content_type[]        = DEFAULT_FILE_CO
 #define MULTIPART_CONTENT_TYPE_PART2                             "byteranges"
 static constexpr char const multipart_content_type_part1[]     = MULTIPART_CONTENT_TYPE_PART1;
 static constexpr char const multipart_content_type_part2[]     = MULTIPART_CONTENT_TYPE_PART2;
-static constexpr char const multipart_content_type[]           = MULTIPART_CONTENT_TYPE_PART1 "/" MULTIPART_CONTENT_TYPE_PART2;
 static constexpr char const multipart_content_type_boundary[]  = "; boundary=";
 
 // Byte range definitions used for "Accept-Ranges", "Range" and "Content-Range" header fields
@@ -261,7 +260,8 @@ void file_operation::create_upload_id(std::unique_ptr<request_i> request, uint16
     auto pending_core_response = core_file_api_m->create_parameter_upload_id(context, timeout);
     pending_core_response.set_notifier([shared_request](auto &&core_response) {
 
-        if (core_response.has_error()) {
+        if (core_response.has_error())
+        {
             shared_request->respond(get_error_response(core_response.status));
             return;
         }
@@ -275,7 +275,8 @@ void file_operation::create_upload_id(std::unique_ptr<request_i> request, uint16
         WC_DEBUG_LOG(std::string("Created new file with ID: ") + new_file_id);
         http::head_response response(http::http_status_code::created);
         std::string location_header = shared_request->get_request_uri().get_path();
-        if (location_header.back() != '/') {
+        if (location_header.back() != '/')
+        {
             location_header += '/';
         }
         location_header += new_file_id;
@@ -763,7 +764,8 @@ static future<bool> set_file_parts_async(shared_ptr<wdx::parameter_service_file_
     std::map<std::string, std::string> part_headers;
     std::string buff;
     get_content_line(content_stream, buff);
-    while(!buff.empty()) {
+    while(!buff.empty())
+    {
         auto header_seperator_pos = buff.find(": ");
         if(header_seperator_pos == std::string::npos)
         {

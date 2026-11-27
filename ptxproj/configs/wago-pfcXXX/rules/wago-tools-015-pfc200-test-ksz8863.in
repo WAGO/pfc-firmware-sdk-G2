@@ -1,0 +1,19 @@
+## SECTION=wago_specific_tools
+
+config PFC200_TEST_KSZ8863
+	bool
+	default n
+	prompt "pfc200-test-ksz8863"
+	help
+	  PFC200 Test Suite for Commissioning.
+	  Includes Tests for Ethernet Switch, SD Card, KBUS.
+
+if PFC200_TEST_KSZ8863
+
+config PFC200_TEST_KSZ8863_TRUNK
+	bool
+	prompt "use trunk"
+	help
+	  Build trunk instead of latest release.
+
+endif

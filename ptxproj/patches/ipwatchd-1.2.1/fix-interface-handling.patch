@@ -1,0 +1,399 @@
+Index: ipwatchd-1.2.1/src/analyse.c
+===================================================================
+--- ipwatchd-1.2.1.orig/src/analyse.c
++++ ipwatchd-1.2.1/src/analyse.c
+@@ -37,6 +37,7 @@ extern int testing_flag;
+  */
+ void ipwd_analyse (u_char * args, const struct pcap_pkthdr *header, const u_char * packet)
+ {
++	IPWD_S_DEV *received_device = (IPWD_S_DEV *) args;
+ 	struct timeval current_time;
+ 	double difference = 0.0;
+ 	char * command = NULL;
+@@ -44,6 +45,15 @@ void ipwd_analyse (u_char * args, const
+ 	int rv = 0;
+ 	int i = 0;
+ 
++	if ((received_device == NULL) || (header == NULL) || (packet == NULL))
++		return;
++
++	if (header->caplen < (IPWD_ARP_HEADER_SIZE + sizeof (IPWD_S_ARP_HEADER)))
++	{
++		ipwd_message (IPWD_MSG_TYPE_ERROR, "Captured ARP packet on interface \"%s\" is truncated (%u bytes, expected at least %u)", received_device->device, header->caplen, (unsigned int) (IPWD_ARP_HEADER_SIZE + sizeof (IPWD_S_ARP_HEADER)));
++		return;
++	}
++
+ 	/* Get addresses from packet */
+ 	IPWD_S_ARP_HEADER *arpaddr;
+ 	arpaddr = (IPWD_S_ARP_HEADER *) (packet + IPWD_ARP_HEADER_SIZE);
+@@ -111,6 +121,9 @@ void ipwd_analyse (u_char * args, const
+ 	/* Update devices structure with actual IP and MAC addresses of interfaces */
+ 	for (i = 0; i < devices.devnum; i++)
+ 	{
++		if (&devices.dev[i] != received_device)
++			continue;
++
+ 		if (ipwd_devinfo (devices.dev[i].device, devices.dev[i].ip, devices.dev[i].mac) == IPWD_RV_ERROR)
+ 		{
+ 			devices.dev[i].state = IPWD_DEVICE_STATE_UNUSABLE;
+@@ -141,6 +154,10 @@ void ipwd_analyse (u_char * args, const
+ 	/* Search through devices structure */
+ 	for (i = 0; i < devices.devnum; i++)
+ 	{
++		/* Only compare the packet with the interface it was captured on */
++		if (&devices.dev[i] != received_device)
++			continue;
++
+ 		/* Skip devices that are currently unusable */
+ 		if (devices.dev[i].state == IPWD_DEVICE_STATE_UNUSABLE)
+ 			continue;
+Index: ipwatchd-1.2.1/src/config.c
+===================================================================
+--- ipwatchd-1.2.1.orig/src/config.c
++++ ipwatchd-1.2.1/src/config.c
+@@ -291,30 +291,37 @@ int ipwd_read_config (const char *filena
+ 				ipwd_message (IPWD_MSG_TYPE_ERROR, "Not enough parameters in configuration file on line %d", linenum);
+ 				return (IPWD_RV_ERROR);
+ 			}
++
++			if (strlen (variable) >= IPWD_MAX_DEVICE_NAME_LEN)
++			{
++				ipwd_message (IPWD_MSG_TYPE_ERROR, "Interface name \"%s\" exceeds the Linux interface name limit", variable);
++				continue;
++			}
++
++			/* Check mode value */
++			if ((strcasecmp (value, "active") != 0) && (strcasecmp (value, "passive") != 0))
++			{
++				ipwd_message (IPWD_MSG_TYPE_ERROR, "Protection mode \"%s\" on line %d in configuration file not supported", value, linenum);
++				return (IPWD_RV_ERROR);
++			}
+ 	
+ 			/* Check if device is valid ethernet device */
+ 			h_pcap = pcap_open_live (variable, BUFSIZ, 0, 0, errbuf);
+ 			if (h_pcap == NULL)
+ 			{
+ 				ipwd_message (IPWD_MSG_TYPE_ERROR, "IPwatchD is unable to work with interface \"%s\"", variable);
+-				return (IPWD_RV_ERROR);
++				continue;
+ 			}
+ 
+ 			if (pcap_datalink (h_pcap) != DLT_EN10MB)
+ 			{
+ 				ipwd_message (IPWD_MSG_TYPE_ERROR, "Device \"%s\" is not valid ethernet interface", variable);
+-				return (IPWD_RV_ERROR);
++				pcap_close (h_pcap);
++				continue;
+ 			}
+ 
+ 			pcap_close (h_pcap);
+ 
+-			/* Check mode value */
+-			if ((strcasecmp (value, "active") != 0) && (strcasecmp (value, "passive") != 0))
+-			{
+-				ipwd_message (IPWD_MSG_TYPE_ERROR, "Protection mode \"%s\" on line %d in configuration file not supported", value, linenum);
+-				return (IPWD_RV_ERROR);
+-			}
+-
+ 			/* Put read values into devices structure */
+ 			if ((devices.dev = (IPWD_S_DEV *) realloc (devices.dev, (devices.devnum + 1) * sizeof (IPWD_S_DEV))) == NULL)
+ 			{
+@@ -323,7 +330,8 @@ int ipwd_read_config (const char *filena
+ 			}
+ 
+ 			memset (devices.dev[devices.devnum].device, '\0', IPWD_MAX_DEVICE_NAME_LEN);
+-			strncpy (devices.dev[devices.devnum].device, variable, IPWD_MAX_DEVICE_NAME_LEN - 1);
++			snprintf (devices.dev[devices.devnum].device, IPWD_MAX_DEVICE_NAME_LEN, "%s", variable);
++			devices.dev[devices.devnum].pcap = NULL;
+ 
+ 			if (strcasecmp (value, "active") == 0)
+ 			{
+Index: ipwatchd-1.2.1/src/devinfo.c
+===================================================================
+--- ipwatchd-1.2.1.orig/src/devinfo.c
++++ ipwatchd-1.2.1/src/devinfo.c
+@@ -218,6 +218,7 @@ int ipwd_fill_devices (void)
+ 		memset (devices.dev[devices.devnum].device, '\0', IPWD_MAX_DEVICE_NAME_LEN);
+ 		strncpy (devices.dev[devices.devnum].device, iface->ifr_name, IPWD_MAX_DEVICE_NAME_LEN - 1);
+ 		devices.dev[devices.devnum].mode = IPWD_PROTECTION_MODE_PASSIVE;
++		devices.dev[devices.devnum].pcap = NULL;
+ 
+ 		/* Set time of last conflict */
+ 		devices.dev[devices.devnum].time.tv_sec = 0;
+Index: ipwatchd-1.2.1/src/ipwatchd.c
+===================================================================
+--- ipwatchd-1.2.1.orig/src/ipwatchd.c
++++ ipwatchd-1.2.1/src/ipwatchd.c
+@@ -21,6 +21,8 @@
+  */
+ 
+ #include "ipwatchd.h"
++#include <errno.h>
++#include <poll.h>
+ 
+ 
+ //! Flag indicating debug mode
+@@ -38,8 +40,8 @@ IPWD_S_DEVS devices;
+ //! Structure that holds values of particular configuration variables
+ IPWD_S_CONFIG config;
+ 
+-//! Handle for libpcap
+-pcap_t *h_pcap = NULL;
++//! Flag set by the SIGTERM handler
++volatile sig_atomic_t terminate_flag = 0;
+ 
+ 
+ //! Main function of the ipwatchd program
+@@ -165,72 +167,135 @@ int main (int argc, char *argv[])
+ 	ipwd_message (IPWD_MSG_TYPE_INFO, "IPwatchD started");
+ 
+ 	char errbuf[PCAP_ERRBUF_SIZE];
+-	struct bpf_program fp;
++	struct pollfd *pollfds = NULL;
++	IPWD_S_DEV **poll_devices = NULL;
++	int capture_count = 0;
++	int exit_status = IPWD_RV_SUCCESS;
++	int i = 0;
+ 
+-	/* Check if "any" pseudodevice is available */
+-	/* IPwatchD cannot be used on Debian GNU/kFreeBSD because of the lack of this device */
+-	pcap_if_t * pcap_alldevs = NULL;
+-	pcap_if_t * pcap_dev = NULL;
+-	int any_exists = 0;
++	/* Set SIGTERM handler */
++	if (ipwd_set_signal_handler () != IPWD_RV_SUCCESS)
++	{
++		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to set signal handlers");
++		exit_status = IPWD_RV_ERROR;
++		goto cleanup;
++	}
+ 
+-	if (pcap_findalldevs(&pcap_alldevs, errbuf))
++	pollfds = (struct pollfd *) calloc (devices.devnum, sizeof (struct pollfd));
++	poll_devices = (IPWD_S_DEV **) calloc (devices.devnum, sizeof (IPWD_S_DEV *));
++	if ((pollfds == NULL) || (poll_devices == NULL))
+ 	{
+-		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to get network device list - %s", errbuf);
+-		return (IPWD_RV_ERROR);
++		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to allocate packet capture structures");
++		exit_status = IPWD_RV_ERROR;
++		goto cleanup;
+ 	}
+ 
+-	for (pcap_dev = pcap_alldevs; pcap_dev; pcap_dev = pcap_dev->next)
++	for (i = 0; i < devices.devnum; i++)
+ 	{
+-		if (strcasecmp (pcap_dev->name, "any") == 0)
++		struct bpf_program fp;
++		int fd = -1;
++
++		devices.dev[i].pcap = pcap_open_live (devices.dev[i].device, BUFSIZ, 0, 1000, errbuf);
++		if (devices.dev[i].pcap == NULL)
+ 		{
+-			any_exists = 1;
+-			break;
++			ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to create packet capture object for interface \"%s\" - %s", devices.dev[i].device, errbuf);
++			devices.dev[i].state = IPWD_DEVICE_STATE_UNUSABLE;
++			continue;
+ 		}
+-	}
+ 
+-	if (!any_exists)
+-	{
+-		ipwd_message (IPWD_MSG_TYPE_ERROR, "Pseudodevice \"any\" used by libpcap is not available");
+-		return (IPWD_RV_ERROR);
+-	}
++		if (pcap_compile (devices.dev[i].pcap, &fp, "arp and greater 41", 0, 0) == -1)
++		{
++			ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to compile packet capture filter for interface \"%s\" - %s", devices.dev[i].device, pcap_geterr (devices.dev[i].pcap));
++			pcap_close (devices.dev[i].pcap);
++			devices.dev[i].pcap = NULL;
++			devices.dev[i].state = IPWD_DEVICE_STATE_UNUSABLE;
++			continue;
++		}
+ 
+-	/* Initialize libpcap and listen on all interfaces */
+-	h_pcap = pcap_open_live ("any", BUFSIZ, 0, 0, errbuf);
+-	if (h_pcap == NULL)
+-	{
+-		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to create packet capture object - %s", errbuf);
+-		return (IPWD_RV_ERROR);
+-	}
++		if (pcap_setfilter (devices.dev[i].pcap, &fp) == -1)
++		{
++			ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to set packet capture filter for interface \"%s\" - %s", devices.dev[i].device, pcap_geterr (devices.dev[i].pcap));
++			pcap_freecode (&fp);
++			pcap_close (devices.dev[i].pcap);
++			devices.dev[i].pcap = NULL;
++			devices.dev[i].state = IPWD_DEVICE_STATE_UNUSABLE;
++			continue;
++		}
+ 
+-	/* Set SIGTERM handler */
+-	if (ipwd_set_signal_handler () != IPWD_RV_SUCCESS)
+-	{
+-		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to set signal handlers");
+-		return (IPWD_RV_ERROR);
++		pcap_freecode (&fp);
++		fd = pcap_get_selectable_fd (devices.dev[i].pcap);
++		if (fd < 0)
++		{
++			ipwd_message (IPWD_MSG_TYPE_ERROR, "Interface \"%s\" does not provide a selectable packet capture descriptor", devices.dev[i].device);
++			pcap_close (devices.dev[i].pcap);
++			devices.dev[i].pcap = NULL;
++			devices.dev[i].state = IPWD_DEVICE_STATE_UNUSABLE;
++			continue;
++		}
++
++		devices.dev[i].state = IPWD_DEVICE_STATE_USABLE;
++		pollfds[capture_count].fd = fd;
++		pollfds[capture_count].events = POLLIN;
++		poll_devices[capture_count] = &devices.dev[i];
++		capture_count++;
+ 	}
+ 
+-	/* Compile packet capture filter - only ARP packets will be captured */
+-	if (pcap_compile (h_pcap, &fp, "arp", 0, 0) == -1)
+-	{
+-		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to compile packet capture filter - %s", pcap_geterr (h_pcap));
+-		return (IPWD_RV_ERROR);
++	if (capture_count == 0)
++	{
++		ipwd_message (IPWD_MSG_TYPE_ERROR, "No usable interfaces available for packet capture");
++		exit_status = IPWD_RV_ERROR;
++		goto cleanup;
+ 	}
+ 
+-	/* Set packet capture filter */
+-	if (pcap_setfilter (h_pcap, &fp) == -1)
++	ipwd_message (IPWD_MSG_TYPE_DEBUG, "Entering pcap loop");
++
++	while (!terminate_flag)
+ 	{
+-		ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to set packet capture filter - %s", pcap_geterr (h_pcap));
+-		return (IPWD_RV_ERROR);
+-	}
++		int poll_result = poll (pollfds, capture_count, -1);
++		if (poll_result < 0)
++		{
++			if (errno == EINTR)
++				continue;
+ 
+-	pcap_freecode (&fp);
++			ipwd_message (IPWD_MSG_TYPE_ERROR, "Unable to poll packet capture descriptors - %s", strerror (errno));
++			exit_status = IPWD_RV_ERROR;
++			break;
++		}
+ 
+-	ipwd_message (IPWD_MSG_TYPE_DEBUG, "Entering pcap loop");
++		for (i = 0; i < capture_count; i++)
++		{
++			if ((pollfds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0)
++			{
++				ipwd_message (IPWD_MSG_TYPE_ERROR, "Packet capture descriptor failed on interface \"%s\"", poll_devices[i]->device);
++				exit_status = IPWD_RV_ERROR;
++				terminate_flag = 1;
++				break;
++			}
+ 
+-	/* Loop until SIGTERM calls pcap_breakloop */
+-	pcap_loop (h_pcap, -1, ipwd_analyse, NULL);
++			if ((pollfds[i].revents & POLLIN) != 0)
++			{
++				if (pcap_dispatch (poll_devices[i]->pcap, -1, ipwd_analyse, (u_char *) poll_devices[i]) == -1)
++				{
++					ipwd_message (IPWD_MSG_TYPE_ERROR, "Packet capture failed on interface \"%s\" - %s", poll_devices[i]->device, pcap_geterr (poll_devices[i]->pcap));
++					exit_status = IPWD_RV_ERROR;
++					terminate_flag = 1;
++					break;
++				}
++			}
++		}
++	}
+ 
+-	pcap_close (h_pcap);
++cleanup:
++	for (i = 0; i < devices.devnum; i++)
++	{
++		if (devices.dev[i].pcap != NULL)
++		{
++			pcap_close (devices.dev[i].pcap);
++			devices.dev[i].pcap = NULL;
++		}
++	}
++	free (poll_devices);
++	free (pollfds);
+ 
+ 	/* Stop IPwatchD */
+ 	ipwd_message (IPWD_MSG_TYPE_INFO, "IPwatchD stopped");
+@@ -249,7 +314,7 @@ int main (int argc, char *argv[])
+ 		devices.dev = NULL;
+ 	}
+ 
+-	return (IPWD_RV_SUCCESS);
++	return (exit_status);
+ }
+ 
+ 
+Index: ipwatchd-1.2.1/src/ipwatchd.h
+===================================================================
+--- ipwatchd-1.2.1.orig/src/ipwatchd.h
++++ ipwatchd-1.2.1/src/ipwatchd.h
+@@ -117,7 +117,7 @@ IPWD_S_CONFIG;
+ /* Network device information */
+ 
+ //! Size of buffer used for the name of the device
+-#define IPWD_MAX_DEVICE_NAME_LEN 10
++#define IPWD_MAX_DEVICE_NAME_LEN IFNAMSIZ
+ 
+ //! Size of buffer used for IP and MAC address of the device
+ #define IPWD_MAX_DEVICE_ADDRESS_LEN 20
+@@ -139,6 +139,7 @@ typedef struct
+ 	char mac[IPWD_MAX_DEVICE_ADDRESS_LEN];		/**< MAC address of device */
+ 	IPWD_PROTECTION_MODE mode;					/**< IPwatch mode on interface */
+ 	struct timeval time;						/**< Time information indicating when the last conflict was detected */
++	pcap_t * pcap;							/**< Packet capture handle */
+ }
+ IPWD_S_DEV;
+ 
+@@ -153,12 +154,8 @@ IPWD_S_DEVS;
+ 
+ /* ARP packet information */
+ 
+-//! Number of useless bytes in ARP packet
+-/*! Parsing of packets captured by libpcap on pseudo device "any" seems to be
+- * slightly different than parsing of packets captured on one particular interface.
+- * Instead of usual 14th byte addresses begin on 24th byte of ARP header.
+- */
+-#define IPWD_ARP_HEADER_SIZE 24
++//! Number of bytes before ARP address fields in Ethernet frames
++#define IPWD_ARP_HEADER_SIZE 22
+ 
+ //! Structure useful for parsing of individual addresses from packet
+ typedef struct
+Index: ipwatchd-1.2.1/src/signal.c
+===================================================================
+--- ipwatchd-1.2.1.orig/src/signal.c
++++ ipwatchd-1.2.1/src/signal.c
+@@ -24,7 +24,7 @@
+ #include "ipwatchd.h"
+ 
+ 
+-extern pcap_t *h_pcap;
++extern volatile sig_atomic_t terminate_flag;
+ 
+ 
+ //! Sets signal handler for SIGTERM
+@@ -58,11 +58,9 @@ int ipwd_set_signal_handler (void)
+ void ipwd_signal_handler (int signal)
+ {
+ 
+-	ipwd_message (IPWD_MSG_TYPE_DEBUG, "Received signal %d", signal);
+-
+ 	if (signal == SIGTERM)
+ 	{
+-		pcap_breakloop (h_pcap);
++		terminate_flag = 1;
+ 	}
+ 
+ }

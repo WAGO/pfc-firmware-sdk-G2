@@ -5,7 +5,7 @@
 //
 // This file is part of project common-header.
 //
-// Copyright (c) 2017-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2017-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -224,38 +224,73 @@
 /// interface implementing class.
 //lint -estring(961, WC_INTERFACE_IMPL_CLASS) to disable Rule 19.7 it is necessary to disable all 961 messages,
 //                                            function-like macro defined
+#define WC_INTERFACE_IMPL_CLASS(x) \
+    WC_DEFAULT_FIVE(x, override)
+
+/// \def WC_GET_DEFAULT_FIVE(_1, _2, _3, name, ...)
+/// Internal helper macro to select the correct WC_DEFAULT_FIVE macro based on the number of arguments.
+//lint -estring(961, WC_GET_DEFAULT_FIVE) to disable Rule 19.7 it is necessary to disable all 961 messages,
+//                                        function-like macro defined
+#define WC_GET_DEFAULT_FIVE(_1, _2, _3, name, ...) name
+
+/// \def WC_DEFAULT_FIVE(...)
+/// Generic macro to explicitly create copy, assign, move, move assign, constructor and destructor for a class
+//lint -estring(961, WC_DEFAULT_FIVE) to disable Rule 19.7 it is necessary to disable all 961 messages,
+//                                    function-like macro defined
+#define WC_DEFAULT_FIVE(...) \
+    WC_EXPAND( WC_GET_DEFAULT_FIVE(__VA_ARGS__, WC_DEFAULT_FIVE3, WC_DEFAULT_FIVE2, WC_DEFAULT_FIVE1)(__VA_ARGS__) )
+
+/// \def WC_DEFAULT_FIVE3(x, destructor_marker, virtual_destructor)
+/// Helper macro to explicitly create copy, assign, move, move assign, constructor and destructor for a class
+//lint -estring(961, WC_DEFAULT_FIVE3) to disable Rule 19.7 it is necessary to disable all 961 messages,
+//                                     function-like macro defined
 #ifdef __cplusplus // C++
 #if (__cplusplus >= 201103L) // C++ >= 201103
 #if ( CLANG_PREREQ(9, 0)) || (! defined(__clang__)) // clang before v9 does not accept noexcept on move operations
-#define WC_INTERFACE_IMPL_CLASS(x) \
+#define WC_DEFAULT_FIVE3(x, destructor_marker, virtual_destructor) \
     x(x const &) = default; \
     x(x&&) noexcept = default; \
     x& operator=(const x&) = default; \
     x& operator=(x&&) noexcept = default; \
-  public: \
-    ~x() noexcept override = default; \
-  private:
+    virtual_destructor ~x() noexcept destructor_marker = default;
 #else
-#define WC_INTERFACE_IMPL_CLASS(x) \
+#define WC_DEFAULT_FIVE3(x, destructor_marker, virtual_destructor) \
     x(x const &) = default; \
     x(x&&) = default; \
     x& operator=(const x&) = default; \
     x& operator=(x&&) = default; \
-  public: \
-    ~x() noexcept override = default; \
-  private:
+    virtual_destructor ~x() noexcept destructor_marker = default;
 #endif
 #else // C++ < 201103
-#define WC_INTERFACE_IMPL_CLASS(x) \
+#define WC_DEFAULT_FIVE3(x, destructor_marker, virtual_destructor) \
     x(x const &) {}; \
     x& operator=(const x&) {}; \
-  public: \
-    virtual ~x() {}; \
-  private:
+    virtual ~x() {};
 #endif // C++ >= 201103 / C++ < 201103
 #else // !C++
-#define WC_INTERFACE_IMPL_CLASS(x)
+#define WC_DEFAULT_FIVE3(x, destructor_marker, virtual_destructor)
 #endif // C++ / !C++
+
+/// \def WC_DEFAULT_FIVE2(x, destructor_marker)
+/// Helper macro to explicitly create copy, assign, move, move assign, constructor and destructor for a class
+//lint -estring(961, WC_DEFAULT_FIVE2) to disable Rule 19.7 it is necessary to disable all 961 messages,
+//                                     function-like macro defined
+#define WC_DEFAULT_FIVE2(x, destructor_marker) \
+    WC_DEFAULT_FIVE3(x, destructor_marker, )
+
+/// \def WC_DEFAULT_FIVE1(x)
+/// Helper macro to explicitly create copy, assign, move, move assign, constructor and destructor for a class
+//lint -estring(961, WC_DEFAULT_FIVE1) to disable Rule 19.7 it is necessary to disable all 961 messages,
+//                                     function-like macro defined
+#define WC_DEFAULT_FIVE1(x) \
+    WC_DEFAULT_FIVE2(x, )
+
+/// \def WC_DEFAULT_FIVE_VIRTUAL(x)
+/// Helper macro to explicitly create copy, assign, move, move assign, constructor and destructor for a class
+//lint -estring(961, WC_DEFAULT_FIVE_VIRTUAL) to disable Rule 19.7 it is necessary to disable all 961 messages,
+//                                            function-like macro defined
+#define WC_DEFAULT_FIVE_VIRTUAL(x) \
+    WC_DEFAULT_FIVE3(x, , virtual)
 
 /// \def WC_DISBALE_CLASS_COPY_ASSIGN_AND_MOVE_ASSIGN(x)
 /// Helper macro to disable copy, assign, move and move assign for a class.

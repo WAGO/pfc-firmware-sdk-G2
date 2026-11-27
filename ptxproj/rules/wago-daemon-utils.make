@@ -3,7 +3,7 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 #
-# Copyright (c) 2024-2025 WAGO GmbH & Co. KG
+# Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 #
 # Contributors:
 #   PEn:  WAGO GmbH & Co. KG
@@ -24,7 +24,7 @@ PACKAGES-$(PTXCONF_WAGO_DAEMON_UTILS) += wago-daemon-utils
 # Paths and names
 #
 WAGO_DAEMON_UTILS_BASE           := daemon-utils
-WAGO_DAEMON_UTILS_VERSION        := 2.5.0
+WAGO_DAEMON_UTILS_VERSION        := 2.5.3
 WAGO_DAEMON_UTILS_MD5            :=
 WAGO_DAEMON_UTILS                := $(WAGO_DAEMON_UTILS_BASE)
 WAGO_DAEMON_UTILS_GIT_URL        := git@svgithub01001.wago.local:BU-Automation/daemon-utils

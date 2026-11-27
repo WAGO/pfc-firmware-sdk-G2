@@ -24,6 +24,8 @@
 #include <wago/future.hpp>
 #include <wago/wdx/responses.hpp>
 
+#include <wc/structuring.h>
+
 #include <string>
 
 //------------------------------------------------------------------------------
@@ -41,7 +43,10 @@ private:
     std::string const model_path_m;
 
 public:
+    WC_DISBALE_CLASS_COPY_AND_ASSIGN(model_loader)
     explicit model_loader(std::string const &model_path);
+    model_loader(model_loader&&) noexcept = default;
+    model_loader& operator=(model_loader&&) noexcept = default;
     ~model_loader() noexcept ;//override;
 
     future<wdm_response> get_model_information() ;//override;

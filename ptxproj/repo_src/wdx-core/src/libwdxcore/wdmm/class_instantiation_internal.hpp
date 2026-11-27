@@ -5,7 +5,7 @@
 //
 // This file is part of project wdx-core.
 //
-// Copyright (c) 2024 WAGO GmbH & Co. KG
+// Copyright (c) 2024-2026 WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 //------------------------------------------------------------------------------
 ///  \file
@@ -14,6 +14,8 @@
 #define SRC_LIBWDXCORE_WDMM_CLASS_INSTANTIATION_INTERNAL_HPP_
 
 #include "wago/wdx/wdmm/class_instantiation.hpp"
+
+#include <wc/structuring.h>
 
 #include <vector>
 
@@ -34,13 +36,11 @@ struct class_instantiation_internal : public class_instantiation
 
     using class_instantiation::class_instantiation;
 
-    class_instantiation_internal(class_instantiation_internal const &) = default;
+    WC_INTERFACE_IMPL_CLASS(class_instantiation_internal)
 
     class_instantiation_internal(class_instantiation const &inst)
     : class_instantiation(inst) 
     { };
-
-    ~class_instantiation_internal() override = default;
 };
 
 }}}

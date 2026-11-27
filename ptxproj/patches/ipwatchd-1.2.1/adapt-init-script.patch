@@ -2,7 +2,7 @@ Index: ipwatchd-1.2.1/src/scripts/ipwatchd
 ===================================================================
 --- ipwatchd-1.2.1.orig/src/scripts/ipwatchd
 +++ ipwatchd-1.2.1/src/scripts/ipwatchd
-@@ -1,117 +1,89 @@
+@@ -1,117 +1,104 @@
  #! /bin/sh
 -
 -### BEGIN INIT INFO
@@ -35,12 +35,13 @@ Index: ipwatchd-1.2.1/src/scripts/ipwatchd
  PIDFILE=/var/run/$NAME.pid
  SCRIPTNAME=/etc/init.d/$NAME
  
- # Exit if the package is not installed
+-# Exit if the package is not installed
  [ -x "$DAEMON" ] || exit 0
- 
--# Read configuration variable file if it is present
--[ -r /etc/default/$NAME ] && . /etc/default/$NAME
 -
+-# Read configuration variable file if it is present
+ [ -r /etc/default/$NAME ] && . /etc/default/$NAME
+-
++
 -# Load the VERBOSE setting and other rcS variables
 -. /lib/init/vars.sh
 -
@@ -67,8 +68,9 @@ Index: ipwatchd-1.2.1/src/scripts/ipwatchd
 +        #   0 if daemon has been started
 +        #   1 if daemon was already running
 +        #   2 if daemon could not be started
-+        start-stop-daemon --quiet --exec $DAEMON --pidfile $PIDFILE --test -K && return 1
-+        start-stop-daemon --quiet --exec $DAEMON -S -- $DAEMON_ARGS || return 2
++        start-stop-daemon --stop --test --quiet --pidfile $PIDFILE --exec $DAEMON && return 1
++        start-stop-daemon --start --quiet --pidfile $PIDFILE --exec $DAEMON -- $DAEMON_ARGS || return 2
++        return 0
  }
  
  #
@@ -92,12 +94,11 @@ Index: ipwatchd-1.2.1/src/scripts/ipwatchd
 +        #   1 if daemon was already stopped
 +        #   2 if daemon could not be stopped
 +        #   other if a failure occurred
-+        start-stop-daemon -s 9 --quiet --pidfile $PIDFILE -K
-+        if kill -0 $(cat $PIDFILE) 2> /dev/null; then sleep 1; fi;
-+        RETVAL="$?"
-+        [ "$RETVAL" = 2 ] && return 2
-+        rm -f $PIDFILE
-+        return "$RETVAL"
++        local pid wait_seconds
++        [ -r "$PIDFILE" ] || return 1; pid=$(cat "$PIDFILE") || return 2; case "$pid" in ''|*[!0-9]*) return 2 ;; esac
++        kill -0 "$pid" 2>/dev/null || { rm -f "$PIDFILE"; return 1; }; kill -TERM "$pid" 2>/dev/null || return 2; wait_seconds=0; while kill -0 "$pid" 2>/dev/null && [ "$wait_seconds" -lt 30 ]; do sleep 1; wait_seconds=$((wait_seconds + 1)); done
++        if kill -0 "$pid" 2>/dev/null; then kill -KILL "$pid" 2>/dev/null || return 2; wait_seconds=0; while kill -0 "$pid" 2>/dev/null && [ "$wait_seconds" -lt 5 ]; do sleep 1; wait_seconds=$((wait_seconds + 1)); done; fi
++        if kill -0 "$pid" 2>/dev/null; then return 2; fi; rm -f "$PIDFILE"; return 0
  }
  
  case "$1" in
@@ -144,26 +145,40 @@ Index: ipwatchd-1.2.1/src/scripts/ipwatchd
 -	;;
 +start)
 +        do_start
-+        case "$?" in
++        RETVAL="$?"
++        case "$RETVAL" in
 +        0) [ "$VERBOSE" != no ] && echo "Started $NAME, $DESC" ;;
 +        1) [ "$VERBOSE" != no ] && echo "$NAME already running" ;;
 +        2) [ "$VERBOSE" != no ] && echo "Start of $NAME failed" ;;
 +        esac
++        exit "$RETVAL"
 +        ;;
 +stop)
 +        do_stop
-+        case "$?" in
++        RETVAL="$?"
++        case "$RETVAL" in
 +        0) [ "$VERBOSE" != no ] && echo "Stopped $NAME" ;;
 +        1) [ "$VERBOSE" != no ] && echo "$NAME already stopped" ;;
 +        2) [ "$VERBOSE" != no ] && echo "$NAME could not be stopped" ;;
 +        esac
++        exit "$RETVAL"
++        ;;
++status)
++        if start-stop-daemon --stop --test --quiet --pidfile "$PIDFILE" --exec "$DAEMON"; then
++                echo "$NAME is running"
++                exit 0
++        fi
++        echo "$NAME is not running"
++        exit 3
 +        ;;
 +restart | force-reload)
 +        do_stop
-+        case "$?" in
++        RETVAL="$?"
++        case "$RETVAL" in
 +        0 | 1)
 +                do_start
-+                case "$?" in
++                RETVAL="$?"
++                case "$RETVAL" in
 +                0) echo "Restarted $NAME, $DESC" ;;
 +                1) echo "Old process $NAME is still running" ;;
 +                *) echo "$NAME failed to start" ;;
@@ -174,9 +189,10 @@ Index: ipwatchd-1.2.1/src/scripts/ipwatchd
 +                echo "$NAME failed to stop"
 +                ;;
 +        esac
++        exit "$RETVAL"
 +        ;;
 +*)
-+        echo "Usage: $SCRIPTNAME {start|stop|restart|force-reload}" >&2
++        echo "Usage: $SCRIPTNAME {start|stop|status|restart|force-reload}" >&2
 +        exit 3
 +        ;;
  esac

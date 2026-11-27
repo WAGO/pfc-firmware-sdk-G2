@@ -125,6 +125,17 @@ function prepare_partition {
 
   elif [[ $target == "home" ]]; then
     # Be careful! Wiping /home!
+
+    # list mountpoints under home in reverse order
+    local mountpoints_under_home
+    mountpoints_under_home="$(mount | cut -F3 | grep ^/home/ | sed '1!G;h;$!d')"
+
+    # umount every mountpoint under home
+    for m in ${mountpoints_under_home}; do
+      umount -fl "$m"
+    done
+
+    # wipe home content
     rm -rf /home/*
   fi
 }

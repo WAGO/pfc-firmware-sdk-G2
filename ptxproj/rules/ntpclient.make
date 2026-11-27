@@ -56,7 +56,7 @@ NTPCLIENT_MAKE_OPT += adjtimex
 NTPCLIENT_INSTALL_OPT += install_adjtimex
 endif
 
-NTPCLIENT_MAKE_OPT += CFLAGS='-O2 $(NTPCLIENT_CFLAGS)'
+NTPCLIENT_MAKE_OPT += CFLAGS='$(CROSS_CFLAGS) -O2 $(NTPCLIENT_CFLAGS)'
 
 # ----------------------------------------------------------------------------
 # Target-Install

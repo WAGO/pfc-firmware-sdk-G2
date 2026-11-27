@@ -5,7 +5,6 @@ menuconfig AIDE
 	select LIBPCRE
 	select ZLIB
 	select LIBGCRYPT
-	select LIBGPG_ERROR
 #	# Depending on Config-Tools for "/etc/config-tools/backup-restore/"
 #	# folder
 	select CONFIG_TOOLS

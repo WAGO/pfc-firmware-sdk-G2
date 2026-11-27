@@ -1,5 +1,5 @@
 //------------------------------------------------------------------------------
-// Copyright (c) 2021-2025 WAGO GmbH & Co. KG
+// Copyright (c) 2021-2026 WAGO GmbH & Co. KG
 //
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -28,6 +28,7 @@
 ///  \brief    Test kernel tracer.
 ///
 ///  \author   PEn: WAGO GmbH & Co. KG
+///  \author   MaHe: WAGO GmbH & Co. KG
 //------------------------------------------------------------------------------
 
 //------------------------------------------------------------------------------
@@ -73,6 +74,34 @@ class tracer_management : public ::testing::Test
 //------------------------------------------------------------------------------
 // test implementation
 //------------------------------------------------------------------------------
+class tracer_management_open_failure : public ::testing::Test
+{
+    mock_sal_ktrace ktrace;
+
+    void SetUp() override
+    {
+        ktrace.set_default_expectations();
+        EXPECT_CALL(ktrace, find_debug_fs())
+            .Times(::testing::AtMost(1))
+            .WillOnce(::testing::Return("/some/directory"));
+        EXPECT_CALL(ktrace, open(::testing::_, O_WRONLY))
+            .Times(::testing::AnyNumber())
+            .WillRepeatedly(::testing::Return(-1));
+    }
+};
+
+TEST_F(tracer_management_open_failure, get_kernel_tracer_returns_nullptr_when_unavailable)
+{
+    auto * tracer = wago::wtrace::get_kernel_tracer();
+    EXPECT_EQ(nullptr, tracer);
+}
+
+TEST_F(tracer_management_open_failure, get_passive_kernel_tracer_returns_nullptr_when_unavailable)
+{
+    auto * tracer = wago::wtrace::get_passive_kernel_tracer();
+    EXPECT_EQ(nullptr, tracer);
+}
+
 TEST_F(tracer_management, set_nullptr_to_remove_any_tracer)
 {
     wago::wtrace::set_tracer(nullptr);

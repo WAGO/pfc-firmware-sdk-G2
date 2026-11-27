@@ -14,8 +14,8 @@ PACKAGES-$(PTXCONF_NTFS_3G) += ntfs-3g
 #
 # Paths and names
 #
-NTFS_3G_VERSION	:= 2022.10.3
-NTFS_3G_MD5	:= a038af61be7584b79f8922ff11244090
+NTFS_3G_VERSION	:= 2026.2.25
+NTFS_3G_MD5	:= 0d5e5ca836bc662df8e15b5cc8ec17d9
 NTFS_3G		:= ntfs-3g_ntfsprogs-$(NTFS_3G_VERSION)
 NTFS_3G_SUFFIX	:= tgz
 NTFS_3G_URL	:= https://tuxera.com/opensource/$(NTFS_3G).$(NTFS_3G_SUFFIX)
